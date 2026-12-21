@@ -5,6 +5,22 @@ the official PocketBook SDK (InkView, C). It has full Arabic support (letter joi
 right-to-left text, mixed Arabic/English/numbers), an Arabic or English interface, and
 offline reading.
 
+## Screenshots
+
+| News list | القائمة | Article | المقال |
+| --- | --- | --- | --- |
+| <img src="screenshots/list-en.png" width="200"> | <img src="screenshots/list-ar.png" width="200"> | <img src="screenshots/article-en.png" width="200"> | <img src="screenshots/article-ar.png" width="200"> |
+
+| Article, page 2 | Settings | الإعدادات | المصادر |
+| --- | --- | --- | --- |
+| <img src="screenshots/article-ar-page2.png" width="200"> | <img src="screenshots/settings-en.png" width="200"> | <img src="screenshots/settings-ar.png" width="200"> | <img src="screenshots/sources-ar.png" width="200"> |
+
+| إضافة مصدر | Import | Refreshing | First run |
+| --- | --- | --- | --- |
+| <img src="screenshots/add-source-ar.png" width="200"> | <img src="screenshots/import-en.png" width="200"> | <img src="screenshots/refresh-en.png" width="200"> | <img src="screenshots/empty-ar.png" width="200"> |
+
+Rendered by `ui_shots` (see Building) at the reader's resolution, 1072×1448.
+
 ## Install
 
 1. Connect the reader to a computer by USB. It shows up as a drive.
@@ -21,6 +37,10 @@ offline reading.
 To uninstall, delete `applications/rssreader.app` and the `applications/rssreader` folder.
 
 ## Use
+
+On first start the app comes with two feeds, **الجزيرة نت** (Arabic) and **BBC News**
+(English). Press **Refresh** to download them. You can delete them in Settings →
+Sources, and they will not come back.
 
 **News list** (newest first). Each article shows its picture (if any), title, source,
 date and the first two lines of text.
@@ -157,8 +177,8 @@ ARM CPU. Run them with `qemu-arm -L <SDK>/usr/arm-obreey-linux-gnueabi/sysroot`.
 
 Things to check the first time:
 
-1. The app opens and shows "No articles yet".
-2. **Import** a sources file, or **Add source**, then **Refresh**. Wi-Fi connects (or a
+1. The app opens and shows "No articles yet". Settings → Sources lists the two default feeds.
+2. **Refresh** (optionally **Import** a sources file or **Add source** first). Wi-Fi connects (or a
    clear "no connection" message appears) and progress is shown.
 3. Arabic titles in the list are joined properly and read right to left.
 4. Open an article, turn pages with both the keys and taps, then go back. The list is
