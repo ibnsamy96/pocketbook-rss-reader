@@ -93,6 +93,10 @@ typedef enum {
     S_SEARCH_TITLE,
     S_RESULTS_N,
     S_NO_RESULTS,
+    S_SHARE,
+    S_CLOSE,
+    S_SCAN_HINT,
+    S_NO_LINK,
     S_COUNT
 } str_id;
 

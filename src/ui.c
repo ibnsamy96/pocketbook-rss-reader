@@ -374,7 +374,7 @@ void ui_progress(const char *title, const char *line, int done, int total)
 
 static const screen_t *screens[SCR_COUNT] = {&screen_list, &screen_article, &screen_sources, &screen_settings,
                                              &screen_edit, &screen_import,  &screen_files, &screen_fonts,
-                                             &screen_font_help, &screen_search};
+                                             &screen_font_help, &screen_search, &screen_share};
 static screen_id stack[8];
 static int depth = 1; /* stack[0] = SCR_LIST */
 

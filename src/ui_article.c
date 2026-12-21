@@ -1,5 +1,6 @@
 /* Article screen: image, title, source and date, then the full text,
  * paginated (no scrolling). */
+#include "icons.h"
 #include "img.h"
 #include "store.h"
 #include "ui_internal.h"
@@ -106,7 +107,7 @@ static void draw(void)
     const article_t *a = store_article(index_);
     char pg[32];
     snprintf(pg, sizeof(pg), tr(S_PAGE_OF), page + 1, npages);
-    draw_header(a ? a->source_name : "", 1, pg);
+    draw_header_button(a ? a->source_name : "", 1, pg, a ? ICON_SHARE : -1, tr(S_SHARE), ACT_SHARE);
     if (!a)
         return;
 
@@ -147,8 +148,9 @@ static void page_turn(int delta)
 
 static void action(action_t a, int param)
 {
-    (void)a;
     (void)param;
+    if (a == ACT_SHARE)
+        share_open(index_);
 }
 
 const screen_t screen_article = {enter, draw, action, page_turn};

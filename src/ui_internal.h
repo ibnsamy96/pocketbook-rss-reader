@@ -20,6 +20,7 @@ typedef enum {
     SCR_FONTS,
     SCR_FONT_HELP,
     SCR_SEARCH,
+    SCR_SHARE,
     SCR_COUNT
 } screen_id;
 
@@ -54,6 +55,7 @@ typedef enum {
     ACT_RESCAN_FONTS,
     ACT_FONT_HELP,
     ACT_SEARCH,
+    ACT_SHARE,
 } action_t;
 
 /* ---- layout: all sizes are for a 1072 px wide screen and scaled. */
@@ -139,7 +141,7 @@ typedef struct {
 } screen_t;
 
 extern const screen_t screen_list, screen_article, screen_sources, screen_settings, screen_edit, screen_import,
-    screen_files, screen_fonts, screen_font_help, screen_search;
+    screen_files, screen_fonts, screen_font_help, screen_search, screen_share;
 
 /* Screen-specific entry points. */
 void article_set_index(int index);
@@ -149,5 +151,7 @@ void list_reset(void);
 void source_edit_open(int index);
 /* Opens the keyboard for a search, then shows the results. */
 void search_start(void);
+/* Opens the share panel (QR code and link) of an article. */
+void share_open(int article_index);
 
 #endif

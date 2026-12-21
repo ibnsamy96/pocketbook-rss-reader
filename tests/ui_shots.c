@@ -78,6 +78,14 @@ static void run(lang_t lang)
     ui_go_back();
     ui_open_article(en);
     shot("article_en_p1");
+    screen_article.action(ACT_SHARE, 0);
+    shot("share_en");
+    ui_go_back();
+    ui_go_back();
+    ui_open_article(ar);
+    screen_article.action(ACT_SHARE, 0);
+    shot("share_ar");
+    ui_go_back();
     ui_go_back();
 
     ui_open_screen(SCR_SETTINGS);

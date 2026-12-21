@@ -9,8 +9,9 @@ endif()
 
 # Platform-independent modules (shared by device and host builds).
 set(CORE_SOURCES src/gfx.c src/text.c src/fonts.c src/i18n.c src/util.c src/store.c src/charset.c src/charset_tables.c
-                 src/html.c src/feed.c src/img.c src/net.c src/sync.c src/search.c third_party/cjson/cJSON.c)
-set(UI_SOURCES src/icons.c src/ui.c src/ui_list.c src/ui_article.c src/ui_sources.c src/ui_settings.c src/ui_form.c src/ui_files.c src/ui_fonts.c src/ui_search.c)
+                 src/html.c src/feed.c src/img.c src/net.c src/sync.c src/search.c third_party/cjson/cJSON.c
+                 third_party/qrcodegen/qrcodegen.c)
+set(UI_SOURCES src/icons.c src/ui.c src/ui_list.c src/ui_article.c src/ui_sources.c src/ui_settings.c src/ui_form.c src/ui_files.c src/ui_fonts.c src/ui_search.c src/ui_share.c)
 
 if(PB_DEVICE)
   # ---- PocketBook device build -------------------------------------------
@@ -29,7 +30,7 @@ if(PB_DEVICE)
   target_compile_options(harfbuzz PRIVATE -fno-exceptions -fno-rtti -fno-threadsafe-statics -Os)
 
   add_library(pbcore STATIC ${CORE_SOURCES})
-  target_include_directories(pbcore PUBLIC src third_party/cjson third_party/stb ${INKVIEW_INC} "${PB_SYSROOT}/usr/include/freetype2"
+  target_include_directories(pbcore PUBLIC src third_party/cjson third_party/stb third_party/qrcodegen ${INKVIEW_INC} "${PB_SYSROOT}/usr/include/freetype2"
                              "${PB_SYSROOT}/usr/include/fribidi")
   target_compile_definitions(pbcore PUBLIC PB_DEVICE)
   target_link_directories(pbcore PUBLIC ${INKVIEW_LIB})
@@ -55,7 +56,7 @@ if(PB_DEVICE)
 
   # Every screen rendered to PNG on ARM (qemu-arm), same as the host tool.
   add_executable(ui_shots_arm tests/ui_shots.c ${CORE_SOURCES} ${UI_SOURCES})
-  target_include_directories(ui_shots_arm PRIVATE src third_party/cjson third_party/stb
+  target_include_directories(ui_shots_arm PRIVATE src third_party/cjson third_party/stb third_party/qrcodegen
                              "${PB_SYSROOT}/usr/include/freetype2" "${PB_SYSROOT}/usr/include/fribidi")
   target_link_libraries(ui_shots_arm harfbuzz freetype fribidi expat curl png z m)
   target_link_options(ui_shots_arm PRIVATE -static-libstdc++)
@@ -67,7 +68,7 @@ if(PB_DEVICE)
   set(CLI_SOURCES ${CORE_SOURCES})
   list(REMOVE_ITEM CLI_SOURCES src/gfx.c src/text.c)
   add_executable(refresh_cli_arm tests/refresh_cli.c ${CLI_SOURCES})
-  target_include_directories(refresh_cli_arm PRIVATE src third_party/cjson third_party/stb
+  target_include_directories(refresh_cli_arm PRIVATE src third_party/cjson third_party/stb third_party/qrcodegen
                              "${PB_SYSROOT}/usr/include/freetype2" "${PB_SYSROOT}/usr/include/fribidi")
   target_link_libraries(refresh_cli_arm harfbuzz freetype fribidi expat curl ssl crypto z m)
   target_link_options(refresh_cli_arm PRIVATE -static-libstdc++)
@@ -79,7 +80,7 @@ else()
   pkg_check_modules(DEPS REQUIRED IMPORTED_TARGET freetype2 harfbuzz fribidi libpng expat libcurl)
 
   add_library(pbcore STATIC ${CORE_SOURCES})
-  target_include_directories(pbcore PUBLIC src third_party/cjson third_party/stb)
+  target_include_directories(pbcore PUBLIC src third_party/cjson third_party/stb third_party/qrcodegen)
   target_link_libraries(pbcore PUBLIC PkgConfig::DEPS m)
   target_compile_options(pbcore PRIVATE -Wall -Wextra -Wno-deprecated-declarations)
 

@@ -95,6 +95,10 @@ static const char *const strings_en[S_COUNT] = {
     [S_SEARCH_TITLE] = "Search articles",
     [S_RESULTS_N] = "Results: %d",
     [S_NO_RESULTS] = "No results for “%s”.\nTap the search box to try other words.",
+    [S_SHARE] = "Share",
+    [S_CLOSE] = "Close",
+    [S_SCAN_HINT] = "Scan with your phone's camera to open the article.",
+    [S_NO_LINK] = "This article has no link to share.",
 };
 
 static const char *const strings_ar[S_COUNT] = {
@@ -187,6 +191,10 @@ static const char *const strings_ar[S_COUNT] = {
     [S_SEARCH_TITLE] = "البحث في المقالات",
     [S_RESULTS_N] = "النتائج: %d",
     [S_NO_RESULTS] = "لا توجد نتائج لـ «%s».\nاضغط مربع البحث لتجربة كلمات أخرى.",
+    [S_SHARE] = "مشاركة",
+    [S_CLOSE] = "إغلاق",
+    [S_SCAN_HINT] = "امسح الرمز بكاميرا هاتفك لفتح المقال.",
+    [S_NO_LINK] = "لا يوجد رابط لهذا المقال.",
 };
 
 static const char *const months_en[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
