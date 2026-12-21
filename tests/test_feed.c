@@ -2,6 +2,7 @@
 #include "check.h"
 #include "feed.h"
 #include "html.h"
+#include "sync.h"
 #include "util.h"
 
 #include <stdlib.h>
@@ -178,8 +179,44 @@ static void test_html(void)
     free(raw);
 }
 
+static void test_article_text(void)
+{
+    /* Feed content long enough is used as is, minus a repeated headline. */
+    strbuf b;
+    sb_init(&b);
+    sb_puts(&b, "<h1>عنوان  الخبر</h1>");
+    for (int i = 0; i < 20; i++)
+        sb_puts(&b, "<p>فقرة طويلة من نص المقال الكامل تتكرر لتجاوز الحد الأدنى.</p>");
+    char *t = sync_article_text("عنوان الخبر", b.s, "<p>ملخص</p>", NULL, 0);
+    CHECK(strncmp(t, "فقرة طويلة", strlen("فقرة طويلة")) == 0);
+    free(t);
+    sb_free(&b);
+
+    /* Short content: the page text wins when it is longer. */
+    const char *page = "<html><body><article><p>Byline</p><h1>Big Title</h1>"
+                       "<p>This is a long enough paragraph of the real article body to be kept by the extractor, "
+                       "and it goes on for a while so the article is longer than four hundred characters in total "
+                       "which is the threshold for trusting the article element as the main content block.</p>"
+                       "<p>Second paragraph with more words to make sure that the extracted article body is long "
+                       "enough to pass every threshold used by the extraction code in this program.</p>"
+                       "</article></body></html>";
+    t = sync_article_text("Big Title", "<p>teaser</p>", "<p>summary</p>", page, strlen(page));
+    CHECK(strstr(t, "Big Title") == NULL);
+    CHECK(strstr(t, "This is a long enough paragraph") != NULL);
+    free(t);
+
+    /* Nothing but a summary. */
+    t = sync_article_text("T", NULL, "<p>Only &amp; summary</p>", NULL, 0);
+    CHECK_STR(t, "Only & summary");
+    free(t);
+    t = sync_article_text("T", NULL, NULL, NULL, 0);
+    CHECK_STR(t, "");
+    free(t);
+}
+
 int main(void)
 {
+    test_article_text();
     test_dates();
     test_rss_ar();
     test_atom();

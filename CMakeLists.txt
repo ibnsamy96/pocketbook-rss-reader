@@ -9,7 +9,7 @@ endif()
 
 # Platform-independent modules (shared by device and host builds).
 set(CORE_SOURCES src/gfx.c src/text.c src/i18n.c src/util.c src/store.c src/charset.c src/charset_tables.c
-                 src/html.c src/feed.c third_party/cjson/cJSON.c)
+                 src/html.c src/feed.c src/img.c src/net.c src/sync.c third_party/cjson/cJSON.c)
 
 if(PB_DEVICE)
   # ---- PocketBook device build -------------------------------------------
@@ -28,11 +28,11 @@ if(PB_DEVICE)
   target_compile_options(harfbuzz PRIVATE -fno-exceptions -fno-rtti -fno-threadsafe-statics -Os)
 
   add_library(pbcore STATIC ${CORE_SOURCES})
-  target_include_directories(pbcore PUBLIC src third_party/cjson ${INKVIEW_INC} "${PB_SYSROOT}/usr/include/freetype2"
+  target_include_directories(pbcore PUBLIC src third_party/cjson third_party/stb ${INKVIEW_INC} "${PB_SYSROOT}/usr/include/freetype2"
                              "${PB_SYSROOT}/usr/include/fribidi")
   target_compile_definitions(pbcore PUBLIC PB_DEVICE)
   target_link_directories(pbcore PUBLIC ${INKVIEW_LIB})
-  target_link_libraries(pbcore PUBLIC inkview harfbuzz freetype fribidi expat m)
+  target_link_libraries(pbcore PUBLIC inkview harfbuzz freetype fribidi expat curl ssl crypto z m)
 
   add_executable(rssreader src/main_device.c)
   target_link_libraries(rssreader pbcore)
@@ -49,14 +49,24 @@ if(PB_DEVICE)
   target_link_libraries(render_text_arm harfbuzz freetype fribidi png z m)
   target_link_options(render_text_arm PRIVATE -static-libstdc++)
   set_target_properties(render_text_arm PROPERTIES LINKER_LANGUAGE CXX)
+
+  # ARM build of the refresh tool: checks HTTPS with the SDK's libcurl/OpenSSL.
+  set(CLI_SOURCES ${CORE_SOURCES})
+  list(REMOVE_ITEM CLI_SOURCES src/gfx.c src/text.c)
+  add_executable(refresh_cli_arm tests/refresh_cli.c ${CLI_SOURCES})
+  target_include_directories(refresh_cli_arm PRIVATE src third_party/cjson third_party/stb
+                             "${PB_SYSROOT}/usr/include/freetype2" "${PB_SYSROOT}/usr/include/fribidi")
+  target_link_libraries(refresh_cli_arm harfbuzz freetype fribidi expat curl ssl crypto z m)
+  target_link_options(refresh_cli_arm PRIVATE -static-libstdc++)
+  set_target_properties(refresh_cli_arm PROPERTIES LINKER_LANGUAGE CXX)
 else()
   # ---- Host build: tests and screenshot renderer ---------------------------
   enable_testing()
   find_package(PkgConfig REQUIRED)
-  pkg_check_modules(DEPS REQUIRED IMPORTED_TARGET freetype2 harfbuzz fribidi libpng expat)
+  pkg_check_modules(DEPS REQUIRED IMPORTED_TARGET freetype2 harfbuzz fribidi libpng expat libcurl)
 
   add_library(pbcore STATIC ${CORE_SOURCES})
-  target_include_directories(pbcore PUBLIC src third_party/cjson)
+  target_include_directories(pbcore PUBLIC src third_party/cjson third_party/stb)
   target_link_libraries(pbcore PUBLIC PkgConfig::DEPS m)
   target_compile_options(pbcore PRIVATE -Wall -Wextra -Wno-deprecated-declarations)
 
@@ -64,6 +74,8 @@ else()
   target_link_libraries(render_text pbcore)
   add_executable(page_dump tests/page_dump.c)
   target_link_libraries(page_dump pbcore)
+  add_executable(refresh_cli tests/refresh_cli.c)
+  target_link_libraries(refresh_cli pbcore)
   add_executable(feed_dump tests/feed_dump.c)
   target_link_libraries(feed_dump pbcore)
 
