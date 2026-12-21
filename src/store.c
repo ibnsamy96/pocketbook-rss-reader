@@ -1,0 +1,661 @@
+#include "store.h"
+
+#include "cJSON.h"
+#include "util.h"
+
+#include <dirent.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+
+static char data_dir[768];
+
+static lang_t s_lang = LANG_EN;
+static char *s_import_url;
+static char **s_ignored;
+static int s_nignored;
+
+static source_t *s_sources;
+static int s_nsources;
+
+static article_t *s_articles;
+static int s_narticles, s_capart;
+
+/* ------------------------------------------------------------ helpers */
+
+void store_path(char *buf, size_t n, const char *rel)
+{
+    snprintf(buf, n, "%s/%s", data_dir, rel);
+}
+
+void store_image_path(char *buf, size_t n, const char *id, const char *suffix)
+{
+    snprintf(buf, n, "%s/images/%s%s", data_dir, id, suffix ? suffix : "");
+}
+
+static void body_path(char *buf, size_t n, const char *id)
+{
+    snprintf(buf, n, "%s/articles/%s.txt", data_dir, id);
+}
+
+static const char *jstr(const cJSON *obj, const char *key)
+{
+    const cJSON *v = cJSON_GetObjectItemCaseSensitive(obj, key);
+    return cJSON_IsString(v) && v->valuestring ? v->valuestring : NULL;
+}
+
+static int64_t jint(const cJSON *obj, const char *key)
+{
+    const cJSON *v = cJSON_GetObjectItemCaseSensitive(obj, key);
+    return cJSON_IsNumber(v) ? (int64_t)v->valuedouble : 0;
+}
+
+static int save_json(const char *rel, cJSON *root)
+{
+    char *txt = cJSON_PrintUnformatted(root);
+    if (!txt)
+        return -1;
+    char path[1024];
+    store_path(path, sizeof(path), rel);
+    int rc = file_write(path, txt, strlen(txt));
+    free(txt);
+    return rc;
+}
+
+static cJSON *load_json(const char *rel)
+{
+    char path[1024];
+    store_path(path, sizeof(path), rel);
+    size_t len;
+    char *txt = file_read(path, &len);
+    if (!txt)
+        return NULL;
+    cJSON *root = cJSON_ParseWithLength(txt, len);
+    free(txt);
+    return root;
+}
+
+/* Host part of a URL, used as a fallback source name. */
+static char *url_host(const char *url)
+{
+    const char *p = strstr(url, "://");
+    p = p ? p + 3 : url;
+    const char *e = p;
+    while (*e && *e != '/' && *e != ':' && *e != '?')
+        e++;
+    if (e - p > 4 && strncmp(p, "www.", 4) == 0)
+        p += 4;
+    return xstrndup(p, (size_t)(e - p));
+}
+
+/* ------------------------------------------------------------ settings */
+
+static int is_ignored(const char *url)
+{
+    char *n = url_normalize(url);
+    int found = 0;
+    for (int i = 0; n && i < s_nignored && !found; i++)
+        found = strcmp(s_ignored[i], n) == 0;
+    free(n);
+    return found;
+}
+
+static void add_ignored(const char *url)
+{
+    if (is_ignored(url))
+        return;
+    char **ni = realloc(s_ignored, sizeof(char *) * (s_nignored + 1));
+    if (!ni)
+        return;
+    s_ignored = ni;
+    s_ignored[s_nignored++] = url_normalize(url);
+}
+
+static void clear_ignored(void)
+{
+    for (int i = 0; i < s_nignored; i++)
+        free(s_ignored[i]);
+    free(s_ignored);
+    s_ignored = NULL;
+    s_nignored = 0;
+}
+
+static void load_settings(void)
+{
+    cJSON *root = load_json("settings.json");
+    if (!root)
+        return;
+    s_lang = i18n_from_code(jstr(root, "lang"));
+    const char *u = jstr(root, "import_url");
+    if (u && *u)
+        s_import_url = xstrdup(u);
+    const cJSON *ign = cJSON_GetObjectItemCaseSensitive(root, "ignored");
+    const cJSON *it;
+    cJSON_ArrayForEach(it, ign)
+    {
+        if (cJSON_IsString(it))
+            add_ignored(it->valuestring);
+    }
+    cJSON_Delete(root);
+}
+
+int store_save_settings(void)
+{
+    cJSON *root = cJSON_CreateObject();
+    cJSON_AddStringToObject(root, "lang", i18n_code(s_lang));
+    if (s_import_url)
+        cJSON_AddStringToObject(root, "import_url", s_import_url);
+    cJSON *ign = cJSON_AddArrayToObject(root, "ignored");
+    for (int i = 0; i < s_nignored; i++)
+        cJSON_AddItemToArray(ign, cJSON_CreateString(s_ignored[i]));
+    int rc = save_json("settings.json", root);
+    cJSON_Delete(root);
+    return rc;
+}
+
+lang_t store_lang(void) { return s_lang; }
+void store_set_lang(lang_t lang) { s_lang = lang; }
+const char *store_import_url(void) { return s_import_url; }
+
+void store_set_import_url(const char *url)
+{
+    free(s_import_url);
+    s_import_url = url && *url ? xstrdup(url) : NULL;
+    clear_ignored(); /* a new list starts fresh */
+}
+
+/* ------------------------------------------------------------ sources */
+
+int store_source_count(void) { return s_nsources; }
+const source_t *store_source(int i) { return (i >= 0 && i < s_nsources) ? &s_sources[i] : NULL; }
+
+static int find_source(const char *url)
+{
+    char *n = url_normalize(url);
+    int found = -1;
+    for (int i = 0; n && i < s_nsources && found < 0; i++) {
+        char *m = url_normalize(s_sources[i].url);
+        if (m && strcmp(m, n) == 0)
+            found = i;
+        free(m);
+    }
+    free(n);
+    return found;
+}
+
+src_result store_add_source(const char *name, const char *url, int imported)
+{
+    char *u = xstrdup(url ? url : "");
+    char *nm = xstrdup(name ? name : "");
+    if (!u || !nm) {
+        free(u);
+        free(nm);
+        return SRC_INVALID;
+    }
+    str_trim(u);
+    str_trim(nm);
+    if (!url_is_valid(u)) {
+        free(u);
+        free(nm);
+        return SRC_INVALID;
+    }
+    if (find_source(u) >= 0) {
+        free(u);
+        free(nm);
+        return SRC_DUPLICATE;
+    }
+    if (!*nm) {
+        free(nm);
+        nm = url_host(u);
+    }
+    utf8_truncate(nm, 120);
+    source_t *ns = realloc(s_sources, sizeof(source_t) * (s_nsources + 1));
+    if (!ns) {
+        free(u);
+        free(nm);
+        return SRC_INVALID;
+    }
+    s_sources = ns;
+    s_sources[s_nsources].name = nm;
+    s_sources[s_nsources].url = u;
+    s_sources[s_nsources].imported = imported;
+    s_nsources++;
+    return SRC_ADDED;
+}
+
+static void free_article(article_t *a);
+
+static void remove_articles_of(const char *source_url)
+{
+    int j = 0;
+    char path[1024];
+    for (int i = 0; i < s_narticles; i++) {
+        if (strcmp(s_articles[i].source_url, source_url) == 0) {
+            body_path(path, sizeof(path), s_articles[i].id);
+            unlink(path);
+            free_article(&s_articles[i]);
+        } else {
+            s_articles[j++] = s_articles[i];
+        }
+    }
+    s_narticles = j;
+}
+
+static void remove_source_at(int i)
+{
+    remove_articles_of(s_sources[i].url);
+    free(s_sources[i].name);
+    free(s_sources[i].url);
+    memmove(&s_sources[i], &s_sources[i + 1], sizeof(source_t) * (s_nsources - i - 1));
+    s_nsources--;
+}
+
+void store_remove_source(int i)
+{
+    if (i < 0 || i >= s_nsources)
+        return;
+    if (s_sources[i].imported)
+        add_ignored(s_sources[i].url);
+    remove_source_at(i);
+}
+
+static void load_sources(void)
+{
+    cJSON *root = load_json("sources.json");
+    if (!root)
+        return;
+    const cJSON *arr = cJSON_GetObjectItemCaseSensitive(root, "sources");
+    const cJSON *it;
+    cJSON_ArrayForEach(it, arr)
+    {
+        const cJSON *imp = cJSON_GetObjectItemCaseSensitive(it, "imported");
+        store_add_source(jstr(it, "name"), jstr(it, "url"), cJSON_IsTrue(imp));
+    }
+    cJSON_Delete(root);
+}
+
+int store_save_sources(void)
+{
+    cJSON *root = cJSON_CreateObject();
+    cJSON *arr = cJSON_AddArrayToObject(root, "sources");
+    for (int i = 0; i < s_nsources; i++) {
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddStringToObject(o, "name", s_sources[i].name);
+        cJSON_AddStringToObject(o, "url", s_sources[i].url);
+        if (s_sources[i].imported)
+            cJSON_AddTrueToObject(o, "imported");
+        cJSON_AddItemToArray(arr, o);
+    }
+    int rc = save_json("sources.json", root);
+    cJSON_Delete(root);
+    return rc;
+}
+
+void sources_free(char **names, char **urls, int n)
+{
+    for (int i = 0; i < n; i++) {
+        if (names)
+            free(names[i]);
+        if (urls)
+            free(urls[i]);
+    }
+    free(names);
+    free(urls);
+}
+
+int sources_parse_json(const char *json, size_t len, char ***out_names, char ***out_urls)
+{
+    *out_names = NULL;
+    *out_urls = NULL;
+    if (!json)
+        return -1;
+    /* Skip a UTF-8 BOM if the file has one. */
+    if (len >= 3 && (unsigned char)json[0] == 0xEF && (unsigned char)json[1] == 0xBB &&
+        (unsigned char)json[2] == 0xBF) {
+        json += 3;
+        len -= 3;
+    }
+    cJSON *root = cJSON_ParseWithLength(json, len);
+    if (!root)
+        return -1;
+    const cJSON *arr = cJSON_GetObjectItemCaseSensitive(root, "sources");
+    if (!cJSON_IsArray(arr)) {
+        cJSON_Delete(root);
+        return -1;
+    }
+    int cap = cJSON_GetArraySize(arr), n = 0;
+    char **names = calloc((size_t)(cap ? cap : 1), sizeof(char *));
+    char **urls = calloc((size_t)(cap ? cap : 1), sizeof(char *));
+    if (!names || !urls) {
+        free(names);
+        free(urls);
+        cJSON_Delete(root);
+        return -1;
+    }
+    const cJSON *it;
+    cJSON_ArrayForEach(it, arr)
+    {
+        if (!cJSON_IsObject(it))
+            continue;
+        const char *u = jstr(it, "url");
+        if (!u)
+            continue;
+        char *url = xstrdup(u);
+        str_trim(url);
+        if (!url_is_valid(url)) {
+            free(url);
+            continue;
+        }
+        char *norm = url_normalize(url);
+        int dup = 0;
+        for (int k = 0; k < n && !dup; k++) {
+            char *m = url_normalize(urls[k]);
+            dup = m && norm && strcmp(m, norm) == 0;
+            free(m);
+        }
+        free(norm);
+        if (dup) {
+            free(url);
+            continue;
+        }
+        const char *nm = jstr(it, "name");
+        char *name = nm ? str_trim(xstrdup(nm)) : NULL;
+        if (!name || !*name) {
+            free(name);
+            name = url_host(url);
+        }
+        names[n] = name;
+        urls[n] = url;
+        n++;
+    }
+    cJSON_Delete(root);
+    *out_names = names;
+    *out_urls = urls;
+    return n;
+}
+
+int store_sync_imported(const char *json, size_t len)
+{
+    char **names, **urls;
+    int n = sources_parse_json(json, len, &names, &urls);
+    if (n < 0)
+        return -1;
+
+    /* Drop imported sources that are no longer in the file. */
+    for (int i = s_nsources - 1; i >= 0; i--) {
+        if (!s_sources[i].imported)
+            continue;
+        char *a = url_normalize(s_sources[i].url);
+        int keep = 0;
+        for (int k = 0; k < n && !keep; k++) {
+            char *b = url_normalize(urls[k]);
+            keep = a && b && strcmp(a, b) == 0;
+            free(b);
+        }
+        free(a);
+        if (!keep)
+            remove_source_at(i);
+    }
+    /* Add new ones and update the names of existing ones. */
+    for (int k = 0; k < n; k++) {
+        if (is_ignored(urls[k]))
+            continue;
+        int idx = find_source(urls[k]);
+        if (idx >= 0) {
+            if (s_sources[idx].imported && strcmp(s_sources[idx].name, names[k]) != 0) {
+                free(s_sources[idx].name);
+                s_sources[idx].name = xstrdup(names[k]);
+            }
+            continue; /* a manual source with the same URL stays manual */
+        }
+        store_add_source(names[k], urls[k], 1);
+    }
+    sources_free(names, urls, n);
+    return n;
+}
+
+/* ------------------------------------------------------------ articles */
+
+static void free_article(article_t *a)
+{
+    free(a->source_url);
+    free(a->source_name);
+    free(a->title);
+    free(a->link);
+    free(a->summary);
+    free(a->image_url);
+    memset(a, 0, sizeof(*a));
+}
+
+static int64_t sort_time(const article_t *a) { return a->date ? a->date : a->fetched; }
+
+static int cmp_articles(const void *pa, const void *pb)
+{
+    int64_t ta = sort_time(pa), tb = sort_time(pb);
+    if (ta != tb)
+        return ta < tb ? 1 : -1;
+    return strcmp(((const article_t *)pa)->id, ((const article_t *)pb)->id);
+}
+
+static void sort_articles(void)
+{
+    if (s_narticles > 1)
+        qsort(s_articles, (size_t)s_narticles, sizeof(article_t), cmp_articles);
+}
+
+int store_article_count(void) { return s_narticles; }
+const article_t *store_article(int i) { return (i >= 0 && i < s_narticles) ? &s_articles[i] : NULL; }
+
+int store_find_article(const char *id)
+{
+    for (int i = 0; i < s_narticles; i++)
+        if (strcmp(s_articles[i].id, id) == 0)
+            return i;
+    return -1;
+}
+
+static int push_article(const article_t *a)
+{
+    if (s_narticles == s_capart) {
+        int cap = s_capart ? s_capart * 2 : 128;
+        article_t *na = realloc(s_articles, sizeof(article_t) * cap);
+        if (!na)
+            return -1;
+        s_articles = na;
+        s_capart = cap;
+    }
+    article_t *d = &s_articles[s_narticles++];
+    memset(d, 0, sizeof(*d));
+    memcpy(d->id, a->id, sizeof(d->id));
+    d->id[16] = 0;
+    d->source_url = xstrdup(a->source_url ? a->source_url : "");
+    d->source_name = xstrdup(a->source_name ? a->source_name : "");
+    d->title = xstrdup(a->title ? a->title : "");
+    d->link = xstrdup(a->link ? a->link : "");
+    d->summary = xstrdup(a->summary ? a->summary : "");
+    d->image_url = a->image_url && *a->image_url ? xstrdup(a->image_url) : NULL;
+    d->date = a->date;
+    d->fetched = a->fetched ? a->fetched : (int64_t)time(NULL);
+    d->has_image = a->has_image;
+    return 0;
+}
+
+int store_add_article(const article_t *a, const char *body)
+{
+    if (store_find_article(a->id) >= 0)
+        return 1;
+    if (push_article(a))
+        return -1;
+    if (body) {
+        char path[1024];
+        body_path(path, sizeof(path), a->id);
+        file_write(path, body, strlen(body));
+    }
+    sort_articles();
+    return 0;
+}
+
+void store_set_has_image(const char *id, int has_image)
+{
+    int i = store_find_article(id);
+    if (i >= 0)
+        s_articles[i].has_image = has_image;
+}
+
+char *store_load_body(const char *id)
+{
+    char path[1024];
+    body_path(path, sizeof(path), id);
+    return file_read(path, NULL);
+}
+
+static void load_index(void)
+{
+    cJSON *root = load_json("articles/index.json");
+    if (!root)
+        return;
+    const cJSON *arr = cJSON_GetObjectItemCaseSensitive(root, "articles");
+    const cJSON *it;
+    cJSON_ArrayForEach(it, arr)
+    {
+        const char *id = jstr(it, "id");
+        if (!id || strlen(id) != 16)
+            continue;
+        article_t a;
+        memset(&a, 0, sizeof(a));
+        memcpy(a.id, id, 17);
+        a.source_url = (char *)jstr(it, "source_url");
+        a.source_name = (char *)jstr(it, "source");
+        a.title = (char *)jstr(it, "title");
+        a.link = (char *)jstr(it, "link");
+        a.summary = (char *)jstr(it, "summary");
+        a.image_url = (char *)jstr(it, "image_url");
+        a.date = jint(it, "date");
+        a.fetched = jint(it, "fetched");
+        a.has_image = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(it, "has_image"));
+        if (!a.source_url)
+            continue;
+        push_article(&a);
+    }
+    cJSON_Delete(root);
+    sort_articles();
+}
+
+int store_save_index(void)
+{
+    cJSON *root = cJSON_CreateObject();
+    cJSON *arr = cJSON_AddArrayToObject(root, "articles");
+    for (int i = 0; i < s_narticles; i++) {
+        const article_t *a = &s_articles[i];
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddStringToObject(o, "id", a->id);
+        cJSON_AddStringToObject(o, "source_url", a->source_url);
+        cJSON_AddStringToObject(o, "source", a->source_name);
+        cJSON_AddStringToObject(o, "title", a->title);
+        cJSON_AddStringToObject(o, "link", a->link);
+        cJSON_AddStringToObject(o, "summary", a->summary);
+        if (a->image_url)
+            cJSON_AddStringToObject(o, "image_url", a->image_url);
+        cJSON_AddNumberToObject(o, "date", (double)a->date);
+        cJSON_AddNumberToObject(o, "fetched", (double)a->fetched);
+        if (a->has_image)
+            cJSON_AddTrueToObject(o, "has_image");
+        cJSON_AddItemToArray(arr, o);
+    }
+    int rc = save_json("articles/index.json", root);
+    cJSON_Delete(root);
+    return rc;
+}
+
+/* Deletes files in dir whose name does not start with a known article id. */
+static void delete_orphans(const char *sub)
+{
+    char dir[1024];
+    store_path(dir, sizeof(dir), sub);
+    DIR *d = opendir(dir);
+    if (!d)
+        return;
+    struct dirent *e;
+    char path[1280], id[17];
+    while ((e = readdir(d))) {
+        if (e->d_name[0] == '.' || strcmp(e->d_name, "index.json") == 0)
+            continue;
+        if (strlen(e->d_name) < 16) {
+            snprintf(path, sizeof(path), "%s/%s", dir, e->d_name);
+            unlink(path);
+            continue;
+        }
+        memcpy(id, e->d_name, 16);
+        id[16] = 0;
+        if (store_find_article(id) < 0) {
+            snprintf(path, sizeof(path), "%s/%s", dir, e->d_name);
+            unlink(path);
+        }
+    }
+    closedir(d);
+}
+
+void store_prune(int max_per_source)
+{
+    /* Articles are sorted newest first, so count per source while walking. */
+    int *counts = calloc((size_t)(s_nsources ? s_nsources : 1), sizeof(int));
+    if (!counts)
+        return;
+    int j = 0;
+    for (int i = 0; i < s_narticles; i++) {
+        int src = find_source(s_articles[i].source_url);
+        int keep = src >= 0 && counts[src] < max_per_source;
+        if (keep) {
+            counts[src]++;
+            s_articles[j++] = s_articles[i];
+        } else {
+            free_article(&s_articles[i]);
+        }
+    }
+    s_narticles = j;
+    free(counts);
+    delete_orphans("articles");
+    delete_orphans("images");
+}
+
+/* ------------------------------------------------------------ init */
+
+int store_init(const char *dir)
+{
+    snprintf(data_dir, sizeof(data_dir), "%s", dir);
+    char path[1024];
+    store_path(path, sizeof(path), "articles");
+    if (mkdir_p(path))
+        return -1;
+    store_path(path, sizeof(path), "images");
+    if (mkdir_p(path))
+        return -1;
+    load_settings();
+    load_sources();
+    load_index();
+    return 0;
+}
+
+void store_shutdown(void)
+{
+    for (int i = 0; i < s_narticles; i++)
+        free_article(&s_articles[i]);
+    free(s_articles);
+    s_articles = NULL;
+    s_narticles = s_capart = 0;
+    for (int i = 0; i < s_nsources; i++) {
+        free(s_sources[i].name);
+        free(s_sources[i].url);
+    }
+    free(s_sources);
+    s_sources = NULL;
+    s_nsources = 0;
+    free(s_import_url);
+    s_import_url = NULL;
+    clear_ignored();
+    s_lang = LANG_EN;
+}
+
+const char *store_dir(void) { return data_dir; }

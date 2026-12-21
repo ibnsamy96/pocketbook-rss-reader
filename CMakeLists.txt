@@ -7,6 +7,9 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
+# Platform-independent modules (shared by device and host builds).
+set(CORE_SOURCES src/gfx.c src/text.c src/i18n.c src/util.c src/store.c third_party/cjson/cJSON.c)
+
 if(PB_DEVICE)
   # ---- PocketBook device build -------------------------------------------
   set(INKVIEW_INC "${PB_SYSROOT}/usr/local/include")
@@ -23,8 +26,8 @@ if(PB_DEVICE)
   target_compile_definitions(harfbuzz PRIVATE HB_NO_MT HB_NO_PRAGMA_GCC_DIAGNOSTIC_WARNING)
   target_compile_options(harfbuzz PRIVATE -fno-exceptions -fno-rtti -fno-threadsafe-statics -Os)
 
-  add_library(pbcore STATIC src/gfx.c src/text.c)
-  target_include_directories(pbcore PUBLIC src ${INKVIEW_INC} "${PB_SYSROOT}/usr/include/freetype2"
+  add_library(pbcore STATIC ${CORE_SOURCES})
+  target_include_directories(pbcore PUBLIC src third_party/cjson ${INKVIEW_INC} "${PB_SYSROOT}/usr/include/freetype2"
                              "${PB_SYSROOT}/usr/include/fribidi")
   target_compile_definitions(pbcore PUBLIC PB_DEVICE)
   target_link_directories(pbcore PUBLIC ${INKVIEW_LIB})
@@ -51,11 +54,18 @@ else()
   find_package(PkgConfig REQUIRED)
   pkg_check_modules(DEPS REQUIRED IMPORTED_TARGET freetype2 harfbuzz fribidi libpng)
 
-  add_library(pbcore STATIC src/gfx.c src/text.c)
-  target_include_directories(pbcore PUBLIC src)
+  add_library(pbcore STATIC ${CORE_SOURCES})
+  target_include_directories(pbcore PUBLIC src third_party/cjson)
   target_link_libraries(pbcore PUBLIC PkgConfig::DEPS m)
   target_compile_options(pbcore PRIVATE -Wall -Wextra -Wno-deprecated-declarations)
 
   add_executable(render_text tests/render_text.c)
   target_link_libraries(render_text pbcore)
+
+  foreach(t store)
+    add_executable(test_${t} tests/test_${t}.c)
+    target_link_libraries(test_${t} pbcore)
+    target_compile_options(test_${t} PRIVATE -Wall -Wextra)
+    add_test(NAME ${t} COMMAND test_${t} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  endforeach()
 endif()

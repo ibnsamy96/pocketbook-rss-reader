@@ -1,0 +1,203 @@
+#include "check.h"
+#include "store.h"
+#include "util.h"
+
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+static void test_util(void)
+{
+    CHECK(url_is_valid("https://example.com/feed.xml"));
+    CHECK(url_is_valid("HTTP://example.com"));
+    CHECK(!url_is_valid("ftp://example.com"));
+    CHECK(!url_is_valid("https://"));
+    CHECK(!url_is_valid("https://exa mple.com"));
+    CHECK(!url_is_valid("example.com/feed"));
+    CHECK(!url_is_valid(NULL));
+
+    char *n = url_normalize("  HTTPS://Example.COM/Feed/ ");
+    CHECK_STR(n, "https://example.com/Feed");
+    free(n);
+
+    char *r = url_resolve("https://a.com/news/item.html?x=1", "img/p.jpg");
+    CHECK_STR(r, "https://a.com/news/img/p.jpg");
+    free(r);
+    r = url_resolve("https://a.com/news/item.html", "/img/p.jpg");
+    CHECK_STR(r, "https://a.com/img/p.jpg");
+    free(r);
+    r = url_resolve("https://a.com/news/", "//cdn.b.com/p.jpg");
+    CHECK_STR(r, "https://cdn.b.com/p.jpg");
+    free(r);
+    r = url_resolve("https://a.com", "p.jpg");
+    CHECK_STR(r, "https://a.com/p.jpg");
+    free(r);
+
+    char t[64];
+    strcpy(t, "\xC2\xA0  مرحبا  \n");
+    CHECK_STR(str_trim(t), "مرحبا");
+    strcpy(t, "مرحبا");
+    utf8_truncate(t, 3); /* must not split the 2-byte letters */
+    CHECK_STR(t, "م");
+
+    char h1[17], h2[17];
+    hash_hex("a", h1);
+    hash_hex("b", h2);
+    CHECK(strlen(h1) == 16 && strcmp(h1, h2) != 0);
+}
+
+static void test_parse_json(void)
+{
+    const char *doc = "\xEF\xBB\xBF{\"sources\":["
+                      "{\"name\":\"BBC عربي\",\"url\":\"https://feeds.bbci.co.uk/arabic/rss.xml\"},"
+                      "{\"name\":\"Dup\",\"url\":\"https://FEEDS.bbci.co.uk/arabic/rss.xml/\"},"
+                      "{\"name\":\"No URL\"},"
+                      "{\"name\":\"Bad\",\"url\":\"not a url\"},"
+                      "{\"name\":5,\"url\":\"https://example.com/a.xml\"},"
+                      "\"just a string\", 42, null,"
+                      "{\"name\":\"  \",\"url\":\"https://www.example.org/b.xml\"}"
+                      "]}";
+    char **names, **urls;
+    int n = sources_parse_json(doc, strlen(doc), &names, &urls);
+    CHECK(n == 3);
+    if (n == 3) {
+        CHECK_STR(names[0], "BBC عربي");
+        CHECK_STR(names[1], "example.com"); /* non-string name: host fallback */
+        CHECK_STR(names[2], "example.org");
+        CHECK_STR(urls[2], "https://www.example.org/b.xml");
+    }
+    sources_free(names, urls, n);
+
+    CHECK(sources_parse_json("{broken", 7, &names, &urls) == -1);
+    CHECK(sources_parse_json("{\"feeds\":[]}", 12, &names, &urls) == -1);
+    CHECK(sources_parse_json("{\"sources\":{}}", 14, &names, &urls) == -1);
+    CHECK(sources_parse_json("{\"sources\":[]}", 14, &names, &urls) == 0);
+    sources_free(names, urls, 0);
+    CHECK(sources_parse_json(NULL, 0, &names, &urls) == -1);
+}
+
+static article_t mk(const char *id_seed, const char *src, int64_t date)
+{
+    article_t a;
+    memset(&a, 0, sizeof(a));
+    hash_hex(id_seed, a.id);
+    a.source_url = (char *)src;
+    a.source_name = "S";
+    a.title = (char *)id_seed;
+    a.link = "https://x/";
+    a.summary = "sum";
+    a.date = date;
+    return a;
+}
+
+static void test_store(const char *dir)
+{
+    CHECK(store_init(dir) == 0);
+    CHECK(store_lang() == LANG_EN);
+    CHECK(store_add_source("Manual", "https://m.com/rss", 0) == SRC_ADDED);
+    CHECK(store_add_source("Again", "https://M.com/rss/", 0) == SRC_DUPLICATE);
+    CHECK(store_add_source("Bad", "m.com", 0) == SRC_INVALID);
+    CHECK(store_add_source("", "https://www.noname.com/feed", 0) == SRC_ADDED);
+    CHECK_STR(store_source(1)->name, "noname.com");
+
+    const char *list1 = "{\"sources\":[{\"name\":\"A\",\"url\":\"https://a.com/rss\"},"
+                        "{\"name\":\"B\",\"url\":\"https://b.com/rss\"},"
+                        "{\"name\":\"M dup\",\"url\":\"https://m.com/rss\"}]}";
+    CHECK(store_sync_imported(list1, strlen(list1)) == 3);
+    CHECK(store_source_count() == 4); /* m.com stays manual, not duplicated */
+    CHECK(!store_source(0)->imported);
+
+    /* Articles: 55 for a.com, 2 for b.com */
+    for (int i = 0; i < 55; i++) {
+        char seed[32];
+        snprintf(seed, sizeof(seed), "a%d", i);
+        article_t a = mk(seed, "https://a.com/rss", 1000 + i);
+        CHECK(store_add_article(&a, "body\nsecond paragraph") == 0);
+    }
+    article_t b1 = mk("b1", "https://b.com/rss", 5000), b2 = mk("b2", "https://b.com/rss", 0);
+    b2.fetched = 3000;
+    CHECK(store_add_article(&b1, "b") == 0);
+    CHECK(store_add_article(&b1, "b") == 1); /* duplicate */
+    CHECK(store_add_article(&b2, NULL) == 0);
+    CHECK(store_article_count() == 57);
+    CHECK_STR(store_article(0)->title, "b1"); /* newest first */
+    CHECK_STR(store_article(1)->title, "b2"); /* unknown date sorts by fetch time */
+    CHECK_STR(store_article(2)->title, "a54");
+
+    /* Orphan image file and an image for a kept article. */
+    char p[1024];
+    store_image_path(p, sizeof(p), "0123456789abcdef", ".img");
+    file_write(p, "x", 1);
+    store_image_path(p, sizeof(p), store_article(0)->id, ".img");
+    file_write(p, "x", 1);
+
+    store_prune(STORE_MAX_PER_SOURCE);
+    CHECK(store_article_count() == 52);
+    CHECK(store_find_article(mk("a0", "", 0).id) < 0);    /* oldest dropped */
+    CHECK(store_find_article(mk("a54", "", 0).id) >= 0);
+    store_image_path(p, sizeof(p), "0123456789abcdef", ".img");
+    CHECK(!file_exists(p));
+    store_image_path(p, sizeof(p), store_article(0)->id, ".img");
+    CHECK(file_exists(p));
+    char *body = store_load_body(mk("a54", "", 0).id);
+    CHECK_STR(body, "body\nsecond paragraph");
+    free(body);
+
+    /* Removing the imported source B: its articles go, and sync won't re-add it. */
+    int bi = -1;
+    for (int i = 0; i < store_source_count(); i++)
+        if (strcmp(store_source(i)->url, "https://b.com/rss") == 0)
+            bi = i;
+    CHECK(bi >= 0);
+    store_remove_source(bi);
+    CHECK(store_article_count() == 50);
+    CHECK(store_sync_imported(list1, strlen(list1)) == 3);
+    CHECK(store_source_count() == 3);
+
+    /* A changed list drops A (imported) and adds C. */
+    const char *list2 = "{\"sources\":[{\"name\":\"C\",\"url\":\"https://c.com/rss\"}]}";
+    CHECK(store_sync_imported(list2, strlen(list2)) == 1);
+    CHECK(store_source_count() == 3); /* Manual, noname, C */
+    CHECK(store_article_count() == 0); /* A's articles removed */
+
+    store_set_lang(LANG_AR);
+    store_set_import_url("https://example.com/sources.json");
+    CHECK(store_save_settings() == 0);
+    CHECK(store_save_sources() == 0);
+    article_t c1 = mk("c1", "https://c.com/rss", 42);
+    c1.image_url = "https://c.com/i.jpg";
+    c1.has_image = 1;
+    store_add_article(&c1, "نص المقال");
+    CHECK(store_save_index() == 0);
+    store_shutdown();
+
+    /* Reload from disk. */
+    CHECK(store_init(dir) == 0);
+    CHECK(store_lang() == LANG_AR);
+    CHECK_STR(store_import_url(), "https://example.com/sources.json");
+    CHECK(store_source_count() == 3);
+    CHECK(store_source(2)->imported);
+    CHECK(store_article_count() == 1);
+    CHECK_STR(store_article(0)->image_url, "https://c.com/i.jpg");
+    CHECK(store_article(0)->has_image);
+    CHECK(store_article(0)->date == 42);
+    body = store_load_body(store_article(0)->id);
+    CHECK_STR(body, "نص المقال");
+    free(body);
+    store_shutdown();
+}
+
+int main(void)
+{
+    char dir[] = "/tmp/pbrss-test-XXXXXX";
+    if (!mkdtemp(dir))
+        return 1;
+    test_util();
+    test_parse_json();
+    test_store(dir);
+    char cmd[256];
+    snprintf(cmd, sizeof(cmd), "rm -rf '%s'", dir);
+    if (system(cmd)) {
+    }
+    CHECK_DONE();
+}
