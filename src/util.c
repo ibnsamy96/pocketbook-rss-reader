@@ -271,3 +271,28 @@ void utf8_truncate(char *s, size_t max_bytes)
         n--;
     s[n] = 0;
 }
+
+const char *url_file_path(const char *url)
+{
+    if (!url)
+        return NULL;
+    if (url[0] == '/')
+        return url;
+    if (str_starts_with_ci(url, "file://")) {
+        const char *p = url + 7;
+        if (str_starts_with_ci(p, "localhost/"))
+            p += 9;
+        return p[0] == '/' ? p : NULL;
+    }
+    return NULL;
+}
+
+int url_is_file(const char *url) { return url_file_path(url) != NULL; }
+
+int import_url_is_valid(const char *url)
+{
+    const char *p = url_file_path(url);
+    if (p)
+        return p[1] != 0;
+    return url_is_valid(url);
+}

@@ -30,11 +30,24 @@ static size_t utf8_chars(const char *s)
 
 int sync_import(const char *url)
 {
-    http_resp_t r;
-    if (net_get(url, JSON_MAX_BYTES, 30, 0, &r))
-        return -1;
-    int n = store_sync_imported(r.data, r.len);
-    http_resp_free(&r);
+    int n;
+    const char *path = url_file_path(url);
+    if (path) { /* a file on the reader: read it directly, no network */
+        size_t len;
+        char *txt = file_read(path, &len);
+        if (!txt || len > JSON_MAX_BYTES) {
+            free(txt);
+            return -1;
+        }
+        n = store_sync_imported(txt, len);
+        free(txt);
+    } else {
+        http_resp_t r;
+        if (net_get(url, JSON_MAX_BYTES, 30, 0, &r))
+            return -1;
+        n = store_sync_imported(r.data, r.len);
+        http_resp_free(&r);
+    }
     if (n >= 0)
         store_save_sources();
     return n;

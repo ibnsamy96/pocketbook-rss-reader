@@ -1,5 +1,6 @@
 #include "check.h"
 #include "store.h"
+#include "sync.h"
 #include "util.h"
 
 #include <stdlib.h>
@@ -207,6 +208,91 @@ static void test_defaults(const char *dir)
     store_shutdown();
 }
 
+static void test_manage(const char *dir)
+{
+    CHECK(store_init(dir) == 0);
+    CHECK(store_add_source("One", "https://one.com/rss", 0) == SRC_ADDED);
+    CHECK(store_add_source("Two", "https://two.com/rss", 0) == SRC_ADDED);
+    const char *imp = "{\"sources\":[{\"name\":\"Imp\",\"url\":\"https://imp.com/rss\"}]}";
+    CHECK(store_sync_imported(imp, strlen(imp)) == 1);
+    CHECK(store_source(2)->imported);
+
+    article_t a1 = mk("m1", "https://one.com/rss", 100);
+    article_t a2 = mk("m2", "https://one.com/rss", 200);
+    store_add_article(&a1, "x");
+    store_add_article(&a2, "y");
+    int64_t newest = 0;
+    CHECK(store_source_articles("https://one.com/rss", &newest) == 2);
+    CHECK(newest == 200);
+
+    /* Rename keeps articles and updates their source name. */
+    CHECK(store_update_source(0, "Uno", "https://one.com/rss") == SRC_ADDED);
+    CHECK_STR(store_source(0)->name, "Uno");
+    CHECK(store_source_articles("https://one.com/rss", NULL) == 2);
+    CHECK_STR(store_article(0)->source_name, "Uno");
+    /* Duplicate and invalid URLs are refused. */
+    CHECK(store_update_source(0, "Uno", "https://TWO.com/rss/") == SRC_DUPLICATE);
+    CHECK(store_update_source(0, "Uno", "ftp://x") == SRC_INVALID);
+    /* A new URL drops the old articles. */
+    CHECK(store_update_source(0, "Uno", "https://uno.com/feed") == SRC_ADDED);
+    CHECK(store_source_articles("https://one.com/rss", NULL) == 0);
+    CHECK(store_article_count() == 0);
+    /* Editing an imported source detaches it; a changed URL is ignored by sync. */
+    CHECK(store_update_source(2, "Mine", "https://imp2.com/rss") == SRC_ADDED);
+    CHECK(!store_source(2)->imported);
+    CHECK(store_sync_imported(imp, strlen(imp)) == 1);
+    CHECK(store_source_count() == 3); /* imp.com not re-added */
+
+    /* Export, then merge the export into an empty store. */
+    char path[1200];
+    snprintf(path, sizeof(path), "%s/export.json", dir);
+    CHECK(store_export_sources(path) == 0);
+    size_t len;
+    char *txt = file_read(path, &len);
+    CHECK(txt != NULL);
+    int skipped = -1;
+    CHECK(store_merge_sources_json(txt, len, &skipped) == 0); /* all present */
+    CHECK(skipped == 3);
+    while (store_source_count())
+        store_remove_source(0);
+    CHECK(store_merge_sources_json(txt, len, &skipped) == 3);
+    CHECK(skipped == 0);
+    CHECK(!store_source(0)->imported);
+    free(txt);
+    const char *mixed = "{\"sources\":[{\"name\":\"N\",\"url\":\"https://new.com/rss\"},{\"url\":\"bad\"},{}]}";
+    CHECK(store_merge_sources_json(mixed, strlen(mixed), &skipped) == 1);
+    CHECK(skipped == 2);
+    CHECK(store_merge_sources_json("nope", 4, &skipped) == -1);
+
+    /* A sources file on the reader, synced through a file:// link. */
+    char fpath[1200], furl[1300];
+    snprintf(fpath, sizeof(fpath), "%s/my-sources.json", dir);
+    const char *two = "{\"sources\":[{\"name\":\"F1\",\"url\":\"https://f1.com/rss\"},"
+                      "{\"name\":\"F2\",\"url\":\"https://f2.com/rss\"}]}";
+    CHECK(file_write(fpath, two, strlen(two)) == 0);
+    snprintf(furl, sizeof(furl), "file://%s", fpath);
+    int before = store_source_count();
+    CHECK(sync_import(furl) == 2);
+    CHECK(store_source_count() == before + 2);
+    CHECK(sync_import(fpath) == 2); /* plain path works too */
+    CHECK(store_source_count() == before + 2);
+    snprintf(furl, sizeof(furl), "file://%s/missing.json", dir);
+    CHECK(sync_import(furl) == -1);
+    CHECK(store_source_count() == before + 2); /* kept on failure */
+    store_shutdown();
+
+    /* File links. */
+    CHECK_STR(url_file_path("file:///mnt/ext1/s.json"), "/mnt/ext1/s.json");
+    CHECK_STR(url_file_path("file://localhost/a.json"), "/a.json");
+    CHECK_STR(url_file_path("/mnt/ext1/s.json"), "/mnt/ext1/s.json");
+    CHECK(url_file_path("https://a.com/s.json") == NULL);
+    CHECK(url_file_path("file://relative") == NULL);
+    CHECK(import_url_is_valid("file:///x.json"));
+    CHECK(import_url_is_valid("https://a.com/s.json"));
+    CHECK(!import_url_is_valid("file:///"));
+    CHECK(!import_url_is_valid("a.com/s.json"));
+}
+
 int main(void)
 {
     char dir[] = "/tmp/pbrss-test-XXXXXX";
@@ -219,7 +305,14 @@ int main(void)
     if (!mkdtemp(dir2))
         return 1;
     test_defaults(dir2);
+    char dir3[] = "/tmp/pbrss-test-XXXXXX";
+    if (!mkdtemp(dir3))
+        return 1;
+    test_manage(dir3);
     char cmd[256];
+    snprintf(cmd, sizeof(cmd), "rm -rf '%s'", dir3);
+    if (system(cmd)) {
+    }
     snprintf(cmd, sizeof(cmd), "rm -rf '%s'", dir2);
     if (system(cmd)) {
     }

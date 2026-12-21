@@ -252,6 +252,127 @@ static void remove_source_at(int i)
     s_nsources--;
 }
 
+src_result store_update_source(int i, const char *name, const char *url)
+{
+    if (i < 0 || i >= s_nsources)
+        return SRC_INVALID;
+    char *u = xstrdup(url ? url : "");
+    char *nm = xstrdup(name ? name : "");
+    if (!u || !nm) {
+        free(u);
+        free(nm);
+        return SRC_INVALID;
+    }
+    str_trim(u);
+    str_trim(nm);
+    if (!url_is_valid(u)) {
+        free(u);
+        free(nm);
+        return SRC_INVALID;
+    }
+    int other = find_source(u);
+    if (other >= 0 && other != i) {
+        free(u);
+        free(nm);
+        return SRC_DUPLICATE;
+    }
+    if (!*nm) {
+        free(nm);
+        nm = url_host(u);
+    }
+    utf8_truncate(nm, 120);
+    source_t *s = &s_sources[i];
+    if (strcmp(s->url, u) != 0) {
+        char *a = url_normalize(s->url), *b = url_normalize(u);
+        int same = a && b && strcmp(a, b) == 0;
+        free(a);
+        free(b);
+        if (!same) {
+            if (s->imported)
+                add_ignored(s->url);
+            remove_articles_of(s->url);
+        } else {
+            /* Same feed written differently: keep the articles with it. */
+            for (int k = 0; k < s_narticles; k++)
+                if (strcmp(s_articles[k].source_url, s->url) == 0) {
+                    free(s_articles[k].source_url);
+                    s_articles[k].source_url = xstrdup(u);
+                }
+        }
+    }
+    for (int k = 0; k < s_narticles; k++)
+        if (strcmp(s_articles[k].source_url, u) == 0 && strcmp(s_articles[k].source_name, nm) != 0) {
+            free(s_articles[k].source_name);
+            s_articles[k].source_name = xstrdup(nm);
+        }
+    free(s->name);
+    free(s->url);
+    s->name = nm;
+    s->url = u;
+    s->imported = 0;
+    return SRC_ADDED;
+}
+
+int store_source_articles(const char *url, int64_t *newest)
+{
+    int n = 0;
+    int64_t best = 0;
+    for (int k = 0; k < s_narticles; k++) {
+        if (strcmp(s_articles[k].source_url, url) != 0)
+            continue;
+        n++;
+        int64_t t = s_articles[k].date ? s_articles[k].date : s_articles[k].fetched;
+        if (t > best)
+            best = t;
+    }
+    if (newest)
+        *newest = best;
+    return n;
+}
+
+int store_merge_sources_json(const char *json, size_t len, int *skipped)
+{
+    char **names = NULL, **urls = NULL;
+    int n = sources_parse_json(json, len, &names, &urls);
+    if (n < 0) {
+        if (skipped)
+            *skipped = 0;
+        return -1;
+    }
+    int added = 0;
+    for (int k = 0; k < n; k++)
+        added += store_add_source(names[k], urls[k], 0) == SRC_ADDED;
+    sources_free(names, urls, n);
+    /* Count entries in the document to report the skipped ones. */
+    int total = 0;
+    cJSON *root = cJSON_ParseWithLength(json, len);
+    if (root)
+        total = cJSON_GetArraySize(cJSON_GetObjectItemCaseSensitive(root, "sources"));
+    cJSON_Delete(root);
+    if (skipped)
+        *skipped = total > added ? total - added : 0;
+    return added;
+}
+
+int store_export_sources(const char *path)
+{
+    cJSON *root = cJSON_CreateObject();
+    cJSON *arr = cJSON_AddArrayToObject(root, "sources");
+    for (int i = 0; i < s_nsources; i++) {
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddStringToObject(o, "name", s_sources[i].name);
+        cJSON_AddStringToObject(o, "url", s_sources[i].url);
+        cJSON_AddItemToArray(arr, o);
+    }
+    char *txt = cJSON_Print(root); /* indented: easy to edit by hand */
+    cJSON_Delete(root);
+    if (!txt)
+        return -1;
+    int rc = file_write(path, txt, strlen(txt));
+    free(txt);
+    return rc;
+}
+
 void store_remove_source(int i)
 {
     if (i < 0 || i >= s_nsources)

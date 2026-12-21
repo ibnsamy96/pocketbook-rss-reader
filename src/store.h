@@ -57,6 +57,18 @@ src_result store_add_source(const char *name, const char *url, int imported);
  * ignored, so the next sync does not bring it back. */
 void store_remove_source(int i);
 int store_save_sources(void);
+/* Changes a source's name and URL. Changing the URL deletes the articles of
+ * the old one. An edited imported source becomes a manual one (and its old
+ * URL is ignored by later syncs if it changed). Returns SRC_ADDED on
+ * success, SRC_DUPLICATE if another source has the URL, SRC_INVALID. */
+src_result store_update_source(int i, const char *name, const char *url);
+/* Number of stored articles of a source; *newest gets the latest date. */
+int store_source_articles(const char *url, int64_t *newest);
+/* Adds the sources of a JSON document once, as manual sources. Returns how
+ * many were added (*skipped gets the rest), or -1 if the document is invalid. */
+int store_merge_sources_json(const char *json, size_t len, int *skipped);
+/* Writes all sources as a sources JSON document (importable again). */
+int store_export_sources(const char *path);
 /* First run only (no sources.json yet): adds the default feeds and saves
  * them. Returns how many were added. Deleted defaults never come back. */
 int store_add_defaults_if_new(void);
