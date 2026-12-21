@@ -1,0 +1,8 @@
+# Build environment for the PocketBook SDK (B288).
+# The SDK's host binaries need libtinfo5, which newer distros no longer ship.
+FROM docker.io/library/ubuntu:22.04
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      cmake make libtinfo5 ca-certificates python3 \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
