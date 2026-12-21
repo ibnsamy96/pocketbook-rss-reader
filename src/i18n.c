@@ -91,6 +91,10 @@ static const char *const strings_en[S_COUNT] = {
     [S_FONT_STEP4] = "4. Disconnect the cable, open the app, go to Settings > Font, and choose the font. If it is not listed, tap Rescan fonts.",
     [S_FONT_NOT_LOADED] = "This font could not be loaded. The current font is kept.",
     [S_FONTS_FOUND] = "Fonts: %d",
+    [S_SEARCH] = "Search",
+    [S_SEARCH_TITLE] = "Search articles",
+    [S_RESULTS_N] = "Results: %d",
+    [S_NO_RESULTS] = "No results for “%s”.\nTap the search box to try other words.",
 };
 
 static const char *const strings_ar[S_COUNT] = {
@@ -179,6 +183,10 @@ static const char *const strings_ar[S_COUNT] = {
     [S_FONT_STEP4] = "٤. افصل الكابل، وافتح التطبيق، ثم اذهب إلى الإعدادات > الخط واختر الخط. إن لم يظهر فاضغط «إعادة البحث عن الخطوط».",
     [S_FONT_NOT_LOADED] = "تعذّر تحميل هذا الخط. سيبقى الخط الحالي.",
     [S_FONTS_FOUND] = "الخطوط: %d",
+    [S_SEARCH] = "بحث",
+    [S_SEARCH_TITLE] = "البحث في المقالات",
+    [S_RESULTS_N] = "النتائج: %d",
+    [S_NO_RESULTS] = "لا توجد نتائج لـ «%s».\nاضغط مربع البحث لتجربة كلمات أخرى.",
 };
 
 static const char *const months_en[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",

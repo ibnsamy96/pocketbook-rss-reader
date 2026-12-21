@@ -1,5 +1,5 @@
 /* Main screen: all articles, newest first, one page at a time. */
-#include "img.h"
+#include "icons.h"
 #include "store.h"
 #include "ui_internal.h"
 
@@ -16,9 +16,7 @@ static void layout(int *list_y, int *list_h, int *item_h, int *pager_y, int *pag
     *pager_y = *bar_y - *pager_h;
     *list_y = px(116);
     *list_h = *pager_y - *list_y;
-    per_page = *list_h / px(262);
-    if (per_page < 1)
-        per_page = 1;
+    per_page = article_rows_per_page(*list_h);
     *item_h = *list_h / per_page;
 }
 
@@ -38,45 +36,6 @@ static void enter(void)
     layout(&a, &b, &c, &d, &e, &f, &g);
     if (page >= pages())
         page = pages() - 1;
-}
-
-static void draw_item(int idx, int y, int h)
-{
-    const article_t *art = store_article(idx);
-    const int m = px(40), gap = px(28);
-    int tx = m, tw = ui_W - 2 * m;
-
-    gray_t th = {0};
-    if (art->has_image && img_load_thumb(art->id, &th) == 0) {
-        int ts = th.w;
-        int ty = y + (h - ts) / 2;
-        draw_gray(mx(m, ts), ty, th.w, th.h, th.px);
-        tx = m + ts + gap;
-        tw = ui_W - m - tx;
-        img_free(&th);
-    }
-
-    /* Article text follows the article's own language, not the interface's. */
-    int rtl = text_is_rtl(art->title[0] ? art->title : art->summary);
-    text_align_t al = rtl ? TALIGN_RIGHT : TALIGN_LEFT;
-
-    int cy = y + px(26);
-    cy += text_draw_simple(art->title, FS.title_list, TFONT_BOLD, mx(tx, tw), cy, tw, 2, al, GFX_BLACK);
-    cy += px(6);
-
-    char meta[512];
-    format_meta(art->source_name, art->date ? art->date : art->fetched, rtl, meta, sizeof(meta));
-    cy += text_draw_dir(meta, FS.meta, TFONT_REGULAR, mx(tx, tw), cy, tw, 1, al, GFX_DARK, rtl ? TDIR_RTL : TDIR_LTR);
-    cy += px(6);
-
-    int remaining = y + h - px(18) - cy;
-    int lines = remaining / text_line_height(FS.summary);
-    if (lines > 2)
-        lines = 2;
-    if (lines > 0 && art->summary && *art->summary)
-        text_draw_simple(art->summary, FS.summary, TFONT_REGULAR, mx(tx, tw), cy, tw, lines, al, 0x30);
-
-    hit_add(0, y, ui_W, h, ACT_OPEN_ARTICLE, idx);
 }
 
 static void draw_toolbar(int y, int h)
@@ -103,7 +62,7 @@ static void draw(void)
     char count[64] = "";
     if (store_article_count())
         snprintf(count, sizeof(count), tr(S_ARTICLES_COUNT), store_article_count());
-    draw_header(tr(S_APP_TITLE), 0, count);
+    draw_header_button(tr(S_APP_TITLE), 0, count, ICON_SEARCH, NULL, ACT_SEARCH);
 
     int n = store_article_count();
     if (n == 0) {
@@ -115,7 +74,7 @@ static void draw(void)
             if (idx >= n)
                 break;
             int y = list_y + k * item_h;
-            draw_item(idx, y, item_h);
+            draw_article_row(idx, y, item_h, ACT_OPEN_ARTICLE, idx);
             if (k < per_page - 1 && idx + 1 < n)
                 gfx_hline(m, y + item_h - 1, ui_W - 2 * m, px(2), GFX_LIGHT);
         }
@@ -142,6 +101,9 @@ static void action(action_t a, int param)
         break;
     case ACT_SETTINGS:
         ui_goto(SCR_SETTINGS);
+        break;
+    case ACT_SEARCH:
+        search_start();
         break;
     default:
         break;

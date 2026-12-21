@@ -19,6 +19,7 @@ typedef enum {
     SCR_FILES,    /* pick a sources file on the reader */
     SCR_FONTS,
     SCR_FONT_HELP,
+    SCR_SEARCH,
     SCR_COUNT
 } screen_id;
 
@@ -52,6 +53,7 @@ typedef enum {
     ACT_PICK_FONT,       /* param: font family index */
     ACT_RESCAN_FONTS,
     ACT_FONT_HELP,
+    ACT_SEARCH,
 } action_t;
 
 /* ---- layout: all sizes are for a 1072 px wide screen and scaled. */
@@ -78,6 +80,15 @@ void hit_add(int x, int y, int w, int h, action_t action, int param);
 /* ---- shared drawing */
 /* Top bar with optional back button; returns its height. */
 int draw_header(const char *title, int with_back, const char *end_text);
+/* Same, with a button at the end side: an icon (icon_t, -1 for none) and an
+ * optional label. The end text then sits just before it. */
+int draw_header_button(const char *title, int with_back, const char *end_text, int icon, const char *btn_label,
+                       action_t btn_action);
+/* One article in the list style: thumbnail, title, source and date, summary.
+ * Tapping it sends action with param. */
+void draw_article_row(int idx, int y, int h, action_t action, int param);
+/* How many article rows fit in list_h pixels. */
+int article_rows_per_page(int list_h);
 /* Bottom pager "‹ 2 / 7 ›" at y; arrows follow the reading direction. */
 void draw_pager(int y, int h, int page, int pages);
 typedef enum { BTN_OUTLINE, BTN_FILLED, BTN_PLAIN } btn_style_t;
@@ -128,7 +139,7 @@ typedef struct {
 } screen_t;
 
 extern const screen_t screen_list, screen_article, screen_sources, screen_settings, screen_edit, screen_import,
-    screen_files, screen_fonts, screen_font_help;
+    screen_files, screen_fonts, screen_font_help, screen_search;
 
 /* Screen-specific entry points. */
 void article_set_index(int index);
@@ -136,5 +147,7 @@ int list_page_of(int article_index);
 void list_reset(void);
 /* Opens the source details screen; index -1 adds a new source. */
 void source_edit_open(int index);
+/* Opens the keyboard for a search, then shows the results. */
+void search_start(void);
 
 #endif

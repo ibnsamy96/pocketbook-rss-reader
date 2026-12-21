@@ -1,3 +1,5 @@
+#include "icons.h"
+#include "img.h"
 #include "net.h"
 #include "platform.h"
 #include "store.h"
@@ -48,7 +50,8 @@ void hit_add(int x, int y, int w, int h, action_t action, int param)
 
 /* ------------------------------------------------------------ drawing */
 
-int draw_header(const char *title, int with_back, const char *end_text)
+int draw_header_button(const char *title, int with_back, const char *end_text, int icon, const char *btn_label,
+                       action_t btn_action)
 {
     const int h = px(116), m = px(40);
     gfx_fill(0, 0, ui_W, h, GFX_WHITE);
@@ -62,12 +65,30 @@ int draw_header(const char *title, int with_back, const char *end_text)
                          start_w - 2 * m, 1, TALIGN_CENTER, GFX_BLACK);
         hit_add(bx, 0, start_w, h, ACT_BACK, 0);
     }
-    int end_w = 0;
+    /* Optional button at the end side: an icon, with a label after it. */
+    int btn_w = 0;
+    if (icon >= 0) {
+        int is = px(52), gap = px(14);
+        int lw = btn_label && *btn_label ? text_width(btn_label, FS.button, TFONT_BOLD) + gap : 0;
+        btn_w = is + lw + 2 * m;
+        int bx = mx(ui_W - btn_w, btn_w);
+        /* Logical order icon, label; in Arabic the icon sits on the right. */
+        int ix = i18n_rtl() ? bx + btn_w - m - is : bx + m;
+        icon_draw((icon_t)icon, ix, (h - is) / 2, is, GFX_BLACK);
+        if (lw) {
+            int lx = i18n_rtl() ? bx + m : bx + m + is + gap;
+            text_draw_simple(btn_label, FS.button, TFONT_BOLD, lx, (h - text_line_height(FS.button)) / 2, lw - gap, 1,
+                             TALIGN_CENTER, GFX_BLACK);
+        }
+        hit_add(bx, 0, btn_w, h, btn_action, 0);
+    }
+    int end_w = btn_w;
     if (end_text && *end_text) {
-        end_w = text_width(end_text, FS.meta, TFONT_REGULAR) + 2 * m;
-        int ex = mx(ui_W - end_w, end_w);
-        text_draw_simple(end_text, FS.meta, TFONT_REGULAR, ex + m, (h - text_line_height(FS.meta)) / 2,
-                         end_w - 2 * m, 1, TALIGN_CENTER, GFX_DARK);
+        int tw = text_width(end_text, FS.meta, TFONT_REGULAR) + 2 * m;
+        int ex = mx(ui_W - btn_w - tw + (btn_w ? m : 0), tw);
+        text_draw_simple(end_text, FS.meta, TFONT_REGULAR, ex + m, (h - text_line_height(FS.meta)) / 2, tw - 2 * m, 1,
+                         TALIGN_CENTER, GFX_DARK);
+        end_w = btn_w + tw - (btn_w ? m : 0);
     }
     if (title && *title) {
         if (with_back) {
@@ -83,6 +104,11 @@ int draw_header(const char *title, int with_back, const char *end_text)
     }
     gfx_hline(0, h - px(4), ui_W, px(4), GFX_BLACK);
     return h;
+}
+
+int draw_header(const char *title, int with_back, const char *end_text)
+{
+    return draw_header_button(title, with_back, end_text, -1, NULL, ACT_NONE);
 }
 
 void draw_button(int lx, int y, int w, int h, const char *label, btn_style_t style, action_t action, int param)
@@ -174,6 +200,53 @@ void format_meta(const char *source, int64_t t, int rtl, char *buf, int n)
     /* RLM/LRM closes the source name; RLE/LRE ... PDF keeps the date whole. */
     snprintf(buf, (size_t)n, "%s%s  \xC2\xB7  %s%s\xE2\x80\xAC", source, rtl ? "\xE2\x80\x8F" : "\xE2\x80\x8E",
              i18n_rtl() ? "\xE2\x80\xAB" : "\xE2\x80\xAA", date);
+}
+
+int article_rows_per_page(int list_h)
+{
+    int n = list_h / px(262);
+    return n < 1 ? 1 : n;
+}
+
+void draw_article_row(int idx, int y, int h, action_t action, int param)
+{
+    const article_t *art = store_article(idx);
+    if (!art)
+        return;
+    const int m = px(40), gap = px(28);
+    int tx = m, tw = ui_W - 2 * m;
+
+    gray_t th = {0};
+    if (art->has_image && img_load_thumb(art->id, &th) == 0) {
+        int ts = th.w;
+        int ty = y + (h - ts) / 2;
+        draw_gray(mx(m, ts), ty, th.w, th.h, th.px);
+        tx = m + ts + gap;
+        tw = ui_W - m - tx;
+        img_free(&th);
+    }
+
+    /* Article text follows the article's own language, not the interface's. */
+    int rtl = text_is_rtl(art->title[0] ? art->title : art->summary);
+    text_align_t al = rtl ? TALIGN_RIGHT : TALIGN_LEFT;
+
+    int cy = y + px(26);
+    cy += text_draw_simple(art->title, FS.title_list, TFONT_BOLD, mx(tx, tw), cy, tw, 2, al, GFX_BLACK);
+    cy += px(6);
+
+    char meta[512];
+    format_meta(art->source_name, art->date ? art->date : art->fetched, rtl, meta, sizeof(meta));
+    cy += text_draw_dir(meta, FS.meta, TFONT_REGULAR, mx(tx, tw), cy, tw, 1, al, GFX_DARK, rtl ? TDIR_RTL : TDIR_LTR);
+    cy += px(6);
+
+    int remaining = y + h - px(18) - cy;
+    int lines = remaining / text_line_height(FS.summary);
+    if (lines > 2)
+        lines = 2;
+    if (lines > 0 && art->summary && *art->summary)
+        text_draw_simple(art->summary, FS.summary, TFONT_REGULAR, mx(tx, tw), cy, tw, lines, al, 0x30);
+
+    hit_add(0, y, ui_W, h, action, param);
 }
 
 void draw_checkbox(int x, int y, int s, int checked)
@@ -301,7 +374,7 @@ void ui_progress(const char *title, const char *line, int done, int total)
 
 static const screen_t *screens[SCR_COUNT] = {&screen_list, &screen_article, &screen_sources, &screen_settings,
                                              &screen_edit, &screen_import,  &screen_files, &screen_fonts,
-                                             &screen_font_help};
+                                             &screen_font_help, &screen_search};
 static screen_id stack[8];
 static int depth = 1; /* stack[0] = SCR_LIST */
 

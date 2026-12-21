@@ -89,6 +89,10 @@ typedef enum {
     S_FONT_STEP4,
     S_FONT_NOT_LOADED,
     S_FONTS_FOUND,
+    S_SEARCH,
+    S_SEARCH_TITLE,
+    S_RESULTS_N,
+    S_NO_RESULTS,
     S_COUNT
 } str_id;
 

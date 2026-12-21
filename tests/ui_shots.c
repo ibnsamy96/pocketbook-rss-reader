@@ -84,6 +84,27 @@ static void run(lang_t lang)
     shot("settings");
     ui_go_back();
 
+    /* Search: English (any case), Arabic without hamza (matches إيران),
+     * nothing found; an article opened from the results. */
+    ui_open_screen(SCR_LIST);
+    input_queue[0] = "GIFT";
+    input_queue[1] = "ايران";
+    input_queue[2] = "xyzzy";
+    input_n = 3;
+    input_pos = 0;
+    screen_list.action(ACT_SEARCH, 0);
+    shot("search_en");
+    screen_search.action(ACT_SEARCH, 0);
+    shot("search_ar");
+    ui_tap(536, 330); /* first result */
+    shot("search_opened");
+    ui_go_back();
+    shot("search_back");
+    screen_search.action(ACT_SEARCH, 0);
+    shot("search_none");
+    ui_go_back();
+    input_n = input_pos = 0;
+
     /* Fonts: the list, an English-only font chosen (Arabic falls back), the
      * list and an article in it, the help page, then the default again. */
     ui_goto(SCR_FONTS);

@@ -1,4 +1,5 @@
 #include "check.h"
+#include "search.h"
 #include "store.h"
 #include "sync.h"
 #include "util.h"
@@ -293,6 +294,49 @@ static void test_manage(const char *dir)
     CHECK(!import_url_is_valid("a.com/s.json"));
 }
 
+static void test_search(const char *dir)
+{
+    char *n;
+    /* Arabic variants, diacritics, tatweel, Latin case, spaces. */
+    n = search_normalize("أحمد إبراهيم آمال ٱلله");
+    CHECK_STR(n, "احمد ابراهيم امال الله");
+    free(n);
+    n = search_normalize("مدرسة على مُحَمَّدٌ العــربية");
+    CHECK_STR(n, "مدرسه علي محمد العربيه");
+    free(n);
+    n = search_normalize("  Hello\n  WORLD Élan  ");
+    CHECK_STR(n, "hello world élan");
+    free(n);
+
+    CHECK(store_init(dir) == 0);
+    CHECK(store_add_source("S", "https://s.com/rss", 0) == SRC_ADDED);
+    article_t a = mk("Apple opens a new store", "https://s.com/rss", 300);
+    article_t b = mk("مُدَرِّسَةٌ في القاهرة", "https://s.com/rss", 200);
+    article_t c = mk("Weather", "https://s.com/rss", 100);
+    b.summary = "خبر عن التعليم";
+    store_add_article(&a, "Body text about phones.");
+    store_add_article(&b, "نص المقال عن إصلاح المدارس.");
+    store_add_article(&c, "Nothing to see. مستشفى جديد");
+    int *r = NULL;
+    CHECK(search_articles("apple", &r) == 1 && r && r[0] == 0); /* case-insensitive title */
+    free(r);
+    CHECK(search_articles("مدرسه", &r) == 1 && r && r[0] == 1); /* ة/ه and tashkeel */
+    free(r);
+    CHECK(search_articles("التعليم", &r) == 1); /* description */
+    free(r);
+    CHECK(search_articles("اصلاح", &r) == 1); /* body, إ -> ا */
+    free(r);
+    CHECK(search_articles("مستشفي", &r) == 1 && r && r[0] == 2); /* ى/ي */
+    free(r);
+    CHECK(search_articles("PHONES", &r) == 1); /* body, case */
+    free(r);
+    CHECK(search_articles("e", &r) == 2 && r && r[0] == 0 && r[1] == 2); /* newest first */
+    free(r);
+    CHECK(search_articles("zebra", &r) == 0 && r == NULL);
+    CHECK(search_articles("   ", &r) == -1);
+    store_shutdown();
+}
+
 int main(void)
 {
     char dir[] = "/tmp/pbrss-test-XXXXXX";
@@ -309,7 +353,14 @@ int main(void)
     if (!mkdtemp(dir3))
         return 1;
     test_manage(dir3);
+    char dir4[] = "/tmp/pbrss-test-XXXXXX";
+    if (!mkdtemp(dir4))
+        return 1;
+    test_search(dir4);
     char cmd[256];
+    snprintf(cmd, sizeof(cmd), "rm -rf '%s'", dir4);
+    if (system(cmd)) {
+    }
     snprintf(cmd, sizeof(cmd), "rm -rf '%s'", dir3);
     if (system(cmd)) {
     }
