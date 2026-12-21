@@ -10,6 +10,7 @@ endif()
 # Platform-independent modules (shared by device and host builds).
 set(CORE_SOURCES src/gfx.c src/text.c src/i18n.c src/util.c src/store.c src/charset.c src/charset_tables.c
                  src/html.c src/feed.c src/img.c src/net.c src/sync.c third_party/cjson/cJSON.c)
+set(UI_SOURCES src/ui.c src/ui_list.c src/ui_article.c src/ui_sources.c src/ui_settings.c src/ui_form.c)
 
 if(PB_DEVICE)
   # ---- PocketBook device build -------------------------------------------
@@ -32,9 +33,9 @@ if(PB_DEVICE)
                              "${PB_SYSROOT}/usr/include/fribidi")
   target_compile_definitions(pbcore PUBLIC PB_DEVICE)
   target_link_directories(pbcore PUBLIC ${INKVIEW_LIB})
-  target_link_libraries(pbcore PUBLIC inkview harfbuzz freetype fribidi expat curl ssl crypto z m)
+  target_link_libraries(pbcore PUBLIC inkview harfbuzz freetype fribidi expat curl z m)
 
-  add_executable(rssreader src/main_device.c)
+  add_executable(rssreader src/main_device.c ${UI_SOURCES})
   target_link_libraries(rssreader pbcore)
   # libstdc++ is only needed by HarfBuzz; link it statically so the app does
   # not depend on the firmware's C++ runtime version.
@@ -47,6 +48,14 @@ if(PB_DEVICE)
   target_include_directories(render_text_arm PRIVATE src "${PB_SYSROOT}/usr/include/freetype2"
                              "${PB_SYSROOT}/usr/include/fribidi")
   target_link_libraries(render_text_arm harfbuzz freetype fribidi png z m)
+
+  # Every screen rendered to PNG on ARM (qemu-arm), same as the host tool.
+  add_executable(ui_shots_arm tests/ui_shots.c ${CORE_SOURCES} ${UI_SOURCES})
+  target_include_directories(ui_shots_arm PRIVATE src third_party/cjson third_party/stb
+                             "${PB_SYSROOT}/usr/include/freetype2" "${PB_SYSROOT}/usr/include/fribidi")
+  target_link_libraries(ui_shots_arm harfbuzz freetype fribidi expat curl png z m)
+  target_link_options(ui_shots_arm PRIVATE -static-libstdc++)
+  set_target_properties(ui_shots_arm PROPERTIES LINKER_LANGUAGE CXX)
   target_link_options(render_text_arm PRIVATE -static-libstdc++)
   set_target_properties(render_text_arm PROPERTIES LINKER_LANGUAGE CXX)
 
@@ -72,6 +81,9 @@ else()
 
   add_executable(render_text tests/render_text.c)
   target_link_libraries(render_text pbcore)
+  add_executable(ui_shots tests/ui_shots.c ${UI_SOURCES})
+  target_link_libraries(ui_shots pbcore)
+  target_compile_options(ui_shots PRIVATE -Wall -Wextra)
   add_executable(page_dump tests/page_dump.c)
   target_link_libraries(page_dump pbcore)
   add_executable(refresh_cli tests/refresh_cli.c)

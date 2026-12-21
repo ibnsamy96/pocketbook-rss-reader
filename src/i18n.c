@@ -49,6 +49,9 @@ static const char *const strings_en[S_COUNT] = {
     [S_NO_TEXT] = "The full text of this article is not available.",
     [S_ABOUT] = "RSS Reader 1.0",
     [S_TAP_TO_EDIT] = "Tap to edit",
+    [S_TAP_REFRESH] = "Tap Refresh to load the articles.",
+    [S_SOURCES_N] = "Sources (%d)",
+    [S_PAGE_OF] = "%d / %d",
 };
 
 static const char *const strings_ar[S_COUNT] = {
@@ -95,6 +98,9 @@ static const char *const strings_ar[S_COUNT] = {
     [S_NO_TEXT] = "النص الكامل لهذا المقال غير متاح.",
     [S_ABOUT] = "قارئ RSS 1.0",
     [S_TAP_TO_EDIT] = "اضغط للتعديل",
+    [S_TAP_REFRESH] = "اضغط تحديث لتحميل المقالات.",
+    [S_SOURCES_N] = "المصادر (%d)",
+    [S_PAGE_OF] = "%d / %d",
 };
 
 static const char *const months_en[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",

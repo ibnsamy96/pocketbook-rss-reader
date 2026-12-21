@@ -1,0 +1,108 @@
+/* Internal interface shared by the ui_*.c screens. */
+#ifndef UI_INTERNAL_H
+#define UI_INTERNAL_H
+
+#include "gfx.h"
+#include "i18n.h"
+#include "text.h"
+#include "ui.h"
+
+#include <stdint.h>
+
+typedef enum { SCR_LIST = 0, SCR_ARTICLE, SCR_SOURCES, SCR_SETTINGS, SCR_ADD, SCR_IMPORT, SCR_COUNT } screen_id;
+
+typedef enum {
+    ACT_NONE = 0,
+    ACT_BACK,
+    ACT_REFRESH,
+    ACT_ADD_SOURCE,
+    ACT_IMPORT,
+    ACT_SETTINGS,
+    ACT_SOURCES,
+    ACT_PAGE_PREV,
+    ACT_PAGE_NEXT,
+    ACT_OPEN_ARTICLE,
+    ACT_DELETE_SOURCE,
+    ACT_LANG,
+    ACT_EDIT_FIELD,
+    ACT_FORM_OK,
+    ACT_STOP_SYNC,
+    ACT_DIALOG_OK,
+    ACT_DIALOG_CANCEL,
+} action_t;
+
+/* ---- layout: all sizes are for a 1072 px wide screen and scaled. */
+int px(int v);
+extern int ui_W, ui_H;
+
+/* Mirrors a logical (left-to-right) x position for the Arabic layout. */
+int mx(int x, int w);
+/* Alignment of the interface's start and end sides. */
+text_align_t align_start(void);
+text_align_t align_end(void);
+
+/* Font sizes (scaled). */
+typedef struct {
+    int header, title_list, meta, summary, button, body, article_title, small, label, field;
+} font_sizes_t;
+extern font_sizes_t FS;
+
+/* ---- hit regions, rebuilt on every draw */
+void hits_clear(void);
+/* Registers a tap target in physical (already mirrored) coordinates. */
+void hit_add(int x, int y, int w, int h, action_t action, int param);
+
+/* ---- shared drawing */
+/* Top bar with optional back button; returns its height. */
+int draw_header(const char *title, int with_back, const char *end_text);
+/* Bottom pager "‹ 2 / 7 ›" at y; arrows follow the reading direction. */
+void draw_pager(int y, int h, int page, int pages);
+typedef enum { BTN_OUTLINE, BTN_FILLED, BTN_PLAIN } btn_style_t;
+/* Button in logical coordinates (mirrored inside). */
+void draw_button(int lx, int y, int w, int h, const char *label, btn_style_t style, action_t action, int param);
+/* Centred multi-line message in a box (used for empty states). */
+void draw_centered_text(const char *text, int y, int h, int size, uint8_t color);
+/* Draws a grayscale image with clipping. */
+void draw_gray(int x, int y, int w, int h, const uint8_t *px_data);
+/* "21 Dec 2026, 14:30" in the interface language. */
+void format_date(int64_t t, char *buf, int n);
+/* "Source · date" for an article whose text is rtl or not. The date (in the
+ * interface language) is embedded so it never splits inside the other
+ * direction. */
+void format_meta(const char *source, int64_t t, int rtl, char *buf, int n);
+
+/* ---- navigation */
+void ui_goto(screen_id s);
+void ui_go_back(void);
+void ui_refresh_screen(int full);
+screen_id ui_current(void);
+
+/* ---- dialogs (drawn over the current screen) */
+typedef void (*confirm_fn)(int yes, void *ud);
+void ui_message(const char *text);
+void ui_confirm(const char *text, const char *yes_label, confirm_fn fn, void *ud);
+int ui_dialog_active(void);
+/* Modal progress box, refreshed partially. */
+void ui_progress(const char *title, const char *line, int done, int total);
+
+/* ---- actions shared between screens */
+void ui_do_refresh(void);
+/* Downloads and applies an import URL; shows the outcome. */
+void ui_do_import(const char *url);
+
+/* ---- screens */
+typedef struct {
+    void (*enter)(void);                  /* called when the screen is opened */
+    void (*draw)(void);                   /* draws everything and registers hits */
+    void (*action)(action_t a, int param);
+    void (*page)(int delta);              /* page turn: +1 next, -1 previous */
+} screen_t;
+
+extern const screen_t screen_list, screen_article, screen_sources, screen_settings, screen_add, screen_import;
+
+/* Screen-specific entry points. */
+void article_set_index(int index);
+int list_page_of(int article_index);
+void list_reset(void);
+
+#endif

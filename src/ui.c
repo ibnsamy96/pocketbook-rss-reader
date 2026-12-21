@@ -1,0 +1,517 @@
+#include "net.h"
+#include "platform.h"
+#include "store.h"
+#include "sync.h"
+#include "ui_internal.h"
+#include "util.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+int ui_W, ui_H;
+font_sizes_t FS;
+
+/* Partial e-ink updates leave ghosting; force a full refresh now and then. */
+#define PARTIALS_BEFORE_FULL 6
+static int partial_count;
+
+/* ------------------------------------------------------------ layout */
+
+int px(int v) { return (v * ui_W + 536) / 1072; }
+
+int mx(int x, int w) { return i18n_rtl() ? ui_W - x - w : x; }
+
+text_align_t align_start(void) { return i18n_rtl() ? TALIGN_RIGHT : TALIGN_LEFT; }
+text_align_t align_end(void) { return i18n_rtl() ? TALIGN_LEFT : TALIGN_RIGHT; }
+
+/* ------------------------------------------------------------ hits */
+
+typedef struct {
+    int x, y, w, h;
+    action_t action;
+    int param;
+} hit_t;
+
+#define MAX_HITS 96
+static hit_t hits[MAX_HITS];
+static int nhits;
+
+void hits_clear(void) { nhits = 0; }
+
+void hit_add(int x, int y, int w, int h, action_t action, int param)
+{
+    if (nhits < MAX_HITS)
+        hits[nhits++] = (hit_t){x, y, w, h, action, param};
+}
+
+/* ------------------------------------------------------------ drawing */
+
+int draw_header(const char *title, int with_back, const char *end_text)
+{
+    const int h = px(116), m = px(40);
+    gfx_fill(0, 0, ui_W, h, GFX_WHITE);
+    int start_w = 0;
+    if (with_back) {
+        char label[64];
+        snprintf(label, sizeof(label), "%s %s", i18n_rtl() ? "\xE2\x80\xBA" : "\xE2\x80\xB9", tr(S_BACK));
+        start_w = text_width(label, FS.button, TFONT_BOLD) + 2 * m;
+        int bx = mx(0, start_w);
+        text_draw_simple(label, FS.button, TFONT_BOLD, bx + m, (h - text_line_height(FS.button)) / 2,
+                         start_w - 2 * m, 1, TALIGN_CENTER, GFX_BLACK);
+        hit_add(bx, 0, start_w, h, ACT_BACK, 0);
+    }
+    int end_w = 0;
+    if (end_text && *end_text) {
+        end_w = text_width(end_text, FS.meta, TFONT_REGULAR) + 2 * m;
+        int ex = mx(ui_W - end_w, end_w);
+        text_draw_simple(end_text, FS.meta, TFONT_REGULAR, ex + m, (h - text_line_height(FS.meta)) / 2,
+                         end_w - 2 * m, 1, TALIGN_CENTER, GFX_DARK);
+    }
+    if (title && *title) {
+        if (with_back) {
+            /* Centred between the back button and the end text. */
+            int side = start_w > end_w ? start_w : end_w;
+            text_draw_simple(title, FS.header * 3 / 4, TFONT_BOLD, side, (h - text_line_height(FS.header * 3 / 4)) / 2,
+                             ui_W - 2 * side, 1, TALIGN_CENTER, GFX_BLACK);
+        } else {
+            int tw = ui_W - 2 * m - end_w;
+            text_draw_simple(title, FS.header, TFONT_BOLD, mx(m, tw), (h - text_line_height(FS.header)) / 2, tw, 1,
+                             align_start(), GFX_BLACK);
+        }
+    }
+    gfx_hline(0, h - px(4), ui_W, px(4), GFX_BLACK);
+    return h;
+}
+
+void draw_button(int lx, int y, int w, int h, const char *label, btn_style_t style, action_t action, int param)
+{
+    int x = mx(lx, w);
+    int border = px(3);
+    uint8_t fg = GFX_BLACK;
+    if (style == BTN_FILLED) {
+        gfx_fill(x, y, w, h, GFX_BLACK);
+        fg = GFX_WHITE;
+    } else if (style == BTN_OUTLINE) {
+        gfx_fill(x, y, w, h, GFX_WHITE);
+        gfx_frame(x, y, w, h, border, GFX_BLACK);
+    }
+    int lh = text_line_height(FS.button);
+    text_draw_simple(label, FS.button, TFONT_BOLD, x + px(12), y + (h - lh) / 2, w - px(24), 1, TALIGN_CENTER, fg);
+    if (action != ACT_NONE)
+        hit_add(x, y, w, h, action, param);
+}
+
+void draw_pager(int y, int h, int page, int pages)
+{
+    gfx_fill(0, y, ui_W, h, GFX_WHITE);
+    if (pages <= 1)
+        return;
+    char buf[32];
+    snprintf(buf, sizeof(buf), tr(S_PAGE_OF), page + 1, pages);
+    int lh = text_line_height(FS.button);
+    text_draw_dir(buf, FS.button, TFONT_REGULAR, 0, y + (h - lh) / 2, ui_W, 1, TALIGN_CENTER, GFX_BLACK, TDIR_LTR);
+    /* Arrows point the way pages move in the reading direction. */
+    const char *prev = i18n_rtl() ? "\xE2\x80\xBA" : "\xE2\x80\xB9";
+    const char *next = i18n_rtl() ? "\xE2\x80\xB9" : "\xE2\x80\xBA";
+    int bw = px(200), size = FS.header;
+    int alh = text_line_height(size);
+    if (page > 0) {
+        int x = mx(px(24), bw);
+        text_draw_simple(prev, size, TFONT_BOLD, x, y + (h - alh) / 2, bw, 1, TALIGN_CENTER, GFX_BLACK);
+        hit_add(x, y, bw, h, ACT_PAGE_PREV, 0);
+    }
+    if (page < pages - 1) {
+        int x = mx(ui_W - px(24) - bw, bw);
+        text_draw_simple(next, size, TFONT_BOLD, x, y + (h - alh) / 2, bw, 1, TALIGN_CENTER, GFX_BLACK);
+        hit_add(x, y, bw, h, ACT_PAGE_NEXT, 0);
+    }
+}
+
+void draw_centered_text(const char *text, int y, int h, int size, uint8_t color)
+{
+    int m = px(80);
+    text_layout_t *l = text_layout(text, size, TFONT_REGULAR, ui_W - 2 * m, 0, TDIR_AUTO, 140);
+    if (!l)
+        return;
+    text_layout_set_paragraph_gap(l, px(16));
+    int th = text_layout_height(l, 0, text_layout_lines(l));
+    text_draw(l, 0, text_layout_lines(l), m, y + (h - th) / 2, ui_W - 2 * m, TALIGN_CENTER, color);
+    text_layout_free(l);
+}
+
+void draw_gray(int x, int y, int w, int h, const uint8_t *data)
+{
+    gfx_blit(x, y, data, w, h, w);
+}
+
+void format_date(int64_t t, char *buf, int n)
+{
+    if (t <= 0) {
+        buf[0] = 0;
+        return;
+    }
+    time_t tt = (time_t)t, now = time(NULL);
+    struct tm tm, tn;
+    localtime_r(&tt, &tm);
+    localtime_r(&now, &tn);
+    if (tm.tm_year == tn.tm_year)
+        snprintf(buf, (size_t)n, i18n_rtl() ? "%d %s، %02d:%02d" : "%d %s, %02d:%02d", tm.tm_mday,
+                 tr_month(tm.tm_mon), tm.tm_hour, tm.tm_min);
+    else
+        snprintf(buf, (size_t)n, "%d %s %d", tm.tm_mday, tr_month(tm.tm_mon), tm.tm_year + 1900);
+}
+
+void format_meta(const char *source, int64_t t, int rtl, char *buf, int n)
+{
+    char date[64];
+    format_date(t, date, sizeof(date));
+    if (!date[0]) {
+        snprintf(buf, (size_t)n, "%s", source);
+        return;
+    }
+    /* RLM/LRM closes the source name; RLE/LRE ... PDF keeps the date whole. */
+    snprintf(buf, (size_t)n, "%s%s  \xC2\xB7  %s%s\xE2\x80\xAC", source, rtl ? "\xE2\x80\x8F" : "\xE2\x80\x8E",
+             i18n_rtl() ? "\xE2\x80\xAB" : "\xE2\x80\xAA", date);
+}
+
+/* ------------------------------------------------------------ dialogs */
+
+typedef enum { DLG_NONE, DLG_MESSAGE, DLG_CONFIRM } dlg_type;
+static struct {
+    dlg_type type;
+    char *text;
+    char *yes;
+    confirm_fn fn;
+    void *ud;
+} dlg;
+
+int ui_dialog_active(void) { return dlg.type != DLG_NONE; }
+
+static void draw_dialog(void)
+{
+    hits_clear(); /* only the dialog's buttons respond */
+    int m = px(70), pad = px(44);
+    int w = ui_W - 2 * m;
+    text_layout_t *l = text_layout(dlg.text, FS.summary + px(3), TFONT_REGULAR, w - 2 * pad, 0, TDIR_AUTO, 140);
+    if (!l)
+        return;
+    text_layout_set_paragraph_gap(l, px(10));
+    int th = text_layout_height(l, 0, text_layout_lines(l));
+    int bh = px(96);
+    int h = pad + th + pad + bh + pad;
+    int y = (ui_H - h) / 2;
+    gfx_fill(m - px(8), y - px(8), w + px(16), h + px(16), GFX_WHITE);
+    gfx_frame(m, y, w, h, px(5), GFX_BLACK);
+    text_draw(l, 0, text_layout_lines(l), m + pad, y + pad, w - 2 * pad, TALIGN_CENTER, GFX_BLACK);
+    text_layout_free(l);
+    int by = y + pad + th + pad;
+    if (dlg.type == DLG_MESSAGE) {
+        int bw = px(320);
+        draw_button((ui_W - bw) / 2, by, bw, bh, tr(S_OK), BTN_FILLED, ACT_DIALOG_OK, 0);
+    } else {
+        int gap = px(32), bw = (w - 2 * pad - gap) / 2;
+        draw_button(m + pad, by, bw, bh, tr(S_CANCEL), BTN_OUTLINE, ACT_DIALOG_CANCEL, 0);
+        draw_button(m + pad + bw + gap, by, bw, bh, dlg.yes, BTN_FILLED, ACT_DIALOG_OK, 0);
+    }
+}
+
+static void dlg_free(void)
+{
+    free(dlg.text);
+    free(dlg.yes);
+    memset(&dlg, 0, sizeof(dlg));
+}
+
+void ui_message(const char *text)
+{
+    dlg_free();
+    dlg.type = DLG_MESSAGE;
+    dlg.text = xstrdup(text);
+    ui_refresh_screen(0);
+}
+
+void ui_confirm(const char *text, const char *yes_label, confirm_fn fn, void *ud)
+{
+    dlg_free();
+    dlg.type = DLG_CONFIRM;
+    dlg.text = xstrdup(text);
+    dlg.yes = xstrdup(yes_label);
+    dlg.fn = fn;
+    dlg.ud = ud;
+    ui_refresh_screen(0);
+}
+
+static void dialog_close(int yes)
+{
+    confirm_fn fn = dlg.fn;
+    void *ud = dlg.ud;
+    int was_confirm = dlg.type == DLG_CONFIRM;
+    dlg_free();
+    if (was_confirm && fn)
+        fn(yes, ud); /* may open another dialog or change screens */
+    if (!ui_dialog_active())
+        ui_refresh_screen(1);
+}
+
+void ui_progress(const char *title, const char *line, int done, int total)
+{
+    int m = px(90), pad = px(44), w = ui_W - 2 * m;
+    int h = px(330), y = (ui_H - h) / 2;
+    gfx_fill(m - px(8), y - px(8), w + px(16), h + px(16), GFX_WHITE);
+    gfx_frame(m, y, w, h, px(5), GFX_BLACK);
+    int ty = y + pad;
+    text_draw_simple(title, FS.button + px(4), TFONT_BOLD, m + pad, ty, w - 2 * pad, 1, TALIGN_CENTER, GFX_BLACK);
+    ty += text_line_height(FS.button + px(4)) + px(16);
+    text_draw_simple(line ? line : "", FS.summary, TFONT_REGULAR, m + pad, ty, w - 2 * pad, 1, TALIGN_CENTER,
+                     GFX_DARK);
+    ty += text_line_height(FS.summary) + px(28);
+    /* Progress bar, filling in the reading direction. */
+    int bx = m + pad, bw = w - 2 * pad, bh = px(34);
+    gfx_frame(bx, ty, bw, bh, px(3), GFX_BLACK);
+    if (total > 0) {
+        int fw = (bw - px(12)) * (done > total ? total : done) / total;
+        gfx_fill(i18n_rtl() ? bx + bw - px(6) - fw : bx + px(6), ty + px(6), fw, bh - px(12), GFX_BLACK);
+    }
+    gfx_update(m - px(8), y - px(8), w + px(16), h + px(16), 0);
+}
+
+/* ------------------------------------------------------------ navigation */
+
+static const screen_t *screens[SCR_COUNT] = {&screen_list,     &screen_article, &screen_sources,
+                                             &screen_settings, &screen_add,     &screen_import};
+static screen_id stack[8];
+static int depth = 1; /* stack[0] = SCR_LIST */
+
+screen_id ui_current(void) { return stack[depth - 1]; }
+
+void ui_refresh_screen(int full)
+{
+    gfx_reset_clip();
+    gfx_clear(GFX_WHITE);
+    hits_clear();
+    screens[ui_current()]->draw();
+    if (dlg.type != DLG_NONE)
+        draw_dialog();
+    if (!full && ++partial_count >= PARTIALS_BEFORE_FULL)
+        full = 1;
+    if (full)
+        partial_count = 0;
+    gfx_update_all(full);
+}
+
+void ui_goto(screen_id s)
+{
+    if (depth < (int)(sizeof(stack) / sizeof(stack[0])))
+        stack[depth++] = s;
+    else
+        stack[depth - 1] = s;
+    if (screens[s]->enter)
+        screens[s]->enter();
+    ui_refresh_screen(1);
+}
+
+void ui_go_back(void)
+{
+    if (depth <= 1) {
+        platform_exit();
+        return;
+    }
+    depth--;
+    if (screens[ui_current()]->enter)
+        screens[ui_current()]->enter();
+    ui_refresh_screen(1);
+}
+
+void ui_init(void)
+{
+    ui_W = gfx_width();
+    ui_H = gfx_height();
+    FS.header = px(46);
+    FS.title_list = px(33);
+    FS.meta = px(24);
+    FS.summary = px(27);
+    FS.button = px(29);
+    FS.body = px(36);
+    FS.article_title = px(48);
+    FS.small = px(23);
+    FS.label = px(26);
+    FS.field = px(31);
+    depth = 1;
+    stack[0] = SCR_LIST;
+    dlg_free();
+    list_reset();
+    if (screen_list.enter)
+        screen_list.enter();
+}
+
+void ui_redraw_full(void) { ui_refresh_screen(1); }
+
+void ui_open_article(int index)
+{
+    article_set_index(index);
+    ui_goto(SCR_ARTICLE);
+}
+
+void ui_open_screen(int screen)
+{
+    if (screen == SCR_LIST) {
+        depth = 1;
+        if (screen_list.enter)
+            screen_list.enter();
+        ui_refresh_screen(1);
+    } else if (screen > 0 && screen < SCR_COUNT) {
+        ui_goto((screen_id)screen);
+    }
+}
+
+/* ------------------------------------------------------------ input */
+
+static void dispatch(action_t a, int param)
+{
+    const screen_t *s = screens[ui_current()];
+    switch (a) {
+    case ACT_DIALOG_OK:
+        dialog_close(1);
+        break;
+    case ACT_DIALOG_CANCEL:
+        dialog_close(0);
+        break;
+    case ACT_BACK:
+        ui_go_back();
+        break;
+    case ACT_PAGE_PREV:
+        if (s->page)
+            s->page(-1);
+        break;
+    case ACT_PAGE_NEXT:
+        if (s->page)
+            s->page(1);
+        break;
+    default:
+        if (s->action)
+            s->action(a, param);
+    }
+}
+
+void ui_tap(int x, int y)
+{
+    for (int i = nhits - 1; i >= 0; i--) {
+        const hit_t *h = &hits[i];
+        if (x >= h->x && x < h->x + h->w && y >= h->y && y < h->y + h->h) {
+            dispatch(h->action, h->param);
+            return;
+        }
+    }
+}
+
+void ui_swipe(int dir)
+{
+    if (ui_dialog_active())
+        return;
+    /* Pages move with the finger: in LTR a leftward swipe shows the next page. */
+    int next = i18n_rtl() ? dir > 0 : dir < 0;
+    dispatch(next ? ACT_PAGE_NEXT : ACT_PAGE_PREV, 0);
+}
+
+void ui_key(ui_key_t key)
+{
+    if (ui_dialog_active()) {
+        if (key == UIK_BACK || key == UIK_MENU)
+            dialog_close(0);
+        else if (dlg.type == DLG_MESSAGE)
+            dialog_close(1);
+        return;
+    }
+    switch (key) {
+    case UIK_NEXT: /* right-hand button: forward in LTR, backward in RTL */
+        dispatch(i18n_rtl() ? ACT_PAGE_PREV : ACT_PAGE_NEXT, 0);
+        break;
+    case UIK_PREV:
+        dispatch(i18n_rtl() ? ACT_PAGE_NEXT : ACT_PAGE_PREV, 0);
+        break;
+    case UIK_BACK:
+    case UIK_MENU:
+        ui_go_back();
+        break;
+    }
+}
+
+/* ------------------------------------------------------------ shared actions */
+
+static int refresh_progress(int done, int total, const char *label, void *ud)
+{
+    (void)ud;
+    ui_progress(tr(S_REFRESHING), label ? label : (done == 0 ? tr(S_IMPORTING) : ""), done, total);
+    return 0;
+}
+
+void ui_do_refresh(void)
+{
+    if (store_source_count() == 0 && !store_import_url()) {
+        ui_message(tr(S_EMPTY_LIST));
+        return;
+    }
+    ui_progress(tr(S_REFRESHING), tr(S_CONNECTING), 0, 0);
+    if (platform_connect()) {
+        ui_message(tr(S_NO_CONNECTION));
+        return;
+    }
+    sync_result_t r;
+    int rc = sync_refresh(refresh_progress, NULL, &r);
+    list_reset();
+
+    char msg[512];
+    int n = 0;
+    if (rc < 0 && r.new_articles == 0) {
+        n += snprintf(msg + n, sizeof(msg) - n, "%s", tr(S_NO_CONNECTION));
+    } else {
+        n += snprintf(msg + n, sizeof(msg) - n, tr(S_NEW_ARTICLES), r.new_articles);
+        if (r.failed_sources) {
+            n += snprintf(msg + n, sizeof(msg) - n, "\n");
+            n += snprintf(msg + n, sizeof(msg) - n, tr(S_FAILED_SOURCES), r.failed_sources);
+        }
+        if (r.import_status < 0)
+            snprintf(msg + n, sizeof(msg) - n, "\n%s", tr(S_IMPORT_FAILED));
+    }
+    ui_message(msg);
+}
+
+void ui_do_import(const char *url)
+{
+    char *u = xstrdup(url ? url : "");
+    str_trim(u);
+    if (!url_is_valid(u)) {
+        ui_message(tr(S_INVALID_URL));
+        free(u);
+        return;
+    }
+    ui_progress(tr(S_IMPORT), tr(S_CONNECTING), 0, 0);
+    if (platform_connect()) {
+        ui_message(tr(S_NO_CONNECTION));
+        free(u);
+        return;
+    }
+    ui_progress(tr(S_IMPORT), tr(S_IMPORTING), 0, 0);
+    char *old = xstrdup(store_import_url());
+    store_set_import_url(u);
+    int n = sync_import(u);
+    if (n < 0) {
+        store_set_import_url(old); /* keep the previous, working file */
+        ui_go_back();
+        ui_message(tr(S_IMPORT_FAILED));
+    } else {
+        store_save_settings();
+        store_prune(STORE_MAX_PER_SOURCE);
+        store_save_index();
+        list_reset();
+        ui_go_back();
+        char msg[256];
+        int k = snprintf(msg, sizeof(msg), tr(S_IMPORTED_COUNT), n);
+        snprintf(msg + k, sizeof(msg) - k, "\n%s", tr(S_TAP_REFRESH));
+        ui_message(msg);
+    }
+    free(old);
+    free(u);
+}

@@ -64,5 +64,8 @@ int text_draw(const text_layout_t *l, int from, int count, int x, int y, int wid
 /* Convenience: lays out and draws in one call. Returns the height used. */
 int text_draw_simple(const char *utf8, int size, font_style_t style, int x, int y, int width,
                      int max_lines, text_align_t align, uint8_t color);
+/* Same, with a forced base direction. */
+int text_draw_dir(const char *utf8, int size, font_style_t style, int x, int y, int width, int max_lines,
+                  text_align_t align, uint8_t color, text_dir_t dir);
 
 #endif

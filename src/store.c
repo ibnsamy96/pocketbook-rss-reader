@@ -276,6 +276,12 @@ static void load_sources(void)
     cJSON_Delete(root);
 }
 
+void store_detach_imported(void)
+{
+    for (int i = 0; i < s_nsources; i++)
+        s_sources[i].imported = 0;
+}
+
 int store_save_sources(void)
 {
     cJSON *root = cJSON_CreateObject();

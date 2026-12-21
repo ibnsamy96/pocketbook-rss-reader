@@ -701,7 +701,13 @@ int text_width(const char *utf8, int size, font_style_t style)
 int text_draw_simple(const char *utf8, int size, font_style_t style, int x, int y, int width,
                      int max_lines, text_align_t align, uint8_t color)
 {
-    text_layout_t *l = text_layout(utf8, size, style, width, max_lines, TDIR_AUTO, 100);
+    return text_draw_dir(utf8, size, style, x, y, width, max_lines, align, color, TDIR_AUTO);
+}
+
+int text_draw_dir(const char *utf8, int size, font_style_t style, int x, int y, int width, int max_lines,
+                  text_align_t align, uint8_t color, text_dir_t dir)
+{
+    text_layout_t *l = text_layout(utf8, size, style, width, max_lines, dir, 100);
     if (!l)
         return 0;
     int h = text_layout_height(l, 0, l->nlines);

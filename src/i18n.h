@@ -47,6 +47,9 @@ typedef enum {
     S_NO_TEXT,
     S_ABOUT,
     S_TAP_TO_EDIT,
+    S_TAP_REFRESH,
+    S_SOURCES_N,
+    S_PAGE_OF,
     S_COUNT
 } str_id;
 

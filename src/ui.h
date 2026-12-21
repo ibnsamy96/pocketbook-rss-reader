@@ -1,0 +1,22 @@
+/* ui: the app's screens, drawn into the gfx canvas.
+ *
+ * Platform code (InkView on the device, a test driver on the host) feeds
+ * taps, swipes and keys in, and implements the hooks in platform.h. */
+#ifndef UI_H
+#define UI_H
+
+typedef enum { UIK_NEXT, UIK_PREV, UIK_BACK, UIK_MENU } ui_key_t;
+
+void ui_init(void);
+/* Redraws the current screen with a full e-ink refresh. */
+void ui_redraw_full(void);
+void ui_tap(int x, int y);
+/* dir > 0: finger moved right; dir < 0: finger moved left. */
+void ui_swipe(int dir);
+void ui_key(ui_key_t key);
+
+/* Test helpers: jump straight to screens. */
+void ui_open_article(int index);
+void ui_open_screen(int screen);
+
+#endif

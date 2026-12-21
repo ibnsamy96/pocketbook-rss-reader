@@ -57,6 +57,8 @@ src_result store_add_source(const char *name, const char *url, int imported);
  * ignored, so the next sync does not bring it back. */
 void store_remove_source(int i);
 int store_save_sources(void);
+/* Turns imported sources into manual ones (used when syncing is stopped). */
+void store_detach_imported(void);
 
 /* Parses a sources JSON document ({"sources":[{"name","url"}]}).
  * Invalid entries and duplicates are skipped. Returns the number of valid
