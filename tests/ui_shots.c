@@ -1,6 +1,7 @@
 /* Host tool: renders every screen in English and Arabic to PNG files.
  * Usage: ui_shots <fonts_dir> <data_dir> <out_dir>
  * The data dir is used read-write: pass a copy. */
+#include "fonts.h"
 #include "gfx.h"
 #include "icons.h"
 #include "platform.h"
@@ -81,6 +82,39 @@ static void run(lang_t lang)
 
     ui_open_screen(SCR_SETTINGS);
     shot("settings");
+    ui_go_back();
+
+    /* Fonts: the list, an English-only font chosen (Arabic falls back), the
+     * list and an article in it, the help page, then the default again. */
+    ui_goto(SCR_FONTS);
+    shot("fonts");
+    int serif = -1;
+    for (int i = 0; i < fonts_count(); i++)
+        if (strcmp(fonts_get(i)->family, "DejaVu Serif") == 0)
+            serif = i;
+    if (serif >= 0) {
+        screen_fonts.action(ACT_PICK_FONT, serif);
+        shot("fonts_serif");
+        ui_go_back();
+        ui_open_article(ar);
+        shot("article_ar_serif");
+        ui_go_back();
+        ui_open_article(en);
+        shot("article_en_serif");
+        ui_go_back();
+        ui_open_screen(SCR_LIST);
+        shot("list_serif");
+        ui_goto(SCR_SETTINGS);
+        shot("settings_serif");
+        ui_goto(SCR_FONTS);
+        screen_fonts.action(ACT_PICK_FONT, 0);
+        ui_go_back();
+        ui_go_back();
+    }
+    ui_goto(SCR_FONTS);
+    screen_fonts.action(ACT_FONT_HELP, 0);
+    shot("font_help");
+    ui_go_back();
     ui_go_back();
 
     /* Manage sources: select two, ask to delete, cancel. */
@@ -171,6 +205,11 @@ int main(int argc, char **argv)
         return 1;
     }
     icon_sheet();
+    /* The device's folders; the host's DejaVu fonts stand in for the
+     * reader's own fonts. */
+    fonts_add_dir(argv[1], FONT_BUNDLED);
+    fonts_add_dir("/mnt/ext1/system/fonts", FONT_ADDED);
+    fonts_add_dir("/usr/share/fonts/truetype/dejavu", FONT_DEVICE);
     run(LANG_EN);
     run(LANG_AR);
 
@@ -187,6 +226,7 @@ int main(int argc, char **argv)
         shot("empty");
     }
     store_shutdown();
+    fonts_shutdown();
     text_shutdown();
     gfx_shutdown();
     return 0;

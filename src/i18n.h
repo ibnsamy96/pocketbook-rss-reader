@@ -75,6 +75,20 @@ typedef enum {
     S_FILE_INVALID,
     S_INVALID_IMPORT_URL,
     S_LINK,
+    S_FONT,
+    S_RESCAN_FONTS,
+    S_HOW_ADD_FONT,
+    S_ORIGIN_BUNDLED,
+    S_ORIGIN_DEVICE,
+    S_ORIGIN_ADDED,
+    S_FONT_SAMPLE,
+    S_FONT_STEP1,
+    S_FONT_STEP2,
+    S_FONT_STEP3,
+    S_FONT_STEP3_PC,
+    S_FONT_STEP4,
+    S_FONT_NOT_LOADED,
+    S_FONTS_FOUND,
     S_COUNT
 } str_id;
 

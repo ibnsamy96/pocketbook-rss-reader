@@ -1,4 +1,4 @@
-/* Settings: interface language, sources file, sources list. */
+/* Settings: interface language, font, sources file, sources list. */
 #include "store.h"
 #include "ui_internal.h"
 
@@ -25,6 +25,24 @@ static void draw(void)
     draw_button(m + half - px(3), y, w - half + px(3), bh, tr(S_LANG_NAME_AR), cur == LANG_AR ? BTN_FILLED : BTN_OUTLINE,
                 ACT_LANG, LANG_AR);
     y += bh + px(70);
+
+    /* Font: the current family, drawn in itself. */
+    draw_label(tr(S_FONT), y);
+    y += text_line_height(FS.label) + px(18);
+    {
+        const char *fam = store_font_regular() ? store_font_family() : text_default_family();
+        int fx = mx(m, w);
+        gfx_frame(fx, y, w, bh, px(3), GFX_BLACK);
+        int lh2 = text_line_height(FS.button);
+        const char *chev = i18n_rtl() ? "\xE2\x80\xB9" : "\xE2\x80\xBA";
+        int cw = px(60);
+        text_draw_simple(chev, FS.header, TFONT_BOLD, mx(m + w - cw - px(16), cw),
+                         y + (bh - text_line_height(FS.header)) / 2, cw, 1, TALIGN_CENTER, GFX_BLACK);
+        text_draw_simple(fam, FS.button, TFONT_REGULAR, mx(m + px(24), w - cw - px(64)), y + (bh - lh2) / 2,
+                         w - cw - px(64), 1, align_start(), GFX_BLACK);
+        hit_add(fx, y, w, bh, ACT_FONTS, 0);
+        y += bh + px(70);
+    }
 
     /* Sources file (import URL). */
     draw_label(tr(S_IMPORT_URL), y);
@@ -91,6 +109,9 @@ static void action(action_t a, int param)
         break;
     case ACT_SOURCES:
         ui_goto(SCR_SOURCES);
+        break;
+    case ACT_FONTS:
+        ui_goto(SCR_FONTS);
         break;
     default:
         break;

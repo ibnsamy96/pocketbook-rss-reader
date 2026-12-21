@@ -25,9 +25,24 @@ typedef enum {
 
 typedef struct text_layout text_layout_t;
 
-/* Loads fonts from font_dir. Returns 0 on success. */
+/* Loads the bundled fonts from font_dir. They are the default font and the
+ * fallback for characters another font lacks. Returns 0 on success. */
 int text_init(const char *font_dir);
 void text_shutdown(void);
+
+/* Uses a TTF/OTF font for all text. bold may be NULL (the regular font is
+ * drawn bolder). regular NULL returns to the bundled font. Characters the
+ * font lacks are drawn with the bundled font. Returns -1 (and uses the
+ * bundled font) if the file cannot be loaded. */
+int text_set_font(const char *regular, const char *bold);
+
+/* Temporarily draws everything with another font (font list previews),
+ * until text_preview_end(). NULL previews the bundled font. Returns -1 if
+ * the file cannot be loaded (nothing to end then). */
+int text_preview_begin(const char *regular);
+void text_preview_end(void);
+/* Family name of the bundled font. */
+const char *text_default_family(void);
 
 /* 1 if the first strong character of s is right-to-left. */
 int text_is_rtl(const char *utf8);

@@ -5,6 +5,7 @@
 #include <fribidi.h>
 #include <ft2build.h>
 #include FT_FREETYPE_H
+#include FT_OUTLINE_H
 #include <hb.h>
 #include <math.h>
 #include <stdio.h>
@@ -13,13 +14,26 @@
 
 /* ------------------------------------------------------------------ fonts */
 
+/* Three font roles, each with a regular and a bold face:
+ *   MAIN      the font the user chose (empty when the default is used)
+ *   FALLBACK  the bundled IBM Plex Sans Arabic: always loaded, draws whatever
+ *             the main font has no glyphs for
+ *   PREVIEW   a font shown in the font list, loaded only while drawing it
+ * A face id ("fid") is role * TFONT_COUNT + style. */
+enum { ROLE_MAIN = 0, ROLE_FALLBACK = 1, ROLE_PREVIEW = 2, ROLE_COUNT };
+#define NFID (ROLE_COUNT * TFONT_COUNT)
+
 typedef struct {
     FT_Face ft;
     int ft_size; /* pixel size currently set on ft */
     hb_blob_t *blob;
     hb_face_t *hbface;
     unsigned upem;
+    int synth_bold; /* no bold file: the regular outlines are thickened */
 } font_t;
+
+/* Synthetic bold strength, as a fraction of the em (FreeType uses 1/24). */
+#define SYNTH_BOLD 0.04f
 
 static const char *font_files[TFONT_COUNT] = {
     "IBMPlexSansArabic-Regular.ttf",
@@ -27,35 +41,54 @@ static const char *font_files[TFONT_COUNT] = {
 };
 
 static FT_Library ftlib;
-static font_t fonts[TFONT_COUNT];
+static font_t fonts[NFID];
 static hb_buffer_t *hbbuf;
+/* Role used as the primary font: MAIN, FALLBACK (no font chosen) or PREVIEW. */
+static int primary_role = ROLE_FALLBACK;
+static int saved_primary_role = ROLE_FALLBACK;
 
-/* Small cache of HarfBuzz fonts per (style, size). */
+static int fid_of(int role, int style) { return role * TFONT_COUNT + style; }
+
+/* Small cache of HarfBuzz fonts per (face, size). */
 #define HBFONT_CACHE 24
 static struct {
-    int style, size;
+    int fid, size;
     hb_font_t *font;
 } hbfonts[HBFONT_CACHE];
 static int hbfonts_n;
 
-static hb_font_t *get_hbfont(int style, int size)
+static hb_font_t *get_hbfont(int fid, int size)
 {
     for (int i = 0; i < hbfonts_n; i++)
-        if (hbfonts[i].style == style && hbfonts[i].size == size)
+        if (hbfonts[i].fid == fid && hbfonts[i].size == size)
             return hbfonts[i].font;
     if (hbfonts_n == HBFONT_CACHE) {
         hb_font_destroy(hbfonts[0].font);
         memmove(&hbfonts[0], &hbfonts[1], sizeof(hbfonts[0]) * (HBFONT_CACHE - 1));
         hbfonts_n--;
     }
-    hb_font_t *f = hb_font_create(fonts[style].hbface);
+    hb_font_t *f = hb_font_create(fonts[fid].hbface);
     /* 1 em = size px, positions in 26.6 fixed point. */
     hb_font_set_scale(f, size * 64, size * 64);
-    hbfonts[hbfonts_n].style = style;
+    if (fonts[fid].synth_bold)
+        hb_font_set_synthetic_bold(f, SYNTH_BOLD, SYNTH_BOLD, 0);
+    hbfonts[hbfonts_n].fid = fid;
     hbfonts[hbfonts_n].size = size;
     hbfonts[hbfonts_n].font = f;
     hbfonts_n++;
     return f;
+}
+
+static void hbfonts_forget(int fid)
+{
+    int k = 0;
+    for (int i = 0; i < hbfonts_n; i++) {
+        if (hbfonts[i].fid == fid)
+            hb_font_destroy(hbfonts[i].font);
+        else
+            hbfonts[k++] = hbfonts[i];
+    }
+    hbfonts_n = k;
 }
 
 static void ft_set_size(font_t *f, int size)
@@ -72,7 +105,7 @@ typedef struct glyph_entry {
     struct glyph_entry *next;
     uint32_t gid;
     uint16_t size;
-    uint8_t style;
+    uint8_t fid;
     int16_t left, top;
     uint16_t w, h;
     uint8_t *mask;
@@ -86,45 +119,57 @@ static size_t gcache_bytes;
 /* Darkens anti-aliased edges a little: grey edges look faint on e-ink. */
 static uint8_t coverage_lut[256];
 
-static void gcache_clear(void)
+/* Drops cached glyphs of one face (fid >= 0) or all of them (fid < 0). */
+static void gcache_drop(int fid)
 {
     for (int i = 0; i < GCACHE_BUCKETS; i++) {
-        glyph_entry *e = gcache[i];
-        while (e) {
-            glyph_entry *n = e->next;
-            free(e->mask);
-            free(e);
-            e = n;
+        glyph_entry **pp = &gcache[i];
+        while (*pp) {
+            glyph_entry *e = *pp;
+            if (fid < 0 || e->fid == fid) {
+                *pp = e->next;
+                gcache_bytes -= sizeof(*e) + (size_t)e->w * e->h;
+                free(e->mask);
+                free(e);
+            } else {
+                pp = &e->next;
+            }
         }
-        gcache[i] = NULL;
     }
-    gcache_bytes = 0;
+    if (fid < 0)
+        gcache_bytes = 0;
 }
 
-static const glyph_entry *get_glyph(int style, int size, uint32_t gid)
+static const glyph_entry *get_glyph(int fid, int size, uint32_t gid)
 {
-    unsigned h = (gid * 2654435761u ^ (unsigned)size * 40503u ^ (unsigned)style * 977u) % GCACHE_BUCKETS;
+    unsigned h = (gid * 2654435761u ^ (unsigned)size * 40503u ^ (unsigned)fid * 977u) % GCACHE_BUCKETS;
     for (glyph_entry *e = gcache[h]; e; e = e->next)
-        if (e->gid == gid && e->size == size && e->style == style)
+        if (e->gid == gid && e->size == size && e->fid == fid)
             return e;
 
-    font_t *f = &fonts[style];
+    font_t *f = &fonts[fid];
+    if (!f->ft)
+        return NULL;
     ft_set_size(f, size);
     if (FT_Load_Glyph(f->ft, gid, FT_LOAD_DEFAULT | FT_LOAD_TARGET_LIGHT))
         return NULL;
+    if (f->synth_bold && f->ft->glyph->format == FT_GLYPH_FORMAT_OUTLINE) {
+        FT_Pos str = (FT_Pos)(SYNTH_BOLD * size * 64);
+        FT_Outline_EmboldenXY(&f->ft->glyph->outline, str, str);
+    }
     if (FT_Render_Glyph(f->ft->glyph, FT_RENDER_MODE_NORMAL))
         return NULL;
     FT_Bitmap *bm = &f->ft->glyph->bitmap;
 
     if (gcache_bytes > GCACHE_MAX_BYTES)
-        gcache_clear();
+        gcache_drop(-1);
 
     glyph_entry *e = calloc(1, sizeof(*e));
     if (!e)
         return NULL;
     e->gid = gid;
     e->size = (uint16_t)size;
-    e->style = (uint8_t)style;
+    e->fid = (uint8_t)fid;
     e->left = (int16_t)f->ft->glyph->bitmap_left;
     e->top = (int16_t)f->ft->glyph->bitmap_top;
     e->w = (uint16_t)bm->width;
@@ -150,6 +195,18 @@ static const glyph_entry *get_glyph(int style, int size, uint32_t gid)
 
 /* --------------------------------------------------------------- init */
 
+static void font_free(font_t *f)
+{
+    if (f->ft)
+        FT_Done_Face(f->ft);
+    if (f->hbface)
+        hb_face_destroy(f->hbface);
+    if (f->blob)
+        hb_blob_destroy(f->blob);
+    memset(f, 0, sizeof(*f));
+}
+
+/* Loads a TTF/OTF file into f (left untouched on failure). */
 static int load_font(font_t *f, const char *path)
 {
     FILE *fp = fopen(path, "rb");
@@ -166,14 +223,65 @@ static int load_font(font_t *f, const char *path)
     }
     fclose(fp);
 
-    /* HarfBuzz and FreeType share the same memory; the blob owns it. */
-    f->blob = hb_blob_create(data, (unsigned)len, HB_MEMORY_MODE_READONLY, data, free);
-    f->hbface = hb_face_create(f->blob, 0);
-    f->upem = hb_face_get_upem(f->hbface);
-    if (FT_New_Memory_Face(ftlib, (const FT_Byte *)data, len, 0, &f->ft))
+    font_t n;
+    memset(&n, 0, sizeof(n));
+    if (FT_New_Memory_Face(ftlib, (const FT_Byte *)data, len, 0, &n.ft) ||
+        FT_Select_Charmap(n.ft, FT_ENCODING_UNICODE)) {
+        if (n.ft)
+            FT_Done_Face(n.ft);
+        free(data);
         return -1;
-    f->ft_size = 0;
+    }
+    /* HarfBuzz and FreeType share the same memory; the blob owns it. */
+    n.blob = hb_blob_create(data, (unsigned)len, HB_MEMORY_MODE_READONLY, data, free);
+    n.hbface = hb_face_create(n.blob, 0);
+    n.upem = hb_face_get_upem(n.hbface);
+    *f = n;
     return 0;
+}
+
+/* Makes dst a synthetic bold copy of src, sharing its memory. */
+static int share_font(font_t *dst, const font_t *src)
+{
+    unsigned len;
+    const char *data = hb_blob_get_data(src->blob, &len);
+    font_t n;
+    memset(&n, 0, sizeof(n));
+    if (FT_New_Memory_Face(ftlib, (const FT_Byte *)data, (FT_Long)len, 0, &n.ft) ||
+        FT_Select_Charmap(n.ft, FT_ENCODING_UNICODE)) {
+        if (n.ft)
+            FT_Done_Face(n.ft);
+        return -1;
+    }
+    n.blob = hb_blob_reference(src->blob);
+    n.hbface = hb_face_reference(src->hbface);
+    n.upem = src->upem;
+    n.synth_bold = 1;
+    *dst = n;
+    return 0;
+}
+
+static void role_free(int role)
+{
+    for (int s = 0; s < TFONT_COUNT; s++) {
+        int fid = fid_of(role, s);
+        gcache_drop(fid);
+        hbfonts_forget(fid);
+        font_free(&fonts[fid]);
+    }
+}
+
+/* Loads a role's faces; bold may be NULL. Returns 0, or -1 (role empty). */
+static int role_load(int role, const char *regular, const char *bold)
+{
+    role_free(role);
+    font_t *r = &fonts[fid_of(role, TFONT_REGULAR)], *b = &fonts[fid_of(role, TFONT_BOLD)];
+    if (load_font(r, regular))
+        return -1;
+    if ((bold && *bold && load_font(b, bold) == 0) || share_font(b, r) == 0)
+        return 0;
+    font_free(r);
+    return -1;
 }
 
 int text_init(const char *font_dir)
@@ -187,47 +295,102 @@ int text_init(const char *font_dir)
     char path[1024];
     for (int i = 0; i < TFONT_COUNT; i++) {
         snprintf(path, sizeof(path), "%s/%s", font_dir, font_files[i]);
-        if (load_font(&fonts[i], path)) {
+        if (load_font(&fonts[fid_of(ROLE_FALLBACK, i)], path)) {
             fprintf(stderr, "text: cannot load font %s\n", path);
             return -1;
         }
     }
+    primary_role = saved_primary_role = ROLE_FALLBACK;
     hbbuf = hb_buffer_create();
     return 0;
 }
 
+int text_set_font(const char *regular, const char *bold)
+{
+    if (!regular || !*regular) {
+        role_free(ROLE_MAIN);
+        primary_role = saved_primary_role = ROLE_FALLBACK;
+        return 0;
+    }
+    if (role_load(ROLE_MAIN, regular, bold)) {
+        fprintf(stderr, "text: cannot load font %s\n", regular);
+        primary_role = saved_primary_role = ROLE_FALLBACK;
+        return -1;
+    }
+    primary_role = saved_primary_role = ROLE_MAIN;
+    return 0;
+}
+
+int text_preview_begin(const char *regular)
+{
+    if (primary_role != ROLE_PREVIEW)
+        saved_primary_role = primary_role;
+    if (!regular) { /* the bundled font */
+        primary_role = ROLE_FALLBACK;
+        return 0;
+    }
+    if (role_load(ROLE_PREVIEW, regular, NULL)) {
+        primary_role = saved_primary_role;
+        return -1;
+    }
+    primary_role = ROLE_PREVIEW;
+    return 0;
+}
+
+void text_preview_end(void)
+{
+    primary_role = saved_primary_role;
+    role_free(ROLE_PREVIEW);
+}
+
+const char *text_default_family(void)
+{
+    FT_Face f = fonts[fid_of(ROLE_FALLBACK, TFONT_REGULAR)].ft;
+    return f && f->family_name ? f->family_name : "";
+}
+
 void text_shutdown(void)
 {
-    gcache_clear();
+    gcache_drop(-1);
     for (int i = 0; i < hbfonts_n; i++)
         hb_font_destroy(hbfonts[i].font);
     hbfonts_n = 0;
-    for (int i = 0; i < TFONT_COUNT; i++) {
-        if (fonts[i].ft)
-            FT_Done_Face(fonts[i].ft);
-        if (fonts[i].hbface)
-            hb_face_destroy(fonts[i].hbface);
-        if (fonts[i].blob)
-            hb_blob_destroy(fonts[i].blob);
-        memset(&fonts[i], 0, sizeof(fonts[i]));
-    }
+    for (int i = 0; i < NFID; i++)
+        font_free(&fonts[i]);
+    primary_role = saved_primary_role = ROLE_FALLBACK;
     if (hbbuf)
         hb_buffer_destroy(hbbuf);
     hbbuf = NULL;
     FT_Done_FreeType(ftlib);
 }
 
+/* Line metrics cover both the primary and the fallback font, so text drawn
+ * with either always fits the line. */
 int text_ascent(int size)
 {
-    FT_Face f = fonts[TFONT_REGULAR].ft;
-    return (int)ceil((double)f->ascender * size / f->units_per_EM);
+    int best = 0;
+    for (int r = 0; r < 2; r++) {
+        FT_Face f = fonts[fid_of(r ? ROLE_FALLBACK : primary_role, TFONT_REGULAR)].ft;
+        int v = (int)ceil((double)f->ascender * size / f->units_per_EM);
+        if (v > best)
+            best = v;
+    }
+    return best;
 }
 
-int text_line_height(int size)
+static int descent(int size)
 {
-    FT_Face f = fonts[TFONT_REGULAR].ft;
-    return (int)ceil((double)(f->ascender - f->descender) * size / f->units_per_EM);
+    int best = 0;
+    for (int r = 0; r < 2; r++) {
+        FT_Face f = fonts[fid_of(r ? ROLE_FALLBACK : primary_role, TFONT_REGULAR)].ft;
+        int v = (int)ceil((double)-f->descender * size / f->units_per_EM);
+        if (v > best)
+            best = v;
+    }
+    return best;
 }
+
+int text_line_height(int size) { return text_ascent(size) + descent(size); }
 
 /* ---------------------------------------------------------------- UTF-8 */
 
@@ -294,6 +457,7 @@ int text_is_rtl(const char *utf8)
 typedef struct {
     uint32_t gid;
     int x, y; /* 26.6, relative to the line's pen origin */
+    uint8_t fid;
 } pglyph;
 
 typedef struct {
@@ -348,27 +512,93 @@ static pglyph *add_glyphs(text_layout_t *l, int count)
     return g;
 }
 
-/* Shapes text[a,b) (with the whole text as context) in one direction. */
-static void shape(const text_layout_t *l, const uint32_t *text, int textlen, int a, int b, int rtl)
+/* Shapes text[a,b) (with the whole text as context) in one direction, with
+ * the given font role. */
+static void shape(const text_layout_t *l, const uint32_t *text, int textlen, int a, int b, int rtl, int role)
 {
     hb_buffer_clear_contents(hbbuf);
     hb_buffer_add_utf32(hbbuf, text, textlen, (unsigned)a, b - a);
     hb_buffer_set_direction(hbbuf, rtl ? HB_DIRECTION_RTL : HB_DIRECTION_LTR);
     hb_buffer_guess_segment_properties(hbbuf);
-    hb_shape(get_hbfont(l->style, l->size), hbbuf, NULL, 0);
+    hb_shape(get_hbfont(fid_of(role, l->style), l->size), hbbuf, NULL, 0);
+}
+
+/* Characters that need no glyph of their own (spaces, bidi and joining
+ * controls): they never force a fallback. */
+static int is_ignorable(uint32_t c)
+{
+    return c == ' ' || c == 0xA0 || c == 0xAD || c == 0x061C || c == 0x3000 || c == 0xFEFF ||
+           (c >= 0x2000 && c <= 0x200F) || (c >= 0x2028 && c <= 0x202F) || (c >= 0x2060 && c <= 0x206F);
+}
+
+static int weak_script(hb_script_t sc)
+{
+    return sc == HB_SCRIPT_COMMON || sc == HB_SCRIPT_INHERITED || sc == HB_SCRIPT_UNKNOWN;
+}
+
+/* Chooses a font role for every code point. Text is split into script runs
+ * (spaces, digits, punctuation and marks join the run they sit in); a run
+ * uses the primary font only if it has a glyph for every character of the
+ * run, otherwise the fallback font. So an Arabic word is always drawn with
+ * one font and its letters keep joining. */
+static void assign_fonts(const uint32_t *cp, int n, int style, uint8_t *role)
+{
+    if (primary_role == ROLE_FALLBACK) {
+        memset(role, ROLE_FALLBACK, (size_t)n);
+        return;
+    }
+    FT_Face pf = fonts[fid_of(primary_role, style)].ft;
+    hb_unicode_funcs_t *uf = hb_unicode_funcs_get_default();
+    /* Resolve weak scripts: to the previous strong script, or the next one
+     * at the start of the text. */
+    hb_script_t prev = HB_SCRIPT_UNKNOWN;
+    hb_script_t *sc = malloc(sizeof(hb_script_t) * (n ? n : 1));
+    if (!sc) {
+        memset(role, (uint8_t)primary_role, (size_t)n);
+        return;
+    }
+    for (int i = 0; i < n; i++) {
+        hb_script_t s = hb_unicode_script(uf, cp[i]);
+        if (weak_script(s))
+            s = prev;
+        else
+            prev = s;
+        sc[i] = s;
+    }
+    for (int i = 0; i < n && sc[i] == HB_SCRIPT_UNKNOWN; i++) {
+        int j = i;
+        while (j < n && sc[j] == HB_SCRIPT_UNKNOWN)
+            j++;
+        hb_script_t next = j < n ? sc[j] : HB_SCRIPT_COMMON;
+        for (int k = i; k < j; k++)
+            sc[k] = next;
+        break;
+    }
+    for (int a = 0; a < n;) {
+        int b = a + 1;
+        while (b < n && sc[b] == sc[a])
+            b++;
+        int covered = 1;
+        for (int i = a; i < b && covered; i++)
+            if (!is_ignorable(cp[i]) && FT_Get_Char_Index(pf, cp[i]) == 0)
+                covered = 0;
+        memset(role + a, covered ? primary_role : ROLE_FALLBACK, (size_t)(b - a));
+        a = b;
+    }
+    free(sc);
 }
 
 /* Fills adv[i] with the advance (26.6) contributed by code point i. */
 static void measure(const text_layout_t *l, const uint32_t *text, int n, const FriBidiLevel *levels,
-                    int *adv)
+                    const uint8_t *roles, int *adv)
 {
     memset(adv, 0, sizeof(int) * n);
     int a = 0;
     while (a < n) {
         int b = a + 1;
-        while (b < n && levels[b] == levels[a])
+        while (b < n && levels[b] == levels[a] && roles[b] == roles[a])
             b++;
-        shape(l, text, n, a, b, levels[a] & 1);
+        shape(l, text, n, a, b, levels[a] & 1, roles[a]);
         unsigned gn;
         hb_glyph_info_t *info = hb_buffer_get_glyph_infos(hbbuf, &gn);
         hb_glyph_position_t *pos = hb_buffer_get_glyph_positions(hbbuf, &gn);
@@ -381,11 +611,12 @@ static void measure(const text_layout_t *l, const uint32_t *text, int n, const F
 typedef struct {
     int a, b;
     FriBidiLevel level;
+    uint8_t role;
 } segment_t;
 
 /* Emits one line made of text[s,e) in visual order. */
 static int emit_line(text_layout_t *l, const uint32_t *text, int textlen, int s, int e,
-                     const FriBidiLevel *levels, int rtl, int para_start)
+                     const FriBidiLevel *levels, const uint8_t *roles, int rtl, int para_start)
 {
     /* Trailing spaces are not drawn (rule L1: they would sit at the line end). */
     while (e > s && is_space(text[e - 1]))
@@ -399,14 +630,14 @@ static int emit_line(text_layout_t *l, const uint32_t *text, int textlen, int s,
     if (e <= s)
         return 0;
 
-    /* Split into runs of equal embedding level (logical order). */
+    /* Split into runs of equal embedding level and font (logical order). */
     int nseg = 0, segcap = 8;
     segment_t *seg = malloc(sizeof(segment_t) * segcap);
     if (!seg)
         return -1;
     for (int a = s; a < e;) {
         int b = a + 1;
-        while (b < e && levels[b] == levels[a])
+        while (b < e && levels[b] == levels[a] && roles[b] == roles[a])
             b++;
         if (nseg == segcap) {
             segcap *= 2;
@@ -420,6 +651,7 @@ static int emit_line(text_layout_t *l, const uint32_t *text, int textlen, int s,
         seg[nseg].a = a;
         seg[nseg].b = b;
         seg[nseg].level = levels[a];
+        seg[nseg].role = roles[a];
         nseg++;
         a = b;
     }
@@ -453,7 +685,8 @@ static int emit_line(text_layout_t *l, const uint32_t *text, int textlen, int s,
     /* Shape each run and place its glyphs left to right. */
     int pen = 0;
     for (int i = 0; i < nseg; i++) {
-        shape(l, text, textlen, seg[i].a, seg[i].b, seg[i].level & 1);
+        shape(l, text, textlen, seg[i].a, seg[i].b, seg[i].level & 1, seg[i].role);
+        int fid = fid_of(seg[i].role, l->style);
         unsigned gn;
         hb_glyph_info_t *info = hb_buffer_get_glyph_infos(hbbuf, &gn);
         hb_glyph_position_t *pos = hb_buffer_get_glyph_positions(hbbuf, &gn);
@@ -465,6 +698,7 @@ static int emit_line(text_layout_t *l, const uint32_t *text, int textlen, int s,
         ln = &l->lines[l->nlines - 1]; /* add_glyphs does not move lines, but be safe */
         for (unsigned k = 0; k < gn; k++) {
             g[k].gid = info[k].codepoint;
+            g[k].fid = (uint8_t)fid;
             g[k].x = pen + pos[k].x_offset;
             g[k].y = pos[k].y_offset;
             pen += pos[k].x_advance;
@@ -497,9 +731,11 @@ static void emit_ellipsis_line(text_layout_t *l, const uint32_t *cp, int s, int 
     int n = e - s;
     uint32_t *t = malloc(sizeof(uint32_t) * (n + 1));
     FriBidiLevel *lev = malloc(n + 1);
-    if (!t || !lev) {
+    uint8_t *roles = malloc(n + 1);
+    if (!t || !lev || !roles) {
         free(t);
         free(lev);
+        free(roles);
         return;
     }
     memcpy(t, cp + s, sizeof(uint32_t) * n);
@@ -508,9 +744,11 @@ static void emit_ellipsis_line(text_layout_t *l, const uint32_t *cp, int s, int 
     t[n++] = 0x2026;
     int r;
     resolve_levels(t, n, rtl ? TDIR_RTL : TDIR_LTR, lev, &r);
-    emit_line(l, t, n, 0, n, lev, rtl, para_start);
+    assign_fonts(t, n, l->style, roles);
+    emit_line(l, t, n, 0, n, lev, roles, rtl, para_start);
     free(t);
     free(lev);
+    free(roles);
 }
 
 static int layout_paragraph(text_layout_t *l, const uint32_t *cp, int n, int width, text_dir_t dir,
@@ -526,23 +764,28 @@ static int layout_paragraph(text_layout_t *l, const uint32_t *cp, int n, int wid
     }
 
     FriBidiLevel *levels = malloc(n);
+    uint8_t *roles = malloc(n);
     int *adv = malloc(sizeof(int) * n);
-    if (!levels || !adv) {
+    if (!levels || !adv || !roles) {
         free(levels);
+        free(roles);
         free(adv);
         return -1;
     }
     int rtl;
     resolve_levels(cp, n, dir, levels, &rtl);
-    measure(l, cp, n, levels, adv);
+    assign_fonts(cp, n, l->style, roles);
+    measure(l, cp, n, levels, roles, adv);
 
     const int W = width * 64;
     int ell_w = 0;
     if (l->max_lines > 0) {
         uint32_t e = 0x2026;
         FriBidiLevel lv = 0;
+        uint8_t er;
         int a;
-        measure(l, &e, 1, &lv, &a);
+        assign_fonts(&e, 1, l->style, &er);
+        measure(l, &e, 1, &lv, &er, &a);
         ell_w = a;
     }
 
@@ -581,7 +824,7 @@ static int layout_paragraph(text_layout_t *l, const uint32_t *cp, int n, int wid
             break;
         }
 
-        emit_line(l, cp, n, start, end, levels, rtl, first);
+        emit_line(l, cp, n, start, end, levels, roles, rtl, first);
         first = 0;
         start = end;
         while (start < n && is_space(cp[start]))
@@ -590,6 +833,7 @@ static int layout_paragraph(text_layout_t *l, const uint32_t *cp, int n, int wid
             break;
     }
     free(levels);
+    free(roles);
     free(adv);
     return 0;
 }
@@ -678,7 +922,7 @@ int text_draw(const text_layout_t *l, int from, int count, int x, int y, int wid
         int baseline = y + extra / 2 + l->asc;
         for (int k = 0; k < ln->ng; k++) {
             const pglyph *g = &l->glyphs[ln->g0 + k];
-            const glyph_entry *ge = get_glyph(l->style, l->size, g->gid);
+            const glyph_entry *ge = get_glyph(g->fid, l->size, g->gid);
             if (!ge || !ge->mask)
                 continue;
             int gx = x0 + ((g->x + 32) >> 6) + ge->left;

@@ -47,6 +47,12 @@ lang_t store_lang(void);
 void store_set_lang(lang_t lang);
 const char *store_import_url(void); /* NULL if not set */
 void store_set_import_url(const char *url);
+/* Chosen font: NULL family/regular means the bundled default. bold may be
+ * NULL (the regular file is then drawn bolder). */
+const char *store_font_family(void);
+const char *store_font_regular(void);
+const char *store_font_bold(void);
+void store_set_font(const char *family, const char *regular, const char *bold);
 int store_save_settings(void);
 
 /* ---- sources */

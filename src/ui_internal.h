@@ -17,6 +17,8 @@ typedef enum {
     SCR_EDIT,     /* source details: add, edit, delete */
     SCR_IMPORT,
     SCR_FILES,    /* pick a sources file on the reader */
+    SCR_FONTS,
+    SCR_FONT_HELP,
     SCR_COUNT
 } screen_id;
 
@@ -46,6 +48,10 @@ typedef enum {
     ACT_IMPORT_URL,
     ACT_CHOOSE_FILE,
     ACT_PICK_FILE,       /* param: file index */
+    ACT_FONTS,
+    ACT_PICK_FONT,       /* param: font family index */
+    ACT_RESCAN_FONTS,
+    ACT_FONT_HELP,
 } action_t;
 
 /* ---- layout: all sizes are for a 1072 px wide screen and scaled. */
@@ -122,7 +128,7 @@ typedef struct {
 } screen_t;
 
 extern const screen_t screen_list, screen_article, screen_sources, screen_settings, screen_edit, screen_import,
-    screen_files;
+    screen_files, screen_fonts, screen_font_help;
 
 /* Screen-specific entry points. */
 void article_set_index(int index);

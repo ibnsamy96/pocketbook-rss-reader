@@ -1,5 +1,8 @@
 /* Host tool: renders Arabic / English / mixed bidi samples to a PNG so the
- * text engine can be checked visually. Usage: render_text <fonts_dir> <out.png> */
+ * text engine can be checked visually.
+ * Usage: render_text <fonts_dir> <out.png> [font.ttf [bold.ttf]]
+ * With a font file, text is drawn in that font, falling back to the bundled
+ * one for characters it lacks. */
 #include "gfx.h"
 #include "text.h"
 
@@ -18,11 +21,15 @@ static const char *samples[] = {
 int main(int argc, char **argv)
 {
     if (argc < 3) {
-        fprintf(stderr, "usage: %s <fonts_dir> <out.png>\n", argv[0]);
+        fprintf(stderr, "usage: %s <fonts_dir> <out.png> [font.ttf [bold.ttf]]\n", argv[0]);
         return 2;
     }
     if (gfx_init(1072, 1448) || text_init(argv[1])) {
         fprintf(stderr, "init failed\n");
+        return 1;
+    }
+    if (argc > 3 && text_set_font(argv[3], argc > 4 ? argv[4] : NULL)) {
+        fprintf(stderr, "cannot load %s\n", argv[3]);
         return 1;
     }
     const int margin = 60, w = 1072 - 2 * margin;

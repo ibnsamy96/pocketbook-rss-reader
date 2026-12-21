@@ -14,6 +14,7 @@ static char data_dir[768];
 
 static lang_t s_lang = LANG_EN;
 static char *s_import_url;
+static char *s_font_family, *s_font_regular, *s_font_bold;
 static char **s_ignored;
 static int s_nignored;
 
@@ -131,6 +132,9 @@ static void load_settings(void)
     const char *u = jstr(root, "import_url");
     if (u && *u)
         s_import_url = xstrdup(u);
+    const cJSON *font = cJSON_GetObjectItemCaseSensitive(root, "font");
+    if (cJSON_IsObject(font))
+        store_set_font(jstr(font, "family"), jstr(font, "regular"), jstr(font, "bold"));
     const cJSON *ign = cJSON_GetObjectItemCaseSensitive(root, "ignored");
     const cJSON *it;
     cJSON_ArrayForEach(it, ign)
@@ -147,6 +151,13 @@ int store_save_settings(void)
     cJSON_AddStringToObject(root, "lang", i18n_code(s_lang));
     if (s_import_url)
         cJSON_AddStringToObject(root, "import_url", s_import_url);
+    if (s_font_regular) {
+        cJSON *font = cJSON_AddObjectToObject(root, "font");
+        cJSON_AddStringToObject(font, "family", s_font_family ? s_font_family : "");
+        cJSON_AddStringToObject(font, "regular", s_font_regular);
+        if (s_font_bold)
+            cJSON_AddStringToObject(font, "bold", s_font_bold);
+    }
     cJSON *ign = cJSON_AddArrayToObject(root, "ignored");
     for (int i = 0; i < s_nignored; i++)
         cJSON_AddItemToArray(ign, cJSON_CreateString(s_ignored[i]));
@@ -769,6 +780,23 @@ void store_prune(int max_per_source)
     delete_orphans("images");
 }
 
+const char *store_font_family(void) { return s_font_family; }
+const char *store_font_regular(void) { return s_font_regular; }
+const char *store_font_bold(void) { return s_font_bold; }
+
+void store_set_font(const char *family, const char *regular, const char *bold)
+{
+    free(s_font_family);
+    free(s_font_regular);
+    free(s_font_bold);
+    s_font_family = s_font_regular = s_font_bold = NULL;
+    if (!regular || !*regular)
+        return;
+    s_font_family = xstrdup(family && *family ? family : "");
+    s_font_regular = xstrdup(regular);
+    s_font_bold = bold && *bold ? xstrdup(bold) : NULL;
+}
+
 /* ------------------------------------------------------------ init */
 
 int store_init(const char *dir)
@@ -803,6 +831,7 @@ void store_shutdown(void)
     s_nsources = 0;
     free(s_import_url);
     s_import_url = NULL;
+    store_set_font(NULL, NULL, NULL);
     clear_ignored();
     s_lang = LANG_EN;
 }

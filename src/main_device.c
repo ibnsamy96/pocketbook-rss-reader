@@ -3,6 +3,7 @@
  * Layout next to the binary:
  *   applications/rssreader.app
  *   applications/rssreader/        data dir (fonts/, settings, articles, images) */
+#include "fonts.h"
 #include "gfx.h"
 #include "i18n.h"
 #include "net.h"
@@ -122,6 +123,14 @@ static int init_app(void)
     }
     store_add_defaults_if_new();
     i18n_set_lang(store_lang());
+    /* Font folders: the app's own, the folder users copy fonts into (also
+     * used by the reader's book app), the SD card, then the firmware's. */
+    fonts_add_dir(fonts, FONT_BUNDLED);
+    fonts_add_dir(USERFONTDIR, FONT_ADDED);
+    fonts_add_dir(USERDATA2 "/fonts", FONT_ADDED);
+    fonts_add_dir(SYSTEMFONTDIR, FONT_DEVICE);
+    if (store_font_regular() && text_set_font(store_font_regular(), store_font_bold()))
+        fprintf(stderr, "rssreader: saved font not found, using the default\n");
     /* Newer firmware builds curl with OpenSSL, which needs a CA bundle when
      * the system one is missing; NSS builds ignore it. */
     char ca[1100];
@@ -188,6 +197,7 @@ static int handler(int type, int par1, int par2)
         if (ready) {
             store_shutdown();
             net_shutdown();
+            fonts_shutdown();
             text_shutdown();
             gfx_shutdown();
         }

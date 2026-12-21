@@ -8,9 +8,9 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 # Platform-independent modules (shared by device and host builds).
-set(CORE_SOURCES src/gfx.c src/text.c src/i18n.c src/util.c src/store.c src/charset.c src/charset_tables.c
+set(CORE_SOURCES src/gfx.c src/text.c src/fonts.c src/i18n.c src/util.c src/store.c src/charset.c src/charset_tables.c
                  src/html.c src/feed.c src/img.c src/net.c src/sync.c third_party/cjson/cJSON.c)
-set(UI_SOURCES src/icons.c src/ui.c src/ui_list.c src/ui_article.c src/ui_sources.c src/ui_settings.c src/ui_form.c src/ui_files.c)
+set(UI_SOURCES src/icons.c src/ui.c src/ui_list.c src/ui_article.c src/ui_sources.c src/ui_settings.c src/ui_form.c src/ui_files.c src/ui_fonts.c)
 
 if(PB_DEVICE)
   # ---- PocketBook device build -------------------------------------------
