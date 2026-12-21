@@ -1,9 +1,7 @@
 # PocketBook RSS Reader
 
-A simple, native RSS/Atom news reader for the PocketBook 632 (Touch HD 3), built with
-the official PocketBook SDK (InkView, C). It has full Arabic support (letter joining,
-right-to-left text, mixed Arabic/English/numbers), an Arabic or English interface, and
-offline reading.
+A simple news reader (RSS and Atom) for the PocketBook 632 (Touch HD 3). It has full
+Arabic support, an Arabic or English interface, and offline reading.
 
 ## Screenshots
 
@@ -11,72 +9,83 @@ offline reading.
 | --- | --- | --- | --- |
 | <img src="screenshots/list-en.png" width="200"> | <img src="screenshots/list-ar.png" width="200"> | <img src="screenshots/article-en.png" width="200"> | <img src="screenshots/article-ar.png" width="200"> |
 
-| Article, page 2 | Settings | الإعدادات | المصادر |
+| Article, page 2 | Manage sources | إدارة المصادر | Delete selected |
 | --- | --- | --- | --- |
-| <img src="screenshots/article-ar-page2.png" width="200"> | <img src="screenshots/settings-en.png" width="200"> | <img src="screenshots/settings-ar.png" width="200"> | <img src="screenshots/sources-ar.png" width="200"> |
+| <img src="screenshots/article-ar-page2.png" width="200"> | <img src="screenshots/manage-en.png" width="200"> | <img src="screenshots/manage-ar.png" width="200"> | <img src="screenshots/delete-ar.png" width="200"> |
 
-| إضافة مصدر | Import | Refreshing | First run |
+| Source details | Add source | Import | استيراد |
 | --- | --- | --- | --- |
-| <img src="screenshots/add-source-ar.png" width="200"> | <img src="screenshots/import-en.png" width="200"> | <img src="screenshots/refresh-en.png" width="200"> | <img src="screenshots/empty-ar.png" width="200"> |
+| <img src="screenshots/source-details-ar.png" width="200"> | <img src="screenshots/add-source-en.png" width="200"> | <img src="screenshots/import-en.png" width="200"> | <img src="screenshots/import-ar.png" width="200"> |
 
-Rendered by `ui_shots` (see Building) at the reader's resolution, 1072×1448.
+| Added from a file | Settings | الإعدادات | Refreshing |
+| --- | --- | --- | --- |
+| <img src="screenshots/file-imported-en.png" width="200"> | <img src="screenshots/settings-en.png" width="200"> | <img src="screenshots/settings-ar.png" width="200"> | <img src="screenshots/refresh-en.png" width="200"> |
 
 ## Install
 
 1. Connect the reader to a computer by USB. It shows up as a drive.
-2. Copy the contents of the release zip (`dist/rssreader-pocketbook.zip`) into the
-   **`applications`** folder on the drive, so that you have:
+2. Unzip `rssreader-pocketbook.zip` on the computer. Copy everything inside it into the
+   **`applications`** folder on the reader. Don't copy the zip file itself, because the
+   reader cannot open it.
    ```
-   applications/rssreader.app
-   applications/rssreader/fonts/IBMPlexSansArabic-Regular.ttf
-   applications/rssreader/fonts/IBMPlexSansArabic-Bold.ttf
-   applications/rssreader/fonts/OFL.txt
+   applications/rssreader.app            the app
+   applications/rssreader/               fonts, sample sources file, your data
+   applications/rssreader-debug.app      optional, see Troubleshooting
    ```
-3. Eject the drive. **RSS Reader** appears in the Applications menu.
+3. Eject the reader. **RSS Reader** appears in the Applications menu.
 
-`rssreader-debug.app` is optional. It is only needed if the app does not start (see
-Troubleshooting).
-
-To uninstall, delete `applications/rssreader.app` and the `applications/rssreader` folder.
+To update, copy the new files over the old ones. Your sources and articles are kept.
+To uninstall, delete `rssreader.app`, `rssreader-debug.app` and the `rssreader` folder.
 
 ## Use
 
-On first start the app comes with two feeds, **الجزيرة نت** (Arabic) and **BBC News**
-(English). Press **Refresh** to download them. You can delete them in Settings →
-Sources, and they will not come back.
+The app starts with two feeds: **الجزيرة نت** (Arabic) and **BBC News** (English).
+Tap **Refresh** to download them.
 
-**News list** (newest first). Each article shows its picture (if any), title, source,
-date and the first two lines of text.
+### News list
 
-- Tap an article to read it.
-- Turn pages with the page keys, the arrows under the list, or by swiping.
-- **Refresh** connects to Wi-Fi (using the reader's saved networks), re-reads the
-  sources file if you imported one, and downloads new articles. A source that fails is
-  skipped. The others still update, and a summary at the end shows how many failed.
-- **Add source**: type a name and a feed URL (RSS or Atom). If you leave the name empty,
+Newest articles first. Each one shows its picture, title, source, date and the first
+two lines of text.
+
+- **Tap** an article to read it.
+- **Turn pages** with the page keys, the arrows under the list, or a swipe.
+- **Refresh**: connects to Wi-Fi, updates your sources file if you have one, and
+  downloads new articles. If a source fails, the others still update, and a summary
+  at the end tells you how many failed.
+- **Manage**: your sources (see below).
+- **Import**: add sources from a file (see below).
+- **Settings**: language, sources file.
+
+### Reading an article
+
+You see the picture, the title, the source, the date and the full text, split into
+pages (no scrolling).
+
+- **Next page**: tap the right third of the screen (the left third in Arabic), press
+  the forward page key, or swipe.
+- **Previous page**: the other side, the other key, or swipe the other way.
+- **Back** (top corner or the Back key) returns to the list at the same place.
+- The text direction follows the article's own language, whatever the interface
+  language is.
+
+Articles are saved on the reader, so you can read them later without Wi-Fi.
+
+### Manage sources
+
+- **Tap a source** to see its details: the full link, whether you added it yourself
+  or it came from a sources file, how many articles are saved, and the date of the
+  latest one. There you can change its name or link, or delete it.
+- **Add**: type a name and a feed link (RSS or Atom). If you leave the name empty,
   the site's address is used.
-- **Import**: enter the URL of a sources file (see below).
-- **Settings**: interface language, the sources file, and the list of sources (where you
-  can delete a source).
+- **Delete several at once**: tick their boxes (or **Select all**), then tap **Delete**.
+  Their articles are deleted too.
+- **Export**: saves all your sources to a file named
+  `rssreader-sources-<date>.json` in the reader's main folder, the folder you see
+  first over USB. Keep it as a backup, or use it on another reader.
 
-**Article.** The picture, title, source, date and the full text, split into pages (no
-scrolling).
+## Sources files
 
-- Next page: tap the right third of the screen (left third in Arabic), press the
-  forward page key, or swipe.
-- Previous page: the opposite side, the other key, or swipe the other way.
-- Back (top corner, or the Back key) returns to the list at the same place.
-- Text direction follows the article's language. An Arabic article is laid out right to
-  left even when the interface is in English, and the reverse.
-
-Full text comes from the feed when it includes it (`content:encoded` or Atom `content`).
-Otherwise the app downloads the article page once, at refresh time, and extracts the
-main text, so reading is fully offline afterwards.
-
-## Sources file (JSON)
-
-Put a file like this anywhere it can be downloaded (a GitHub gist "raw" link, your own
-server, etc.) and enter its URL in **Import**:
+A sources file lists feeds in this format:
 
 ```json
 {
@@ -87,136 +96,76 @@ server, etc.) and enter its URL in **Import**:
 }
 ```
 
-- `url` must start with `http://` or `https://`. Entries without a valid URL are
-  skipped, and so are duplicates (the same URL twice, or a URL you already added).
+- `url` must start with `http://` or `https://`. Entries without a valid link are
+  skipped, and so are duplicates.
 - `name` is optional. The site's address is used if it is missing.
-- The file is downloaded again on **every refresh**. Edit it online to add or remove
-  sources on the reader. Sources that disappear from the file are removed together with
-  their articles. Sources you added by hand are never touched.
-- If you delete an imported source on the reader, it stays deleted even if it is still
-  in the file.
-- **Settings → Stop syncing** forgets the file. The sources it brought in become normal
-  sources that you can keep or delete.
-- If the file cannot be downloaded during a refresh, the current sources are kept.
+- A ready-made example comes with the app: `applications/rssreader/sources-sample.json`.
+
+**Import** offers two ways to use a sources file:
+
+1. **Add from a file on this reader (one time).** Tap **Choose file** and pick a
+   `.json` file. The app looks in the main folder, the `Download` folder,
+   `applications/rssreader` and the SD card. The sources are added once, exactly as if
+   you had typed them, and duplicates are skipped. Use this to restore an Export
+   backup, or to try `sources-sample.json`.
+2. **Sync with a sources file (kept up to date).** Enter a link and tap **Import**:
+   - an online link (`https://…`), for example the "raw" link of a GitHub gist, or
+   - a file on the reader, for example `file:///mnt/ext1/my-sources.json`
+     (`/mnt/ext1` is the reader's main folder).
+
+   The file is read again on **every Refresh**. Sources you add to the file appear on
+   the reader, and sources you remove from it are removed along with their articles.
+   Sources you added yourself are never changed by a sync. If the file can't be read,
+   your current sources stay as they are.
+   - Deleting a synced source on the reader is permanent, even if it's still in the file.
+   - Editing a synced source turns it into one of your own sources.
+   - **Settings → Stop syncing** disconnects the file. Its sources stay as your own.
 
 ## Settings
 
-- **Language**: English or العربية. It applies immediately and is remembered. In Arabic
-  the whole interface is mirrored: text is right-aligned, button order is reversed,
-  pictures are on the right, and page turning is reversed.
-- **Sources file**: shows the imported URL. Tap it to change it.
-- **Sources**: the list of sources, with a Delete button for each.
+- **Language**: English or العربية. The change applies immediately and is remembered.
+  In Arabic the whole interface is mirrored: text and buttons, picture side, and the
+  page-turn direction.
+- **Sources file**: the link you sync with. Tap it to change it.
+- **Manage sources**: opens the sources screen.
 
-## Storage
+## Your data
 
-Everything is kept inside `applications/rssreader/`:
-
-| Path | Contents |
-| --- | --- |
-| `settings.json` | language, sources-file URL, deleted imported sources |
-| `sources.json` | your sources |
-| `articles/index.json` | the article list |
-| `articles/<id>.txt` | article text |
-| `images/<id>.thumb`, `images/<id>.jpg` | list thumbnail and article picture (grayscale) |
-
-At most **50 articles per source** are kept. Older ones are deleted, pictures included,
-after every refresh. Deleting a source deletes its articles.
-
-## Building
-
-Requirements (host): Linux, `podman`, `cmake`, a C compiler, `python3`.
-
-1. Get the PocketBook SDK (B288 platform, SDK 6.5):
-   ```sh
-   git clone --depth 1 --branch 6.5 --filter=blob:none --sparse \
-       https://github.com/pocketbook/SDK_6.3.0.git ~/pocketbook-sdk/sdk-6.5
-   cd ~/pocketbook-sdk/sdk-6.5 && git sparse-checkout set SDK-B288
-   ```
-2. Fetch HarfBuzz (the SDK has no text shaper; it is compiled into the app):
-   ```sh
-   scripts/fetch-deps.sh
-   ```
-3. Build and package:
-   ```sh
-   scripts/package.sh
-   ```
-   This builds inside an Ubuntu 22.04 container, because the SDK's compiler needs
-   libraries that newer distributions no longer ship. The output is `dist/` and
-   `dist/rssreader-pocketbook.zip`. Use `scripts/build-device.sh` to build only
-   (`build-arm/`). Set `PB_SDK=/path/to/SDK-B288` for another SDK location.
-
-### Host build and tests
-
-Needs the -dev packages of freetype, harfbuzz, fribidi, libpng, expat and libcurl.
-
-```sh
-cmake -S . -B build-host && cmake --build build-host -j
-(cd build-host && ctest)                                   # parser, store, text tests
-build-host/refresh_cli /tmp/data --import <sources.json URL>   # real refresh on the PC
-mkdir -p /tmp/shots && build-host/ui_shots fonts /tmp/data /tmp/shots  # every screen as PNG, EN + AR
-```
-
-`build-arm/ui_shots_arm` and `refresh_cli_arm` are the same tools built for the reader's
-ARM CPU. Run them with `qemu-arm -L <SDK>/usr/arm-obreey-linux-gnueabi/sysroot`.
-
-### Code layout
-
-| File | Purpose |
-| --- | --- |
-| `src/text.c` | FriBidi + HarfBuzz + FreeType text engine (Arabic shaping, bidi, line breaking) |
-| `src/gfx.c` | 8-bit canvas, shown on screen via InkView (PNG on the PC) |
-| `src/feed.c` | RSS 2.0 / RDF / Atom parser (expat) |
-| `src/html.c` | HTML to text, main-article extraction, picture discovery |
-| `src/charset.c` | windows-1256, ISO-8859-6, windows-1252 to UTF-8 |
-| `src/net.c` | libcurl downloads, Wi-Fi connect |
-| `src/img.c` | picture decoding and scaling (stb_image) |
-| `src/store.c` | settings, sources, article index, 50-per-source limit |
-| `src/sync.c` | refresh: import, feeds, full text, pictures |
-| `src/i18n.c` | English and Arabic string tables |
-| `src/ui*.c` | screens: list, article, sources, settings, forms |
-| `src/main_device.c` | InkView event loop, keys, touch, keyboard |
-
-## Testing on the device
-
-Things to check the first time:
-
-1. The app opens and shows "No articles yet". Settings → Sources lists the two default feeds.
-2. **Refresh** (optionally **Import** a sources file or **Add source** first). Wi-Fi connects (or a
-   clear "no connection" message appears) and progress is shown.
-3. Arabic titles in the list are joined properly and read right to left.
-4. Open an article, turn pages with both the keys and taps, then go back. The list is
-   at the same page.
-5. Switch the language to العربية: everything mirrors, and the page keys turn the other way.
-6. Delete a source: its articles disappear.
+Everything is stored in `applications/rssreader/` on the reader. At most **50
+articles per source** are kept. Older ones and their pictures are deleted
+automatically.
 
 ## Troubleshooting
 
-- **Tapping the icon does nothing**: open **rssreader-debug** from the Applications menu.
-  It runs the app and writes a report to `rssreader-debug.txt` at the top of the reader's
-  storage, with the firmware version, missing libraries and the app's log. Connect USB
-  and read or share that file.
-- Each run of the app also writes `applications/rssreader/log.txt`.
-- If startup fails (for example, the fonts are missing) the app shows the reason on
-  screen. Press any key to close it.
+- **Tapping the icon does nothing**: open **rssreader-debug** from the Applications
+  menu. It writes a report to `rssreader-debug.txt` in the reader's main folder.
+  Connect USB and send that file to whoever is helping you.
+- **A startup problem** (for example missing fonts) is shown on screen. Press any key
+  to close it. Check that the `rssreader` folder was copied next to `rssreader.app`.
+- **"No internet connection"**: connect to Wi-Fi once from the reader's own settings,
+  then try again.
+- Each run writes a log to `applications/rssreader/log.txt`.
 
 ## Known limitations
 
-- Built with SDK 6.5. It should run on firmware 6.5 and newer, but has not been
-  tested on a real device yet.
-- The text-entry keyboard is the firmware's own. How it shows Arabic as you type
-  depends on the firmware, but the saved text displays correctly in the app.
-- WebP pictures are not supported (JPEG, PNG, GIF and BMP are). Articles with only WebP
-  pictures appear without one.
-- The first refresh can take a minute or more, because the full page of each new
-  article is downloaded for offline reading. Later refreshes only fetch new articles.
-- Text extraction from web pages is heuristic. On some sites the article may contain
-  a stray line, and if the page download fails only the feed's summary is shown.
-- An imported source you deleted stays deleted, even if it is later re-added to the
-  file. To get it back, add it by hand.
+- Typing uses the reader's own keyboard. How Arabic looks while you type depends on
+  the firmware, but the saved text displays correctly in the app.
+- WebP pictures are not supported (JPEG, PNG, GIF and BMP are).
+- The first refresh can take a minute or more, because each new article's full page is
+  downloaded for offline reading.
+- Text taken from web pages may sometimes include a stray line. If the page can't be
+  downloaded, only the feed's short summary is shown.
 - Feeds that need a login or JavaScript are not supported.
-- Only portrait orientation.
+- Portrait orientation only.
+
+## For developers
+
+- [docs/building.md](docs/building.md): building, packaging, PC tools and tests.
+- [docs/architecture.md](docs/architecture.md): code layout, data files and design notes.
+- [docs/device-testing.md](docs/device-testing.md): on-device checklist and debugging.
 
 ## License
 
-No license has been chosen for the app code yet. Bundled: IBM Plex Sans Arabic (SIL OFL 1.1, `fonts/OFL.txt`), cJSON (MIT),
-stb_image (public domain / MIT), HarfBuzz (MIT, compiled in).
+No license has been chosen for the app code yet. Bundled: IBM Plex Sans Arabic
+(SIL OFL 1.1, `fonts/OFL.txt`), cJSON (MIT), stb_image (public domain / MIT),
+HarfBuzz (MIT, compiled in).
