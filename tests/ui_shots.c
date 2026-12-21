@@ -27,6 +27,9 @@ void platform_text_input(const char *title, const char *initial, int maxlen, int
 }
 
 int platform_connect(void) { return 0; }
+
+static const char *storage_root = ".";
+const char *platform_storage_root(void) { return storage_root; }
 void platform_exit(void) { exit_requested = 1; }
 
 static const char *out_dir;
@@ -77,29 +80,47 @@ static void run(lang_t lang)
 
     ui_open_screen(SCR_SETTINGS);
     shot("settings");
+    ui_go_back();
+
+    /* Manage sources: select two, ask to delete, cancel. */
     ui_goto(SCR_SOURCES);
     shot("sources");
-    ui_confirm("Delete this source and its articles?\nبي بي سي عربي", tr(S_DELETE), NULL, NULL);
-    if (lang == LANG_AR) {
-        ui_tap(0, 0); /* outside: ignored */
-    }
-    ui_key(UIK_BACK); /* closes the dialog */
-    ui_open_screen(SCR_LIST);
+    screen_sources.action(ACT_TOGGLE, 0);
+    screen_sources.action(ACT_TOGGLE, 2);
+    shot("sources_selected");
+    screen_sources.action(ACT_DELETE_SELECTED, 0);
+    shot("delete_confirm");
+    ui_key(UIK_BACK);
+    screen_sources.action(ACT_SELECT_ALL, 0); /* selects all */
+    screen_sources.action(ACT_SELECT_ALL, 0); /* clears */
 
-    ui_goto(SCR_ADD);
+    /* Details of an imported source, then a new one. */
+    source_edit_open(1);
+    shot("source_details");
+    ui_go_back();
+    source_edit_open(-1);
     shot("add_empty");
     input_queue[0] = "مدونة التقنية";
-    input_queue[1] = "https://example.com/feed.xml";
+    input_queue[1] = "https://example.com/blog/feeds/all-posts/rss.xml?category=technology&lang=ar";
     input_n = 2;
     input_pos = 0;
-    ui_tap(ui_W / 2, px(116) + px(56) + text_line_height(FS.label) + px(14) + px(40));
-    ui_tap(ui_W / 2, px(116) + px(56) + text_line_height(FS.label) + px(14) + px(110) + px(50) +
-                         text_line_height(FS.label) + px(14) + px(40));
+    screen_edit.action(ACT_EDIT_FIELD, 0);
+    screen_edit.action(ACT_EDIT_FIELD, 1);
     shot("add_filled");
     ui_go_back();
 
+    /* Import: link, then a local file. */
     ui_goto(SCR_IMPORT);
     shot("import");
+    screen_import.action(ACT_CHOOSE_FILE, 0);
+    shot("files");
+    screen_files.action(ACT_PICK_FILE, 0);
+    shot("file_imported");
+    ui_key(UIK_BACK);
+
+    ui_do_export();
+    shot("exported");
+    ui_key(UIK_BACK);
     ui_go_back();
 
     ui_open_screen(SCR_LIST);
@@ -121,6 +142,7 @@ int main(int argc, char **argv)
         return 2;
     }
     out_dir = argv[3];
+    storage_root = argv[2];
     if (gfx_init(1072, 1448) || text_init(argv[1]) || store_init(argv[2])) {
         fprintf(stderr, "init failed\n");
         return 1;

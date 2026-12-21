@@ -176,6 +176,26 @@ void format_meta(const char *source, int64_t t, int rtl, char *buf, int n)
              i18n_rtl() ? "\xE2\x80\xAB" : "\xE2\x80\xAA", date);
 }
 
+void draw_checkbox(int x, int y, int s, int checked)
+{
+    int b = px(3) > 2 ? px(3) : 2;
+    if (!checked) {
+        gfx_fill(x, y, s, s, GFX_WHITE);
+        gfx_frame(x, y, s, s, b, GFX_BLACK);
+        return;
+    }
+    gfx_fill(x, y, s, s, GFX_BLACK);
+    /* White tick: a short stroke down-right, then a long one up-right. */
+    int t = s / 8 > 2 ? s / 8 : 2;
+    int x0 = x + s * 22 / 100, y0 = y + s * 50 / 100;
+    int x1 = x + s * 42 / 100, y1 = y + s * 70 / 100;
+    int x2 = x + s * 80 / 100, y2 = y + s * 28 / 100;
+    for (int i = 0; i <= x1 - x0; i++)
+        gfx_fill(x0 + i, y0 + i * (y1 - y0) / (x1 - x0) - t / 2, t, t, GFX_WHITE);
+    for (int i = 0; i <= x2 - x1; i++)
+        gfx_fill(x1 + i, y1 - i * (y1 - y2) / (x2 - x1) - t / 2, t, t, GFX_WHITE);
+}
+
 /* ------------------------------------------------------------ dialogs */
 
 typedef enum { DLG_NONE, DLG_MESSAGE, DLG_CONFIRM } dlg_type;
@@ -279,8 +299,8 @@ void ui_progress(const char *title, const char *line, int done, int total)
 
 /* ------------------------------------------------------------ navigation */
 
-static const screen_t *screens[SCR_COUNT] = {&screen_list,     &screen_article, &screen_sources,
-                                             &screen_settings, &screen_add,     &screen_import};
+static const screen_t *screens[SCR_COUNT] = {&screen_list, &screen_article, &screen_sources, &screen_settings,
+                                             &screen_edit, &screen_import,  &screen_files};
 static screen_id stack[8];
 static int depth = 1; /* stack[0] = SCR_LIST */
 
@@ -309,6 +329,20 @@ void ui_goto(screen_id s)
         stack[depth - 1] = s;
     if (screens[s]->enter)
         screens[s]->enter();
+    ui_refresh_screen(1);
+}
+
+void ui_go_back_n(int n)
+{
+    if (n <= 0)
+        return;
+    if (depth - n < 1) {
+        platform_exit();
+        return;
+    }
+    depth -= n;
+    if (screens[ui_current()]->enter)
+        screens[ui_current()]->enter();
     ui_refresh_screen(1);
 }
 
@@ -478,17 +512,35 @@ void ui_do_refresh(void)
     ui_message(msg);
 }
 
+void ui_do_export(void)
+{
+    char date[16], path[1024];
+    time_t now = time(NULL);
+    struct tm tmv;
+    localtime_r(&now, &tmv);
+    strftime(date, sizeof(date), "%Y-%m-%d", &tmv);
+    snprintf(path, sizeof(path), "%s/rssreader-sources-%s.json", platform_storage_root(), date);
+    for (int k = 2; file_exists(path) && k < 100; k++)
+        snprintf(path, sizeof(path), "%s/rssreader-sources-%s-%d.json", platform_storage_root(), date, k);
+    char msg[1200];
+    if (store_export_sources(path) == 0)
+        snprintf(msg, sizeof(msg), tr(S_EXPORTED), store_source_count(), path);
+    else
+        snprintf(msg, sizeof(msg), "%s", tr(S_EXPORT_FAILED));
+    ui_message(msg);
+}
+
 void ui_do_import(const char *url)
 {
     char *u = xstrdup(url ? url : "");
     str_trim(u);
-    if (!url_is_valid(u)) {
-        ui_message(tr(S_INVALID_URL));
+    if (!import_url_is_valid(u)) {
+        ui_message(tr(S_INVALID_IMPORT_URL));
         free(u);
         return;
     }
     ui_progress(tr(S_IMPORT), tr(S_CONNECTING), 0, 0);
-    if (platform_connect()) {
+    if (!url_is_file(u) && platform_connect()) {
         ui_message(tr(S_NO_CONNECTION));
         free(u);
         return;

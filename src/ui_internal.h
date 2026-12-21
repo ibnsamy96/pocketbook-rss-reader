@@ -9,7 +9,16 @@
 
 #include <stdint.h>
 
-typedef enum { SCR_LIST = 0, SCR_ARTICLE, SCR_SOURCES, SCR_SETTINGS, SCR_ADD, SCR_IMPORT, SCR_COUNT } screen_id;
+typedef enum {
+    SCR_LIST = 0,
+    SCR_ARTICLE,
+    SCR_SOURCES,  /* manage sources: list with checkboxes */
+    SCR_SETTINGS,
+    SCR_EDIT,     /* source details: add, edit, delete */
+    SCR_IMPORT,
+    SCR_FILES,    /* pick a sources file on the reader */
+    SCR_COUNT
+} screen_id;
 
 typedef enum {
     ACT_NONE = 0,
@@ -29,6 +38,14 @@ typedef enum {
     ACT_STOP_SYNC,
     ACT_DIALOG_OK,
     ACT_DIALOG_CANCEL,
+    ACT_TOGGLE,          /* param: source index */
+    ACT_SELECT_ALL,
+    ACT_DELETE_SELECTED,
+    ACT_EXPORT,
+    ACT_OPEN_SOURCE,     /* param: source index */
+    ACT_IMPORT_URL,
+    ACT_CHOOSE_FILE,
+    ACT_PICK_FILE,       /* param: file index */
 } action_t;
 
 /* ---- layout: all sizes are for a 1072 px wide screen and scaled. */
@@ -62,6 +79,8 @@ typedef enum { BTN_OUTLINE, BTN_FILLED, BTN_PLAIN } btn_style_t;
 void draw_button(int lx, int y, int w, int h, const char *label, btn_style_t style, action_t action, int param);
 /* Centred multi-line message in a box (used for empty states). */
 void draw_centered_text(const char *text, int y, int h, int size, uint8_t color);
+/* Square checkbox at physical x, y with side s. */
+void draw_checkbox(int x, int y, int s, int checked);
 /* Draws a grayscale image with clipping. */
 void draw_gray(int x, int y, int w, int h, const uint8_t *px_data);
 /* "21 Dec 2026, 14:30" in the interface language. */
@@ -74,6 +93,8 @@ void format_meta(const char *source, int64_t t, int rtl, char *buf, int n);
 /* ---- navigation */
 void ui_goto(screen_id s);
 void ui_go_back(void);
+/* Goes back n screens with a single redraw. */
+void ui_go_back_n(int n);
 void ui_refresh_screen(int full);
 screen_id ui_current(void);
 
@@ -89,6 +110,8 @@ void ui_progress(const char *title, const char *line, int done, int total);
 void ui_do_refresh(void);
 /* Downloads and applies an import URL; shows the outcome. */
 void ui_do_import(const char *url);
+/* Saves all sources to a JSON file in the reader's main folder; shows where. */
+void ui_do_export(void);
 
 /* ---- screens */
 typedef struct {
@@ -98,11 +121,14 @@ typedef struct {
     void (*page)(int delta);              /* page turn: +1 next, -1 previous */
 } screen_t;
 
-extern const screen_t screen_list, screen_article, screen_sources, screen_settings, screen_add, screen_import;
+extern const screen_t screen_list, screen_article, screen_sources, screen_settings, screen_edit, screen_import,
+    screen_files;
 
 /* Screen-specific entry points. */
 void article_set_index(int index);
 int list_page_of(int article_index);
 void list_reset(void);
+/* Opens the source details screen; index -1 adds a new source. */
+void source_edit_open(int index);
 
 #endif

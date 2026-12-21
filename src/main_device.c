@@ -66,6 +66,8 @@ int platform_connect(void) { return net_connect(); }
 
 void platform_exit(void) { CloseApp(); }
 
+const char *platform_storage_root(void) { return "/mnt/ext1"; }
+
 /* ---- startup */
 
 /* The data folder sits next to the binary. /proc/self/exe is used because the
@@ -120,7 +122,11 @@ static int init_app(void)
     }
     store_add_defaults_if_new();
     i18n_set_lang(store_lang());
-    net_init(NULL);
+    /* Newer firmware builds curl with OpenSSL, which needs a CA bundle when
+     * the system one is missing; NSS builds ignore it. */
+    char ca[1100];
+    snprintf(ca, sizeof(ca), "%s/cacert.pem", data_dir);
+    net_init(ca);
     ui_init();
     return 0;
 }

@@ -82,8 +82,8 @@ static void draw_item(int idx, int y, int h)
 static void draw_toolbar(int y, int h)
 {
     gfx_hline(0, y, ui_W, px(4), GFX_BLACK);
-    static const str_id labels[4] = {S_REFRESH, S_ADD_SOURCE, S_IMPORT, S_SETTINGS};
-    static const action_t acts[4] = {ACT_REFRESH, ACT_ADD_SOURCE, ACT_IMPORT, ACT_SETTINGS};
+    static const str_id labels[4] = {S_REFRESH, S_MANAGE, S_IMPORT, S_SETTINGS};
+    static const action_t acts[4] = {ACT_REFRESH, ACT_SOURCES, ACT_IMPORT, ACT_SETTINGS};
     int bw = ui_W / 4;
     for (int i = 0; i < 4; i++) {
         int lx = i * bw, w = i == 3 ? ui_W - lx : bw;
@@ -134,8 +134,8 @@ static void action(action_t a, int param)
     case ACT_REFRESH:
         ui_do_refresh();
         break;
-    case ACT_ADD_SOURCE:
-        ui_goto(SCR_ADD);
+    case ACT_SOURCES:
+        ui_goto(SCR_SOURCES);
         break;
     case ACT_IMPORT:
         ui_goto(SCR_IMPORT);

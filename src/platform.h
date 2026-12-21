@@ -11,6 +11,10 @@ void platform_text_input(const char *title, const char *initial, int maxlen, int
 /* Connects to the network if needed. Returns 0 when online. */
 int platform_connect(void);
 
+/* The reader's main storage folder (shown as the drive over USB). Exported
+ * backups go here and sources files are looked for here. */
+const char *platform_storage_root(void);
+
 /* Leaves the app. */
 void platform_exit(void);
 
