@@ -40,7 +40,7 @@ automatically).
 ### Linking
 
 The app links dynamically only against libraries that InkView itself needs, so they
-are always on the device: `libinkview`, `libfreetype`, `libcurl`, `libz` and libc.
+are always on the device: `libinkview`, `libfreetype`, `libcurl`, `libz`, and libc with `libpthread`.
 FriBidi and Expat are linked statically, because the firmware doesn't need them and
 may not ship them. HarfBuzz and libstdc++ are static too. Check with:
 
@@ -61,10 +61,10 @@ Tools:
 
 | Tool | Purpose |
 | --- | --- |
-| `refresh_cli <data_dir> [--import URL] [--add NAME URL]` | runs a real refresh on the PC |
-| `ui_shots <fonts_dir> <data_dir> <out_dir>` | renders every screen in EN and AR to PNG. Pass a copy of the data dir, because it is modified |
+| `refresh_cli <data_dir> [--import URL] [--add NAME URL] [--cancel-after S]` | runs a real refresh on the PC and prints every overlay line (state, counts, reason); `--cancel-after` presses Cancel from another thread |
+| `ui_shots <fonts_dir> <data_dir> <out_dir> [live_dir]` | renders every screen in EN and AR to PNG, including the font list (using `/usr/share/fonts/truetype/dejavu` as the reader's fonts), search, share and the refresh overlay in every state. Pass a copy of the data dir, because it is modified. With `live_dir`, it also taps Refresh for real on that data dir and saves the overlay |
 | `feed_dump <file>` / `page_dump <file>` | shows what the feed parser / page extractor sees |
-| `render_text <fonts_dir> <out.png>` | Arabic/bidi text rendering test page |
+| `render_text <fonts_dir> <out.png> [font.ttf [bold.ttf]]` | Arabic/bidi text rendering test page; with a font file, shows fallback to the bundled font |
 
 `build-arm/ui_shots_arm`, `refresh_cli_arm` and `render_text_arm` are the same tools
 built for the reader's ARM CPU. Run them with
@@ -78,6 +78,13 @@ cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug \
   -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
 cmake --build build-asan -j && build-asan/test_store && build-asan/test_feed
 ```
+
+The refresh runs in a thread on the device. To check the cancel path for races, build
+`refresh_cli` with `-fsanitize=thread` the same way and run it with `--cancel-after`.
+
+To test every failure reason, serve feeds that return 404, 500, an HTML page, a reply
+slower than the timeout, plus a refused port and an unknown host, and run `refresh_cli`
+with a sources file that lists them.
 
 ## Screenshots
 
