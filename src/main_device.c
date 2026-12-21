@@ -16,9 +16,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 static char data_dir[1024];
 static int ready;
+static char init_error[1400];
 
 /* ---- pointer: one press becomes a tap or a horizontal swipe */
 static int down_x, down_y, down_active;
@@ -64,19 +66,56 @@ int platform_connect(void) { return net_connect(); }
 
 void platform_exit(void) { CloseApp(); }
 
-/* ---- events */
+/* ---- startup */
+
+/* The data folder sits next to the binary. /proc/self/exe is used because the
+ * firmware may start the app with a relative argv[0]. */
+static void find_data_dir(const char *argv0)
+{
+    char exe[1024];
+    ssize_t n = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
+    if (n > 0)
+        exe[n] = 0;
+    else
+        snprintf(exe, sizeof(exe), "%s", argv0);
+    if (strchr(exe, '/'))
+        snprintf(data_dir, sizeof(data_dir), "%s/rssreader", dirname(exe));
+    else
+        snprintf(data_dir, sizeof(data_dir), "/mnt/ext1/applications/rssreader");
+}
+
+/* Startup problems are shown with the firmware's own font (ours may be the
+ * thing that is missing) and stay on screen until a key or tap. */
+static void show_init_error(void)
+{
+    ClearScreen();
+    ifont *f = OpenFont("LiberationSans", 32, 1);
+    if (f)
+        SetFont(f, BLACK);
+    DrawTextRect(60, 120, ScreenWidth() - 120, ScreenHeight() - 240, init_error, ALIGN_LEFT | VALIGN_TOP);
+    FullUpdate();
+    if (f)
+        CloseFont(f);
+}
+
 static int init_app(void)
 {
     char fonts[1100];
     snprintf(fonts, sizeof(fonts), "%s/fonts", data_dir);
-    if (gfx_init(ScreenWidth(), ScreenHeight()))
+    if (gfx_init(ScreenWidth(), ScreenHeight())) {
+        snprintf(init_error, sizeof(init_error), "RSS Reader: not enough memory.");
         return -1;
+    }
     if (text_init(fonts)) {
-        fprintf(stderr, "rssreader: cannot load fonts from %s\n", fonts);
+        snprintf(init_error, sizeof(init_error),
+                 "RSS Reader cannot load its fonts from:\n%s\n\nCopy the \"rssreader\" folder (with fonts inside) "
+                 "into the applications folder, next to rssreader.app.\n\nPress any key to close.",
+                 fonts);
         return -1;
     }
     if (store_init(data_dir)) {
-        fprintf(stderr, "rssreader: cannot open %s\n", data_dir);
+        snprintf(init_error, sizeof(init_error), "RSS Reader cannot write to:\n%s\n\nPress any key to close.",
+                 data_dir);
         return -1;
     }
     store_add_defaults_if_new();
@@ -91,15 +130,16 @@ static int handler(int type, int par1, int par2)
     switch (type) {
     case EVT_INIT:
         SetPanelType(PANEL_DISABLED);
+        fprintf(stderr, "rssreader: start, data dir %s\n", data_dir);
         ready = init_app() == 0;
-        if (!ready) {
-            Message(ICON_ERROR, "RSS Reader", "Missing files in applications/rssreader/fonts", 5000);
-            CloseApp();
-        }
+        if (!ready)
+            fprintf(stderr, "rssreader: %s\n", init_error);
         break;
     case EVT_SHOW:
         if (ready)
             ui_redraw_full();
+        else
+            show_init_error();
         break;
     case EVT_POINTERDOWN:
         down_x = par1;
@@ -109,10 +149,14 @@ static int handler(int type, int par1, int par2)
     case EVT_POINTERUP:
         if (ready)
             pointer_up(par1, par2);
+        else
+            CloseApp();
         break;
     case EVT_KEYPRESS:
-        if (!ready)
-            break;
+        if (!ready) {
+            CloseApp();
+            return 1;
+        }
         switch (par1) {
         case IV_KEY_NEXT:
         case IV_KEY_NEXT2:
@@ -151,9 +195,12 @@ static int handler(int type, int par1, int par2)
 int main(int argc, char **argv)
 {
     (void)argc;
-    char exe[1024];
-    snprintf(exe, sizeof(exe), "%s", argv[0]);
-    snprintf(data_dir, sizeof(data_dir), "%s/rssreader", dirname(exe));
+    find_data_dir(argv[0]);
+    /* Keep a log of the last run next to the data (helps debugging on the device). */
+    char log_path[1100];
+    snprintf(log_path, sizeof(log_path), "%s/log.txt", data_dir);
+    if (freopen(log_path, "w", stderr))
+        setvbuf(stderr, NULL, _IOLBF, 0);
     InkViewMain(handler);
     return 0;
 }

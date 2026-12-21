@@ -34,6 +34,9 @@ Rendered by `ui_shots` (see Building) at the reader's resolution, 1072×1448.
    ```
 3. Eject the drive. **RSS Reader** appears in the Applications menu.
 
+`rssreader-debug.app` is optional. It is only needed if the app does not start (see
+Troubleshooting).
+
 To uninstall, delete `applications/rssreader.app` and the `applications/rssreader` folder.
 
 ## Use
@@ -185,6 +188,16 @@ Things to check the first time:
    at the same page.
 5. Switch the language to العربية: everything mirrors, and the page keys turn the other way.
 6. Delete a source: its articles disappear.
+
+## Troubleshooting
+
+- **Tapping the icon does nothing**: open **rssreader-debug** from the Applications menu.
+  It runs the app and writes a report to `rssreader-debug.txt` at the top of the reader's
+  storage, with the firmware version, missing libraries and the app's log. Connect USB
+  and read or share that file.
+- Each run of the app also writes `applications/rssreader/log.txt`.
+- If startup fails (for example, the fonts are missing) the app shows the reason on
+  screen. Press any key to close it.
 
 ## Known limitations
 

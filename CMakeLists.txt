@@ -33,7 +33,11 @@ if(PB_DEVICE)
                              "${PB_SYSROOT}/usr/include/fribidi")
   target_compile_definitions(pbcore PUBLIC PB_DEVICE)
   target_link_directories(pbcore PUBLIC ${INKVIEW_LIB})
-  target_link_libraries(pbcore PUBLIC inkview harfbuzz freetype fribidi expat curl z m)
+  # FriBidi and Expat are not used by the firmware itself, so a device may not
+  # have them: link them statically. FreeType, curl and zlib are InkView
+  # dependencies and always present.
+  target_link_libraries(pbcore PUBLIC inkview harfbuzz freetype "${PB_SYSROOT}/usr/lib/libfribidi.a"
+                        "${PB_SYSROOT}/usr/lib/libexpat.a" curl z m)
 
   add_executable(rssreader src/main_device.c ${UI_SOURCES})
   target_link_libraries(rssreader pbcore)

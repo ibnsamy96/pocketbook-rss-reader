@@ -11,6 +11,8 @@ rm -rf dist
 mkdir -p dist/rssreader/fonts
 podman run --rm --userns=keep-id -v "$PWD":/src:Z -v "$PB_SDK":/sdk:ro,Z pbrss-build \
     /sdk/usr/bin/arm-obreey-linux-gnueabi-strip -o dist/rssreader.app build-arm/rssreader.app
+cp packaging/rssreader-debug.app dist/
+chmod +x dist/rssreader-debug.app
 cp fonts/IBMPlexSansArabic-Regular.ttf fonts/IBMPlexSansArabic-Bold.ttf fonts/OFL.txt dist/rssreader/fonts/
 
 python3 - <<'PY'
