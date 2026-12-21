@@ -17,6 +17,34 @@
 static CURL *curl;
 static char *ca_path;
 static int tls_nss; /* curl uses NSS: trust its built-in roots (libnssckbi) */
+static const int *abort_flag;
+
+void net_set_abort_flag(const int *flag) { abort_flag = flag; }
+
+static int aborted(void) { return abort_flag && __atomic_load_n(abort_flag, __ATOMIC_RELAXED); }
+
+static int on_progress(void *ud, curl_off_t dt, curl_off_t dn, curl_off_t ut, curl_off_t un)
+{
+    (void)ud; (void)dt; (void)dn; (void)ut; (void)un;
+    return aborted(); /* non-zero aborts the transfer */
+}
+
+static net_error_t classify(CURLcode rc, long status, int too_big)
+{
+    if (rc == CURLE_ABORTED_BY_CALLBACK || aborted())
+        return NET_ERR_CANCELLED;
+    if (rc == CURLE_COULDNT_RESOLVE_HOST || rc == CURLE_COULDNT_RESOLVE_PROXY || rc == CURLE_COULDNT_CONNECT)
+        return NET_ERR_NO_INTERNET;
+    if (rc == CURLE_OPERATION_TIMEDOUT)
+        return NET_ERR_TIMEOUT;
+    if (rc == CURLE_OK && !too_big) {
+        if (status == 404 || status == 410)
+            return NET_ERR_NOT_FOUND;
+        if (status >= 500 && status <= 599)
+            return NET_ERR_SERVER;
+    }
+    return NET_ERR_OTHER;
+}
 
 int net_init(const char *ca_file)
 {
@@ -123,8 +151,13 @@ static size_t on_header(char *ptr, size_t size, size_t nmemb, void *ud)
 int net_get(const char *url, size_t max_bytes, int timeout_s, int kind_image, http_resp_t *out)
 {
     memset(out, 0, sizeof(*out));
+    out->error = NET_ERR_OTHER;
     if (!curl || !url_is_valid(url))
         return -1;
+    if (aborted()) {
+        out->error = NET_ERR_CANCELLED;
+        return -1;
+    }
     char *u = net_escape_url(url);
     xfer_t x;
     memset(&x, 0, sizeof(x));
@@ -150,6 +183,8 @@ int net_get(const char *url, size_t max_bytes, int timeout_s, int kind_image, ht
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &x);
     curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, on_header);
     curl_easy_setopt(curl, CURLOPT_HEADERDATA, &x);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, on_progress);
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
     if (tls_nss) {
         curl_easy_setopt(curl, CURLOPT_CAINFO, NULL);
         curl_easy_setopt(curl, CURLOPT_CAPATH, NULL);
@@ -165,7 +200,7 @@ int net_get(const char *url, size_t max_bytes, int timeout_s, int kind_image, ht
 
     CURLcode rc = curl_easy_perform(curl);
     if ((rc == CURLE_OPERATION_TIMEDOUT || rc == CURLE_RECV_ERROR || rc == CURLE_SEND_ERROR ||
-         rc == CURLE_GOT_NOTHING) && !x.too_big) {
+         rc == CURLE_GOT_NOTHING) && !x.too_big && !aborted()) {
         /* A stale reused connection is the usual cause: retry once, fresh. */
         sb_free(&x.body);
         x.charset[0] = 0;
@@ -183,11 +218,13 @@ int net_get(const char *url, size_t max_bytes, int timeout_s, int kind_image, ht
     if (rc != CURLE_OK || x.too_big || out->status < 200 || out->status >= 300) {
         if (rc != CURLE_OK && !x.too_big)
             fprintf(stderr, "net: %s: curl %d %s (%s)\n", url, (int)rc, curl_easy_strerror(rc), errbuf);
+        out->error = classify(rc, out->status, x.too_big);
         sb_free(&x.body);
         free(out->final_url);
         out->final_url = NULL;
         return -1;
     }
+    out->error = NET_OK;
     out->len = x.body.len;
     out->data = sb_take(&x.body);
     memcpy(out->charset, x.charset, sizeof(out->charset));

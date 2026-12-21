@@ -15,6 +15,14 @@ int platform_connect(void);
  * backups go here and sources files are looked for here. */
 const char *platform_storage_root(void);
 
+/* Runs fn(ud) in a background thread. Returns 0 when started; -1 if it
+ * could not be started (fn has not run). The host test driver runs it to
+ * completion before returning. */
+int platform_run_async(void (*fn)(void *ud), void *ud);
+
+/* Calls cb once, on the UI thread, after about ms milliseconds. */
+void platform_timer(int ms, void (*cb)(void));
+
 /* Leaves the app. */
 void platform_exit(void);
 

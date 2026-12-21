@@ -1,11 +1,13 @@
 /* Host tool: renders every screen in English and Arabic to PNG files.
- * Usage: ui_shots <fonts_dir> <data_dir> <out_dir>
+ * Usage: ui_shots <fonts_dir> <data_dir> <out_dir> [live_refresh_data_dir]
  * The data dir is used read-write: pass a copy. */
 #include "fonts.h"
 #include "gfx.h"
 #include "icons.h"
+#include "net.h"
 #include "platform.h"
 #include "store.h"
+#include "sync.h"
 #include "text.h"
 #include "ui_internal.h"
 
@@ -29,6 +31,19 @@ void platform_text_input(const char *title, const char *initial, int maxlen, int
 }
 
 int platform_connect(void) { return 0; }
+
+/* The refresh runs to the end before returning; no timers are needed. */
+int platform_run_async(void (*fn)(void *ud), void *ud)
+{
+    fn(ud);
+    return 0;
+}
+
+void platform_timer(int ms, void (*cb)(void))
+{
+    (void)ms;
+    (void)cb;
+}
 
 static const char *storage_root = ".";
 const char *platform_storage_root(void) { return storage_root; }
@@ -55,6 +70,69 @@ static int find_article(int want_rtl)
             return i;
     }
     return 0;
+}
+
+/* The refresh overlay in every state, from a staged status table. */
+static void overlay_shots(void)
+{
+    static const char *extra[][2] = {
+        {"Reuters", "https://example.com/reuters.xml"},
+        {"الشرق الأوسط", "https://example.com/aawsat.xml"},
+        {"Le Monde", "https://example.com/lemonde.xml"},
+        {"DW عربية", "https://example.com/dw.xml"},
+        {"Hacker News", "https://example.com/hn.xml"},
+        {"France 24", "https://example.com/f24.xml"},
+        {"سكاي نيوز عربية", "https://example.com/sky.xml"},
+    };
+    const int nextra = (int)(sizeof(extra) / sizeof(extra[0]));
+    int before = store_source_count();
+    for (int i = 0; i < nextra; i++)
+        store_add_source(extra[i][0], extra[i][1], 0);
+    sync_status_t *st = sync_status_new();
+    int r = store_import_url() ? 1 : 0;
+    if (r)
+        sync_status_set(st, 0, SS_DONE, 6, 6, 6, SE_NONE);
+    sync_status_set(st, r + 0, SS_DONE, 10, 10, 10, SE_NONE);
+    sync_status_set(st, r + 1, SS_NO_NEW, 0, 0, 0, SE_NONE);
+    sync_status_set(st, r + 2, SS_PARTIAL, 10, 8, 10, SE_NONE);
+    sync_status_set(st, r + 3, SS_FAILED, 0, 0, 0, SE_TIMEOUT);
+    sync_status_set(st, r + 4, SS_ARTICLES, 3, 3, 10, SE_NONE);
+    sync_status_set(st, r + 5, SS_FEED, 0, 0, 0, SE_NONE);
+    refresh_overlay_show(st);
+    shot("refresh_running");
+
+    /* The line being loaded is on page 2: the overlay follows it. */
+    sync_status_set(st, r + 4, SS_DONE, 10, 10, 10, SE_NONE);
+    sync_status_set(st, r + 5, SS_FAILED, 0, 0, 0, SE_NOT_FOUND);
+    sync_status_set(st, r + 6, SS_FAILED, 0, 0, 0, SE_INVALID_FEED);
+    sync_status_set(st, r + 7, SS_FAILED, 0, 0, 0, SE_SERVER);
+    sync_status_set(st, r + 8, SS_ARTICLES, 0, 0, 7, SE_NONE);
+    refresh_overlay_show(st);
+    shot("refresh_follow");
+
+    /* Cancelled: the rest skipped; then the summary. */
+    sync_status_set(st, r + 8, SS_FAILED, 0, 0, 0, SE_NO_INTERNET);
+    sync_status_set(st, r + 9, SS_FAILED, 0, 0, 0, SE_UNKNOWN);
+    sync_status_set(st, r + 10, SS_SKIPPED, 4, 4, 9, SE_NONE);
+    for (int i = r + 11; i < r + before + nextra; i++)
+        sync_status_set(st, i, SS_SKIPPED, 0, 0, 0, SE_NONE);
+    sync_result_t res;
+    memset(&res, 0, sizeof(res));
+    res.new_articles = 37;
+    res.ok_sources = 3;
+    res.partial_sources = 1;
+    res.failed_sources = 7;
+    res.skipped_sources = before + nextra - 11;
+    res.cancelled = 1;
+    sync_status_finish(st, &res);
+    refresh_overlay_show(st);
+    shot("refresh_finished");
+    refresh_overlay_action(ACT_PAGE_NEXT);
+    shot("refresh_finished_p2");
+    refresh_overlay_hide();
+    sync_status_free(st);
+    for (int i = store_source_count() - 1; i >= before; i--)
+        store_remove_source(i);
 }
 
 static void run(lang_t lang)
@@ -188,6 +266,8 @@ static void run(lang_t lang)
     ui_go_back();
 
     ui_open_screen(SCR_LIST);
+    overlay_shots();
+    ui_open_screen(SCR_LIST);
     ui_progress(tr(S_REFRESHING), "الجزيرة نت", 3, 7);
     shot("progress");
     char msg[256];
@@ -224,7 +304,7 @@ static void icon_sheet(void)
 int main(int argc, char **argv)
 {
     if (argc < 4) {
-        fprintf(stderr, "usage: %s <fonts_dir> <data_dir> <out_dir>\n", argv[0]);
+        fprintf(stderr, "usage: %s <fonts_dir> <data_dir> <out_dir> [live_refresh_data_dir]\n", argv[0]);
         return 2;
     }
     out_dir = argv[3];
@@ -255,6 +335,25 @@ int main(int argc, char **argv)
         shot("empty");
     }
     store_shutdown();
+
+    /* Optional: a real refresh through the app's own code (Refresh button,
+     * worker, overlay), against the data dir given as 4th argument. */
+    if (argc > 4) {
+        store_init(argv[4]);
+        net_init(NULL);
+        for (int l = 0; l < 2; l++) {
+            i18n_set_lang((lang_t)l);
+            ui_init();
+            ui_open_screen(SCR_LIST);
+            screen_list.action(ACT_REFRESH, 0);
+            shot_no = 95;
+            shot("refresh_live");
+            ui_key(UIK_BACK); /* Close */
+            shot("refresh_live_closed");
+        }
+        net_shutdown();
+        store_shutdown();
+    }
     fonts_shutdown();
     text_shutdown();
     gfx_shutdown();

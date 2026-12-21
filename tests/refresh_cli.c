@@ -1,21 +1,33 @@
 /* Host tool: runs a real refresh into a data folder.
- * Usage: refresh_cli <data_dir> [--import URL] [--add NAME URL]... */
+ * Usage: refresh_cli <data_dir> [--import URL] [--add NAME URL]... [--cancel-after SECONDS]
+ * --cancel-after presses Cancel from another thread, like the overlay does. */
 #include "img.h"
 #include "net.h"
 #include "store.h"
 #include "sync.h"
 
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
-static int progress(int done, int total, const char *label, void *ud)
+static const char *state_names[] = {"waiting", "loading feed", "articles", "done", "no new", "partly done",
+                                     "failed", "skipped"};
+static const char *error_names[] = {"", "no internet", "timeout", "not found", "invalid feed", "invalid sources file",
+                                    "server error", "unknown error"};
+
+static sync_status_t *st;
+static int cancel_after = -1;
+
+static void *canceller(void *ud)
 {
     (void)ud;
-    printf("[%d/%d] %s\n", done, total, label ? label : "(sources file)");
-    fflush(stdout);
-    return 0;
+    sleep((unsigned)cancel_after);
+    printf("-- cancel --\n");
+    sync_status_cancel(st);
+    return NULL;
 }
 
 int main(int argc, char **argv)
@@ -33,15 +45,32 @@ int main(int argc, char **argv)
         } else if (strcmp(argv[i], "--add") == 0 && i + 2 < argc) {
             printf("add %s: %d\n", argv[i + 1], store_add_source(argv[i + 1], argv[i + 2], 0));
             i += 2;
+        } else if (strcmp(argv[i], "--cancel-after") == 0 && i + 1 < argc) {
+            cancel_after = atoi(argv[++i]);
         }
     }
     store_save_sources();
     time_t t0 = time(NULL);
     sync_result_t r;
-    int rc = sync_refresh(progress, NULL, &r);
-    printf("rc=%d new=%d failed=%d import=%d (%d) in %lds; total articles=%d sources=%d\n", rc, r.new_articles,
-           r.failed_sources, r.import_status, r.import_count, (long)(time(NULL) - t0), store_article_count(),
-           store_source_count());
+    st = sync_status_new();
+    pthread_t th;
+    if (cancel_after >= 0)
+        pthread_create(&th, NULL, canceller, NULL);
+    int rc = sync_run(st, &r);
+    if (cancel_after >= 0)
+        pthread_join(th, NULL);
+    sync_row_t *rows;
+    int nrows, finished;
+    sync_status_get(st, &rows, &nrows, &finished, NULL);
+    for (int i = 0; i < nrows; i++)
+        printf("line %d: %-28s %-12s %d/%d ok=%d %s\n", i, rows[i].is_import ? "(sources file)" : rows[i].name,
+               state_names[rows[i].state], rows[i].done, rows[i].total, rows[i].ok, error_names[rows[i].error]);
+    free(rows);
+    sync_status_free(st);
+    printf("rc=%d new=%d ok=%d partial=%d failed=%d skipped=%d import=%d (%d) in %lds; total articles=%d "
+           "sources=%d\n",
+           rc, r.new_articles, r.ok_sources, r.partial_sources, r.failed_sources, r.skipped_sources, r.import_status,
+           r.import_count, (long)(time(NULL) - t0), store_article_count(), store_source_count());
     int with_img = 0;
     for (int i = 0; i < store_article_count(); i++)
         with_img += store_article(i)->has_image;

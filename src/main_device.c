@@ -14,6 +14,7 @@
 
 #include <inkview.h>
 #include <libgen.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -64,6 +65,56 @@ void platform_text_input(const char *title, const char *initial, int maxlen, int
 }
 
 int platform_connect(void) { return net_connect(); }
+
+/* ---- background work and timers */
+typedef struct {
+    void (*fn)(void *);
+    void *ud;
+} task_t;
+
+static void *task_main(void *p)
+{
+    task_t t = *(task_t *)p;
+    free(p);
+    t.fn(t.ud);
+    return NULL;
+}
+
+int platform_run_async(void (*fn)(void *ud), void *ud)
+{
+    task_t *t = malloc(sizeof(*t));
+    if (!t)
+        return -1;
+    t->fn = fn;
+    t->ud = ud;
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+    pthread_t th;
+    int rc = pthread_create(&th, &attr, task_main, t);
+    pthread_attr_destroy(&attr);
+    if (rc) {
+        free(t);
+        return -1;
+    }
+    return 0;
+}
+
+static void (*timer_cb)(void);
+
+static void timer_proc(void)
+{
+    void (*cb)(void) = timer_cb;
+    timer_cb = NULL;
+    if (cb)
+        cb();
+}
+
+void platform_timer(int ms, void (*cb)(void))
+{
+    timer_cb = cb;
+    SetHardTimer("rssreader_tick", timer_proc, ms);
+}
 
 void platform_exit(void) { CloseApp(); }
 
@@ -195,6 +246,7 @@ static int handler(int type, int par1, int par2)
         break;
     case EVT_EXIT:
         if (ready) {
+            ui_shutdown(); /* stops a refresh still running */
             store_shutdown();
             net_shutdown();
             fonts_shutdown();

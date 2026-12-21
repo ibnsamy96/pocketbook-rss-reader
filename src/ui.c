@@ -385,7 +385,10 @@ void ui_refresh_screen(int full)
     gfx_reset_clip();
     gfx_clear(GFX_WHITE);
     hits_clear();
-    screens[ui_current()]->draw();
+    if (refresh_overlay_active())
+        refresh_overlay_draw(); /* the screen below may be changing: not drawn */
+    else
+        screens[ui_current()]->draw();
     if (dlg.type != DLG_NONE)
         draw_dialog();
     if (!full && ++partial_count >= PARTIALS_BEFORE_FULL)
@@ -479,6 +482,10 @@ void ui_open_screen(int screen)
 static void dispatch(action_t a, int param)
 {
     const screen_t *s = screens[ui_current()];
+    if (refresh_overlay_active() && a != ACT_DIALOG_OK && a != ACT_DIALOG_CANCEL) {
+        refresh_overlay_action(a);
+        return;
+    }
     switch (a) {
     case ACT_DIALOG_OK:
         dialog_close(1);
@@ -532,6 +539,10 @@ void ui_key(ui_key_t key)
             dialog_close(1);
         return;
     }
+    if (refresh_overlay_active() && (key == UIK_BACK || key == UIK_MENU)) {
+        refresh_overlay_back();
+        return;
+    }
     switch (key) {
     case UIK_NEXT: /* right-hand button: forward in LTR, backward in RTL */
         dispatch(i18n_rtl() ? ACT_PAGE_PREV : ACT_PAGE_NEXT, 0);
@@ -548,42 +559,21 @@ void ui_key(ui_key_t key)
 
 /* ------------------------------------------------------------ shared actions */
 
-static int refresh_progress(int done, int total, const char *label, void *ud)
-{
-    (void)ud;
-    ui_progress(tr(S_REFRESHING), label ? label : (done == 0 ? tr(S_IMPORTING) : ""), done, total);
-    return 0;
-}
-
 void ui_do_refresh(void)
 {
     if (store_source_count() == 0 && !store_import_url()) {
         ui_message(tr(S_EMPTY_LIST));
         return;
     }
+    if (refresh_overlay_active())
+        return;
+    /* Without Wi-Fi, one clear message instead of every source failing. */
     ui_progress(tr(S_REFRESHING), tr(S_CONNECTING), 0, 0);
     if (platform_connect()) {
         ui_message(tr(S_NO_CONNECTION));
         return;
     }
-    sync_result_t r;
-    int rc = sync_refresh(refresh_progress, NULL, &r);
-    list_reset();
-
-    char msg[512];
-    int n = 0;
-    if (rc < 0 && r.new_articles == 0) {
-        n += snprintf(msg + n, sizeof(msg) - n, "%s", tr(S_NO_CONNECTION));
-    } else {
-        n += snprintf(msg + n, sizeof(msg) - n, tr(S_NEW_ARTICLES), r.new_articles);
-        if (r.failed_sources) {
-            n += snprintf(msg + n, sizeof(msg) - n, "\n");
-            n += snprintf(msg + n, sizeof(msg) - n, tr(S_FAILED_SOURCES), r.failed_sources);
-        }
-        if (r.import_status < 0)
-            snprintf(msg + n, sizeof(msg) - n, "\n%s", tr(S_IMPORT_FAILED));
-    }
-    ui_message(msg);
+    refresh_overlay_start();
 }
 
 void ui_do_export(void)

@@ -56,6 +56,8 @@ typedef enum {
     ACT_FONT_HELP,
     ACT_SEARCH,
     ACT_SHARE,
+    ACT_REFRESH_CANCEL,
+    ACT_REFRESH_CLOSE,
 } action_t;
 
 /* ---- layout: all sizes are for a 1072 px wide screen and scaled. */
@@ -153,5 +155,19 @@ void source_edit_open(int index);
 void search_start(void);
 /* Opens the share panel (QR code and link) of an article. */
 void share_open(int article_index);
+
+/* ---- refresh overlay (ui_refresh.c): drawn instead of the current screen
+ * while a refresh runs and until it is closed. */
+int refresh_overlay_active(void);
+/* Starts the refresh in the background and shows the overlay. */
+void refresh_overlay_start(void);
+void refresh_overlay_draw(void);
+void refresh_overlay_action(action_t a);
+/* Back key: cancels a running refresh, or closes the finished overlay. */
+void refresh_overlay_back(void);
+/* Test hooks: show the overlay for a status staged with sync_status_set. */
+struct sync_status;
+void refresh_overlay_show(struct sync_status *staged);
+void refresh_overlay_hide(void);
 
 #endif

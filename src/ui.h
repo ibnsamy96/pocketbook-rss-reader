@@ -8,6 +8,8 @@
 typedef enum { UIK_NEXT, UIK_PREV, UIK_BACK, UIK_MENU } ui_key_t;
 
 void ui_init(void);
+/* Stops background work (a running refresh) before the app exits. */
+void ui_shutdown(void);
 /* Redraws the current screen with a full e-ink refresh. */
 void ui_redraw_full(void);
 void ui_tap(int x, int y);
