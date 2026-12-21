@@ -2,6 +2,7 @@
  * Usage: ui_shots <fonts_dir> <data_dir> <out_dir>
  * The data dir is used read-write: pass a copy. */
 #include "gfx.h"
+#include "icons.h"
 #include "platform.h"
 #include "store.h"
 #include "text.h"
@@ -135,6 +136,28 @@ static void run(lang_t lang)
     ui_key(UIK_BACK);
 }
 
+/* All icons at a few sizes, black on white and white on black. */
+static void icon_sheet(void)
+{
+    gfx_clear(GFX_WHITE);
+    static const int sizes[3] = {40, 64, 100};
+    int y = 40;
+    for (int k = 0; k < 3; k++) {
+        int s = sizes[k];
+        for (int i = 0; i <= ICON_SHARE; i++)
+            icon_draw((icon_t)i, 30 + i * (s + 24), y, s, GFX_BLACK);
+        y += s + 30;
+        gfx_fill(0, y, 1072, s + 40, GFX_BLACK);
+        for (int i = 0; i <= ICON_SHARE; i++)
+            icon_draw((icon_t)i, 30 + i * (s + 24), y + 20, s, GFX_WHITE);
+        y += s + 70;
+    }
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/icons.png", out_dir);
+    gfx_save_png(path);
+    printf("%s\n", path);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 4) {
@@ -147,6 +170,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "init failed\n");
         return 1;
     }
+    icon_sheet();
     run(LANG_EN);
     run(LANG_AR);
 

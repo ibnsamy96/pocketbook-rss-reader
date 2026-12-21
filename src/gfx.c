@@ -1,5 +1,6 @@
 #include "gfx.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -92,6 +93,84 @@ void gfx_blend_mask(int x, int y, const uint8_t *mask, int mw, int mh, int pitch
             d[xx] = (uint8_t)((d[xx] * (255 - a) + c * a + 127) / 255);
         }
     }
+}
+
+/* Blends colour c into one pixel with coverage a (0..1). */
+static void blend_px(int x, int y, float a, uint8_t c)
+{
+    if (a <= 0 || x < clip_x0 || x >= clip_x1 || y < clip_y0 || y >= clip_y1)
+        return;
+    if (a > 1)
+        a = 1;
+    uint8_t *d = g_screen.px + (size_t)y * g_screen.w + x;
+    *d = (uint8_t)(*d * (1 - a) + c * a + 0.5f);
+}
+
+void gfx_line(int x0, int y0, int x1, int y1, int t, uint8_t c)
+{
+    float hw = t / 2.0f;
+    float dx = (float)(x1 - x0), dy = (float)(y1 - y0);
+    float len2 = dx * dx + dy * dy;
+    int bx0 = (x0 < x1 ? x0 : x1) - t - 1, bx1 = (x0 > x1 ? x0 : x1) + t + 1;
+    int by0 = (y0 < y1 ? y0 : y1) - t - 1, by1 = (y0 > y1 ? y0 : y1) + t + 1;
+    for (int y = by0; y <= by1; y++)
+        for (int x = bx0; x <= bx1; x++) {
+            /* Distance from the pixel centre to the segment (round caps). */
+            float px_ = x + 0.5f - x0, py_ = y + 0.5f - y0;
+            float u = len2 > 0 ? (px_ * dx + py_ * dy) / len2 : 0;
+            if (u < 0) u = 0;
+            if (u > 1) u = 1;
+            float ex = px_ - u * dx, ey = py_ - u * dy;
+            float d = sqrtf(ex * ex + ey * ey);
+            blend_px(x, y, hw + 0.5f - d, c);
+        }
+}
+
+void gfx_circle(int cx, int cy, int r, int t, uint8_t c)
+{
+    for (int y = cy - r - 1; y <= cy + r + 1; y++)
+        for (int x = cx - r - 1; x <= cx + r + 1; x++) {
+            float dx = x + 0.5f - cx, dy = y + 0.5f - cy;
+            float d = sqrtf(dx * dx + dy * dy);
+            float a = r + 0.5f - d; /* inside the outer edge */
+            if (t > 0) {
+                float inner = d - (r - t) + 0.5f; /* outside the inner edge */
+                if (inner < a)
+                    a = inner;
+            }
+            blend_px(x, y, a, c);
+        }
+}
+
+void gfx_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint8_t c)
+{
+    int vx[3] = {x0, x1, x2}, vy[3] = {y0, y1, y2};
+    /* Orient counter-clockwise in screen space so "inside" is positive. */
+    float area = (float)(x1 - x0) * (y2 - y0) - (float)(x2 - x0) * (y1 - y0);
+    float sgn = area < 0 ? -1.0f : 1.0f;
+    int bx0 = x0, bx1 = x0, by0 = y0, by1 = y0;
+    for (int i = 1; i < 3; i++) {
+        if (vx[i] < bx0) bx0 = vx[i];
+        if (vx[i] > bx1) bx1 = vx[i];
+        if (vy[i] < by0) by0 = vy[i];
+        if (vy[i] > by1) by1 = vy[i];
+    }
+    for (int y = by0 - 1; y <= by1 + 1; y++)
+        for (int x = bx0 - 1; x <= bx1 + 1; x++) {
+            float px_ = x + 0.5f, py_ = y + 0.5f, a = 1e9f;
+            for (int i = 0; i < 3; i++) {
+                int j = (i + 1) % 3;
+                float ex = (float)(vx[j] - vx[i]), ey = (float)(vy[j] - vy[i]);
+                float l = sqrtf(ex * ex + ey * ey);
+                if (l == 0)
+                    continue;
+                /* Signed distance to the edge, positive inside. */
+                float d = sgn * (ex * (py_ - vy[i]) - ey * (px_ - vx[i])) / l;
+                if (d + 0.5f < a)
+                    a = d + 0.5f;
+            }
+            blend_px(x, y, a, c);
+        }
 }
 
 void gfx_blit(int x, int y, const uint8_t *img, int iw, int ih, int pitch)

@@ -38,6 +38,13 @@ void gfx_hline(int x, int y, int w, int thickness, uint8_t c);
 void gfx_vline(int x, int y, int h, int thickness, uint8_t c);
 /* Blends an 8-bit coverage mask (0 = none, 255 = full) in colour c. */
 void gfx_blend_mask(int x, int y, const uint8_t *mask, int mw, int mh, int pitch, uint8_t c);
+/* Anti-aliased shapes (used for icons). Coordinates are in pixels; t is the
+ * stroke thickness. */
+void gfx_line(int x0, int y0, int x1, int y1, int t, uint8_t c);
+/* Circle outline (t > 0) or filled disc (t <= 0) centred at cx, cy. */
+void gfx_circle(int cx, int cy, int r, int t, uint8_t c);
+/* Filled triangle. */
+void gfx_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint8_t c);
 /* Copies a grayscale image. */
 void gfx_blit(int x, int y, const uint8_t *img, int iw, int ih, int pitch);
 
