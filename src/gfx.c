@@ -1,0 +1,181 @@
+#include "gfx.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+#ifdef PB_DEVICE
+#include <inkview.h>
+#else
+#include <png.h>
+#include <stdio.h>
+#endif
+
+static canvas_t g_screen;
+static int clip_x0, clip_y0, clip_x1, clip_y1; /* x1/y1 exclusive */
+
+int gfx_init(int w, int h)
+{
+    g_screen.px = malloc((size_t)w * h);
+    if (!g_screen.px)
+        return -1;
+    g_screen.w = w;
+    g_screen.h = h;
+    gfx_reset_clip();
+    memset(g_screen.px, GFX_WHITE, (size_t)w * h);
+    return 0;
+}
+
+void gfx_shutdown(void)
+{
+    free(g_screen.px);
+    g_screen.px = NULL;
+}
+
+canvas_t *gfx_screen(void) { return &g_screen; }
+int gfx_width(void) { return g_screen.w; }
+int gfx_height(void) { return g_screen.h; }
+
+void gfx_set_clip(int x, int y, int w, int h)
+{
+    clip_x0 = x < 0 ? 0 : x;
+    clip_y0 = y < 0 ? 0 : y;
+    clip_x1 = x + w > g_screen.w ? g_screen.w : x + w;
+    clip_y1 = y + h > g_screen.h ? g_screen.h : y + h;
+}
+
+void gfx_reset_clip(void)
+{
+    gfx_set_clip(0, 0, g_screen.w, g_screen.h);
+}
+
+void gfx_clear(uint8_t c)
+{
+    memset(g_screen.px, c, (size_t)g_screen.w * g_screen.h);
+}
+
+void gfx_fill(int x, int y, int w, int h, uint8_t c)
+{
+    int x0 = x < clip_x0 ? clip_x0 : x;
+    int y0 = y < clip_y0 ? clip_y0 : y;
+    int x1 = x + w > clip_x1 ? clip_x1 : x + w;
+    int y1 = y + h > clip_y1 ? clip_y1 : y + h;
+    if (x0 >= x1 || y0 >= y1)
+        return;
+    for (int yy = y0; yy < y1; yy++)
+        memset(g_screen.px + (size_t)yy * g_screen.w + x0, c, (size_t)(x1 - x0));
+}
+
+void gfx_hline(int x, int y, int w, int t, uint8_t c) { gfx_fill(x, y, w, t, c); }
+void gfx_vline(int x, int y, int h, int t, uint8_t c) { gfx_fill(x, y, t, h, c); }
+
+void gfx_frame(int x, int y, int w, int h, int t, uint8_t c)
+{
+    gfx_fill(x, y, w, t, c);
+    gfx_fill(x, y + h - t, w, t, c);
+    gfx_fill(x, y, t, h, c);
+    gfx_fill(x + w - t, y, t, h, c);
+}
+
+void gfx_blend_mask(int x, int y, const uint8_t *mask, int mw, int mh, int pitch, uint8_t c)
+{
+    for (int j = 0; j < mh; j++) {
+        int yy = y + j;
+        if (yy < clip_y0 || yy >= clip_y1)
+            continue;
+        const uint8_t *m = mask + (size_t)j * pitch;
+        uint8_t *d = g_screen.px + (size_t)yy * g_screen.w;
+        for (int i = 0; i < mw; i++) {
+            int xx = x + i;
+            unsigned a = m[i];
+            if (!a || xx < clip_x0 || xx >= clip_x1)
+                continue;
+            d[xx] = (uint8_t)((d[xx] * (255 - a) + c * a + 127) / 255);
+        }
+    }
+}
+
+void gfx_blit(int x, int y, const uint8_t *img, int iw, int ih, int pitch)
+{
+    for (int j = 0; j < ih; j++) {
+        int yy = y + j;
+        if (yy < clip_y0 || yy >= clip_y1)
+            continue;
+        int x0 = x < clip_x0 ? clip_x0 : x;
+        int x1 = x + iw > clip_x1 ? clip_x1 : x + iw;
+        if (x0 >= x1)
+            continue;
+        memcpy(g_screen.px + (size_t)yy * g_screen.w + x0, img + (size_t)j * pitch + (x0 - x),
+               (size_t)(x1 - x0));
+    }
+}
+
+#ifdef PB_DEVICE
+
+void gfx_update(int x, int y, int w, int h, int full)
+{
+    if (x < 0) { w += x; x = 0; }
+    if (y < 0) { h += y; y = 0; }
+    if (x + w > g_screen.w) w = g_screen.w - x;
+    if (y + h > g_screen.h) h = g_screen.h - y;
+    if (w <= 0 || h <= 0)
+        return;
+
+    /* Copy the region into an 8-bit InkView bitmap and draw it. */
+    size_t sz = sizeof(ibitmap) + (size_t)w * h;
+    ibitmap *bmp = malloc(sz);
+    if (!bmp)
+        return;
+    bmp->width = (unsigned short)w;
+    bmp->height = (unsigned short)h;
+    bmp->depth = 8;
+    bmp->scanline = (unsigned short)w;
+    for (int j = 0; j < h; j++)
+        memcpy(bmp->data + (size_t)j * w, g_screen.px + (size_t)(y + j) * g_screen.w + x, (size_t)w);
+    DrawBitmap(x, y, bmp);
+    free(bmp);
+
+    if (full)
+        FullUpdate();
+    else
+        PartialUpdate(x, y, w, h);
+}
+
+void gfx_update_all(int full)
+{
+    gfx_update(0, 0, g_screen.w, g_screen.h, full);
+}
+
+#else
+
+void gfx_update(int x, int y, int w, int h, int full)
+{
+    (void)x; (void)y; (void)w; (void)h; (void)full;
+}
+
+void gfx_update_all(int full) { (void)full; }
+
+int gfx_save_png(const char *path)
+{
+    FILE *f = fopen(path, "wb");
+    if (!f)
+        return -1;
+    png_structp png = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
+    png_infop info = png ? png_create_info_struct(png) : NULL;
+    if (!png || !info || setjmp(png_jmpbuf(png))) {
+        png_destroy_write_struct(&png, &info);
+        fclose(f);
+        return -1;
+    }
+    png_init_io(png, f);
+    png_set_IHDR(png, info, (png_uint_32)g_screen.w, (png_uint_32)g_screen.h, 8, PNG_COLOR_TYPE_GRAY,
+                 PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
+    png_write_info(png, info);
+    for (int y = 0; y < g_screen.h; y++)
+        png_write_row(png, g_screen.px + (size_t)y * g_screen.w);
+    png_write_end(png, NULL);
+    png_destroy_write_struct(&png, &info);
+    fclose(f);
+    return 0;
+}
+
+#endif

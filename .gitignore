@@ -4,3 +4,4 @@
 *.o
 *.a
 .vscode/
+/third_party/harfbuzz/

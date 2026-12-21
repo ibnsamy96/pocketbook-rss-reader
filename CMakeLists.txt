@@ -12,12 +12,50 @@ if(PB_DEVICE)
   set(INKVIEW_INC "${PB_SYSROOT}/usr/local/include")
   set(INKVIEW_LIB "${PB_SYSROOT}/usr/local/lib")
 
+  # HarfBuzz is not in the SDK: compile its single-file amalgamation statically.
+  set(HB_DIR "${CMAKE_SOURCE_DIR}/third_party/harfbuzz")
+  if(NOT EXISTS "${HB_DIR}/src/harfbuzz.cc")
+    message(FATAL_ERROR "HarfBuzz sources missing: run scripts/fetch-deps.sh")
+  endif()
+  add_library(harfbuzz STATIC "${HB_DIR}/src/harfbuzz.cc")
+  target_include_directories(harfbuzz PUBLIC "${HB_DIR}/src")
+  set_target_properties(harfbuzz PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON)
+  target_compile_definitions(harfbuzz PRIVATE HB_NO_MT HB_NO_PRAGMA_GCC_DIAGNOSTIC_WARNING)
+  target_compile_options(harfbuzz PRIVATE -fno-exceptions -fno-rtti -fno-threadsafe-statics -Os)
+
+  add_library(pbcore STATIC src/gfx.c src/text.c)
+  target_include_directories(pbcore PUBLIC src ${INKVIEW_INC} "${PB_SYSROOT}/usr/include/freetype2"
+                             "${PB_SYSROOT}/usr/include/fribidi")
+  target_compile_definitions(pbcore PUBLIC PB_DEVICE)
+  target_link_directories(pbcore PUBLIC ${INKVIEW_LIB})
+  target_link_libraries(pbcore PUBLIC inkview harfbuzz freetype fribidi m)
+
   add_executable(rssreader src/main_device.c)
-  target_include_directories(rssreader PRIVATE ${INKVIEW_INC})
-  target_link_directories(rssreader PRIVATE ${INKVIEW_LIB})
-  target_link_libraries(rssreader inkview)
-  set_target_properties(rssreader PROPERTIES OUTPUT_NAME "rssreader.app")
+  target_link_libraries(rssreader pbcore)
+  # libstdc++ is only needed by HarfBuzz; link it statically so the app does
+  # not depend on the firmware's C++ runtime version.
+  target_link_options(rssreader PRIVATE -static-libstdc++ -Wl,--gc-sections)
+  set_target_properties(rssreader PROPERTIES OUTPUT_NAME "rssreader.app" LINKER_LANGUAGE CXX)
+
+  # ARM build of the host test tool (no InkView), run under qemu-arm to check
+  # that the device's FreeType/FriBidi plus our HarfBuzz render correctly.
+  add_executable(render_text_arm tests/render_text.c src/gfx.c src/text.c)
+  target_include_directories(render_text_arm PRIVATE src "${PB_SYSROOT}/usr/include/freetype2"
+                             "${PB_SYSROOT}/usr/include/fribidi")
+  target_link_libraries(render_text_arm harfbuzz freetype fribidi png z m)
+  target_link_options(render_text_arm PRIVATE -static-libstdc++)
+  set_target_properties(render_text_arm PROPERTIES LINKER_LANGUAGE CXX)
 else()
   # ---- Host build: tests and screenshot renderer ---------------------------
   enable_testing()
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(DEPS REQUIRED IMPORTED_TARGET freetype2 harfbuzz fribidi libpng)
+
+  add_library(pbcore STATIC src/gfx.c src/text.c)
+  target_include_directories(pbcore PUBLIC src)
+  target_link_libraries(pbcore PUBLIC PkgConfig::DEPS m)
+  target_compile_options(pbcore PRIVATE -Wall -Wextra -Wno-deprecated-declarations)
+
+  add_executable(render_text tests/render_text.c)
+  target_link_libraries(render_text pbcore)
 endif()
