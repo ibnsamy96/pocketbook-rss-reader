@@ -8,7 +8,8 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 # Platform-independent modules (shared by device and host builds).
-set(CORE_SOURCES src/gfx.c src/text.c src/i18n.c src/util.c src/store.c third_party/cjson/cJSON.c)
+set(CORE_SOURCES src/gfx.c src/text.c src/i18n.c src/util.c src/store.c src/charset.c src/charset_tables.c
+                 src/html.c src/feed.c third_party/cjson/cJSON.c)
 
 if(PB_DEVICE)
   # ---- PocketBook device build -------------------------------------------
@@ -31,7 +32,7 @@ if(PB_DEVICE)
                              "${PB_SYSROOT}/usr/include/fribidi")
   target_compile_definitions(pbcore PUBLIC PB_DEVICE)
   target_link_directories(pbcore PUBLIC ${INKVIEW_LIB})
-  target_link_libraries(pbcore PUBLIC inkview harfbuzz freetype fribidi m)
+  target_link_libraries(pbcore PUBLIC inkview harfbuzz freetype fribidi expat m)
 
   add_executable(rssreader src/main_device.c)
   target_link_libraries(rssreader pbcore)
@@ -52,7 +53,7 @@ else()
   # ---- Host build: tests and screenshot renderer ---------------------------
   enable_testing()
   find_package(PkgConfig REQUIRED)
-  pkg_check_modules(DEPS REQUIRED IMPORTED_TARGET freetype2 harfbuzz fribidi libpng)
+  pkg_check_modules(DEPS REQUIRED IMPORTED_TARGET freetype2 harfbuzz fribidi libpng expat)
 
   add_library(pbcore STATIC ${CORE_SOURCES})
   target_include_directories(pbcore PUBLIC src third_party/cjson)
@@ -61,8 +62,12 @@ else()
 
   add_executable(render_text tests/render_text.c)
   target_link_libraries(render_text pbcore)
+  add_executable(page_dump tests/page_dump.c)
+  target_link_libraries(page_dump pbcore)
+  add_executable(feed_dump tests/feed_dump.c)
+  target_link_libraries(feed_dump pbcore)
 
-  foreach(t store)
+  foreach(t store feed)
     add_executable(test_${t} tests/test_${t}.c)
     target_link_libraries(test_${t} pbcore)
     target_compile_options(test_${t} PRIVATE -Wall -Wextra)

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:media="http://search.yahoo.com/mrss/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<channel>
+  <title>أخبار تجريبية</title>
+  <link>https://news.example.com/</link>
+  <item>
+    <title>افتتاح مكتبة جديدة في القاهرة &amp; الإسكندرية</title>
+    <link>https://news.example.com/2026/library</link>
+    <guid isPermaLink="false">lib-001</guid>
+    <pubDate>Sun, 20 Dec 2026 18:27:00 GMT</pubDate>
+    <description><![CDATA[<p>ملخص قصير عن <b>المكتبة</b>.</p>]]></description>
+    <content:encoded><![CDATA[<p>الفقرة الأولى من المقال الكامل.</p><script>alert(1)</script><p>الفقرة الثانية مع رقم 2026 وكلمة English.</p><div class="share-buttons">شارك</div>]]></content:encoded>
+    <media:content url="https://img.example.com/lib.jpg" medium="image" width="800"/>
+    <media:thumbnail url="https://img.example.com/lib-thumb.jpg"/>
+  </item>
+  <item>
+    <title>خبر بدون محتوى كامل</title>
+    <link>/2026/relative-link</link>
+    <dc:date>2026-12-19T09:15:00+03:00</dc:date>
+    <description>&lt;img src="/images/a.png" width="600"&gt; نص الوصف هنا.</description>
+  </item>
+  <item>
+    <title>خبر مع صورة مرفقة</title>
+    <guid>https://news.example.com/2026/guid-as-link</guid>
+    <enclosure url="https://img.example.com/enc.jpg" type="image/jpeg" length="1000"/>
+  </item>
+</channel>
+</rss>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel rdf:about="https://dw.example/"><title>RDF Feed</title></channel>
+  <item rdf:about="https://dw.example/a">
+    <title>عنوان RDF</title>
+    <link>https://dw.example/ar/مقال/a-1</link>
+    <description>وصف المقال</description>
+    <dc:date>2026-12-20T20:43:00Z</dc:date>
+  </item>
+</rdf:RDF>
