@@ -57,6 +57,9 @@ src_result store_add_source(const char *name, const char *url, int imported);
  * ignored, so the next sync does not bring it back. */
 void store_remove_source(int i);
 int store_save_sources(void);
+/* First run only (no sources.json yet): adds the default feeds and saves
+ * them. Returns how many were added. Deleted defaults never come back. */
+int store_add_defaults_if_new(void);
 /* Turns imported sources into manual ones (used when syncing is stopped). */
 void store_detach_imported(void);
 

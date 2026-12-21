@@ -79,6 +79,7 @@ static int init_app(void)
         fprintf(stderr, "rssreader: cannot open %s\n", data_dir);
         return -1;
     }
+    store_add_defaults_if_new();
     i18n_set_lang(store_lang());
     net_init(NULL);
     ui_init();

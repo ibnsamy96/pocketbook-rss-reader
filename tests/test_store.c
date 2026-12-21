@@ -187,6 +187,26 @@ static void test_store(const char *dir)
     store_shutdown();
 }
 
+static void test_defaults(const char *dir)
+{
+    CHECK(store_init(dir) == 0);
+    CHECK(store_add_defaults_if_new() == 2);
+    CHECK(store_source_count() == 2);
+    CHECK_STR(store_source(0)->name, "الجزيرة نت");
+    CHECK_STR(store_source(1)->url, "https://feeds.bbci.co.uk/news/rss.xml");
+    CHECK(!store_source(0)->imported);
+    CHECK(store_add_defaults_if_new() == 0); /* already saved */
+    store_remove_source(1);
+    store_remove_source(0);
+    CHECK(store_save_sources() == 0);
+    store_shutdown();
+
+    CHECK(store_init(dir) == 0);
+    CHECK(store_add_defaults_if_new() == 0); /* deleted defaults stay deleted */
+    CHECK(store_source_count() == 0);
+    store_shutdown();
+}
+
 int main(void)
 {
     char dir[] = "/tmp/pbrss-test-XXXXXX";
@@ -195,7 +215,14 @@ int main(void)
     test_util();
     test_parse_json();
     test_store(dir);
+    char dir2[] = "/tmp/pbrss-test-XXXXXX";
+    if (!mkdtemp(dir2))
+        return 1;
+    test_defaults(dir2);
     char cmd[256];
+    snprintf(cmd, sizeof(cmd), "rm -rf '%s'", dir2);
+    if (system(cmd)) {
+    }
     snprintf(cmd, sizeof(cmd), "rm -rf '%s'", dir);
     if (system(cmd)) {
     }

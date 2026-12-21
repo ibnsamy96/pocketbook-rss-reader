@@ -276,6 +276,28 @@ static void load_sources(void)
     cJSON_Delete(root);
 }
 
+static const struct {
+    const char *name, *url;
+} default_sources[] = {
+    {"\xD8\xA7\xD9\x84\xD8\xAC\xD8\xB2\xD9\x8A\xD8\xB1\xD8\xA9 \xD9\x86\xD8\xAA", /* الجزيرة نت */
+     "https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/"
+     "73d0e1b4-532f-45ef-b135-bfdff8b8cab9"},
+    {"BBC News", "https://feeds.bbci.co.uk/news/rss.xml"},
+};
+
+int store_add_defaults_if_new(void)
+{
+    char path[1024];
+    store_path(path, sizeof(path), "sources.json");
+    if (file_exists(path))
+        return 0;
+    int added = 0;
+    for (size_t i = 0; i < sizeof(default_sources) / sizeof(default_sources[0]); i++)
+        added += store_add_source(default_sources[i].name, default_sources[i].url, 0) == SRC_ADDED;
+    store_save_sources();
+    return added;
+}
+
 void store_detach_imported(void)
 {
     for (int i = 0; i < s_nsources; i++)
