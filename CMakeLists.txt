@@ -9,9 +9,9 @@ endif()
 
 # Platform-independent modules (shared by device and host builds).
 set(CORE_SOURCES src/gfx.c src/text.c src/fonts.c src/i18n.c src/util.c src/store.c src/charset.c src/charset_tables.c
-                 src/html.c src/feed.c src/img.c src/net.c src/sync.c src/search.c third_party/cjson/cJSON.c
+                 src/html.c src/feed.c src/img.c src/net.c src/sync.c src/search.c src/pdf.c src/export.c third_party/cjson/cJSON.c
                  third_party/qrcodegen/qrcodegen.c)
-set(UI_SOURCES src/icons.c src/ui.c src/ui_list.c src/ui_article.c src/ui_sources.c src/ui_settings.c src/ui_form.c src/ui_files.c src/ui_fonts.c src/ui_search.c src/ui_share.c src/ui_refresh.c)
+set(UI_SOURCES src/icons.c src/ui.c src/ui_list.c src/ui_article.c src/ui_sources.c src/ui_settings.c src/ui_form.c src/ui_files.c src/ui_fonts.c src/ui_search.c src/ui_share.c src/ui_refresh.c src/ui_export.c)
 
 if(PB_DEVICE)
   # ---- PocketBook device build -------------------------------------------
@@ -66,7 +66,7 @@ if(PB_DEVICE)
 
   # ARM build of the refresh tool: checks HTTPS with the SDK's libcurl/OpenSSL.
   set(CLI_SOURCES ${CORE_SOURCES})
-  list(REMOVE_ITEM CLI_SOURCES src/gfx.c src/text.c)
+  list(REMOVE_ITEM CLI_SOURCES src/gfx.c src/text.c src/pdf.c src/export.c)
   add_executable(refresh_cli_arm tests/refresh_cli.c ${CLI_SOURCES})
   target_include_directories(refresh_cli_arm PRIVATE src third_party/cjson third_party/stb third_party/qrcodegen
                              "${PB_SYSROOT}/usr/include/freetype2" "${PB_SYSROOT}/usr/include/fribidi")
@@ -82,7 +82,7 @@ else()
   add_library(pbcore STATIC ${CORE_SOURCES})
   target_include_directories(pbcore PUBLIC src third_party/cjson third_party/stb third_party/qrcodegen)
   find_package(Threads REQUIRED)
-  target_link_libraries(pbcore PUBLIC PkgConfig::DEPS m Threads::Threads)
+  target_link_libraries(pbcore PUBLIC PkgConfig::DEPS z m Threads::Threads)
   target_compile_options(pbcore PRIVATE -Wall -Wextra -Wno-deprecated-declarations)
 
   add_executable(render_text tests/render_text.c)

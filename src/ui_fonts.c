@@ -7,8 +7,15 @@
 #include <stdio.h>
 
 static int page, per_page = 1;
+static int for_pdf; /* choosing the font of PDF files, not the app's */
 
-static int current(void) { return fonts_find(store_font_regular()); }
+void fonts_open(int pdf)
+{
+    for_pdf = pdf;
+    ui_goto(SCR_FONTS);
+}
+
+static int current(void) { return fonts_find(for_pdf ? store_pdf_font_regular() : store_font_regular()); }
 
 static int pages(void) { return fonts_count() ? (fonts_count() + per_page - 1) / per_page : 1; }
 
@@ -86,7 +93,7 @@ static void draw(void)
         page = pages() - 1;
     char count[64];
     snprintf(count, sizeof(count), tr(S_FONTS_FOUND), fonts_count());
-    draw_header(tr(S_FONT), 1, count);
+    draw_header(tr(for_pdf ? S_PDF_FONT_TITLE : S_FONT), 1, count);
     const int m = px(40);
     for (int k = 0; k < per_page; k++) {
         int i = page * per_page + k;
@@ -105,6 +112,16 @@ static void draw(void)
 static void pick(int i)
 {
     const font_family_t *f = fonts_get(i);
+    if (f && for_pdf) {
+        /* Only remembered: the PDF export loads it, or falls back. */
+        if (f->origin == FONT_BUNDLED)
+            store_set_pdf_font(NULL, NULL, NULL);
+        else
+            store_set_pdf_font(f->family, f->regular, f->bold);
+        store_save_settings();
+        ui_go_back();
+        return;
+    }
     if (!f || i == current())
         return;
     if (f->origin == FONT_BUNDLED) {

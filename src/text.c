@@ -321,7 +321,9 @@ int text_set_font(const char *regular, const char *bold)
     return 0;
 }
 
-int text_preview_begin(const char *regular)
+int text_preview_begin(const char *regular) { return text_temp_font_begin(regular, NULL); }
+
+int text_temp_font_begin(const char *regular, const char *bold)
 {
     if (primary_role != ROLE_PREVIEW)
         saved_primary_role = primary_role;
@@ -329,7 +331,7 @@ int text_preview_begin(const char *regular)
         primary_role = ROLE_FALLBACK;
         return 0;
     }
-    if (role_load(ROLE_PREVIEW, regular, NULL)) {
+    if (role_load(ROLE_PREVIEW, regular, bold)) {
         primary_role = saved_primary_role;
         return -1;
     }
@@ -342,6 +344,43 @@ void text_preview_end(void)
     primary_role = saved_primary_role;
     role_free(ROLE_PREVIEW);
 }
+
+const unsigned char *text_face_data(int face, size_t *len, int *synth_bold)
+{
+    if (face < 0 || face >= NFID || !fonts[face].blob)
+        return NULL;
+    unsigned n;
+    const char *d = hb_blob_get_data(fonts[face].blob, &n);
+    *len = n;
+    *synth_bold = fonts[face].synth_bold;
+    return (const unsigned char *)d;
+}
+
+int text_face_metrics(int face, int *upem, int *ascender, int *descender, int bbox[4])
+{
+    if (face < 0 || face >= NFID || !fonts[face].ft)
+        return -1;
+    FT_Face f = fonts[face].ft;
+    *upem = f->units_per_EM;
+    *ascender = f->ascender;
+    *descender = f->descender;
+    bbox[0] = (int)f->bbox.xMin;
+    bbox[1] = (int)f->bbox.yMin;
+    bbox[2] = (int)f->bbox.xMax;
+    bbox[3] = (int)f->bbox.yMax;
+    return 0;
+}
+
+int text_glyph_advance(int face, uint32_t gid)
+{
+    if (face < 0 || face >= NFID || !fonts[face].hbface)
+        return 0;
+    /* At size = upem, advances in 26.6 are font units * 64. */
+    hb_font_t *f = get_hbfont(face, (int)fonts[face].upem);
+    return (int)((hb_font_get_glyph_h_advance(f, gid) + 32) >> 6);
+}
+
+float text_synth_bold_strength(void) { return SYNTH_BOLD; }
 
 const char *text_default_family(void)
 {
@@ -457,12 +496,15 @@ int text_is_rtl(const char *utf8)
 typedef struct {
     uint32_t gid;
     int x, y; /* 26.6, relative to the line's pen origin */
+    int cu;   /* the characters this glyph stands for: chars[cu, cu+cn) */
+    uint8_t cn;
     uint8_t fid;
 } pglyph;
 
 typedef struct {
     int g0, ng;
     int width; /* pixels */
+    int tu, tn; /* the line's text in logical order: chars[tu, tu+tn) */
     uint8_t rtl;
     uint8_t para_start;
 } line_t;
@@ -472,6 +514,8 @@ struct text_layout {
     int nlines, lcap;
     pglyph *glyphs;
     int nglyphs, gcap;
+    uint32_t *chars; /* text kept for text sinks (PDF: copy and search) */
+    int nchars, ccap;
     int size, style;
     int lh, asc;
     int para_gap;
@@ -493,6 +537,26 @@ static line_t *add_line(text_layout_t *l)
     memset(ln, 0, sizeof(*ln));
     ln->g0 = l->nglyphs;
     return ln;
+}
+
+/* Appends code points to the layout's text; returns their offset or -1. */
+static int add_chars(text_layout_t *l, const uint32_t *cp, int n)
+{
+    if (n <= 0)
+        return l->nchars;
+    if (l->nchars + n > l->ccap) {
+        int cap = l->ccap ? l->ccap : 256;
+        while (cap < l->nchars + n)
+            cap *= 2;
+        uint32_t *nc = realloc(l->chars, sizeof(uint32_t) * (size_t)cap);
+        if (!nc)
+            return -1;
+        l->chars = nc;
+        l->ccap = cap;
+    }
+    memcpy(l->chars + l->nchars, cp, sizeof(uint32_t) * (size_t)n);
+    l->nchars += n;
+    return l->nchars - n;
 }
 
 static pglyph *add_glyphs(text_layout_t *l, int count)
@@ -629,6 +693,12 @@ static int emit_line(text_layout_t *l, const uint32_t *text, int textlen, int s,
     ln->para_start = (uint8_t)para_start;
     if (e <= s)
         return 0;
+    int tu = add_chars(l, text + s, e - s);
+    ln = &l->lines[l->nlines - 1];
+    if (tu >= 0) {
+        ln->tu = tu;
+        ln->tn = e - s;
+    }
 
     /* Split into runs of equal embedding level and font (logical order). */
     int nseg = 0, segcap = 8;
@@ -702,6 +772,20 @@ static int emit_line(text_layout_t *l, const uint32_t *text, int textlen, int s,
             g[k].x = pen + pos[k].x_offset;
             g[k].y = pos[k].y_offset;
             pen += pos[k].x_advance;
+            /* Characters of the glyph's cluster (given to its first glyph). */
+            unsigned c = info[k].cluster, next = (unsigned)seg[i].b;
+            for (unsigned j = 0; j < gn; j++)
+                if (info[j].cluster > c && info[j].cluster < next)
+                    next = info[j].cluster;
+            g[k].cu = 0;
+            g[k].cn = 0;
+            if ((k == 0 || info[k - 1].cluster != c) && next > c && next - c < 256) {
+                int cu = add_chars(l, text + c, (int)(next - c));
+                if (cu >= 0) {
+                    g[k].cu = cu;
+                    g[k].cn = (uint8_t)(next - c);
+                }
+            }
         }
         ln->ng += (int)gn;
     }
@@ -878,6 +962,7 @@ void text_layout_free(text_layout_t *l)
         return;
     free(l->lines);
     free(l->glyphs);
+    free(l->chars);
     free(l);
 }
 
@@ -900,6 +985,10 @@ int text_layout_height(const text_layout_t *l, int from, int count)
     return h;
 }
 
+static const text_sink_t *sink;
+
+void text_set_sink(const text_sink_t *s) { sink = s; }
+
 int text_draw(const text_layout_t *l, int from, int count, int x, int y, int width, text_align_t align,
               uint8_t color)
 {
@@ -920,6 +1009,17 @@ int text_draw(const text_layout_t *l, int from, int count, int x, int y, int wid
         else
             x0 = x;
         int baseline = y + extra / 2 + l->asc;
+        if (sink) {
+            sink->line(sink->ud, ln->tn ? l->chars + ln->tu : NULL, ln->tn, ln->rtl, 1);
+            for (int k = 0; k < ln->ng; k++) {
+                const pglyph *g = &l->glyphs[ln->g0 + k];
+                sink->glyph(sink->ud, g->fid, g->gid, x0 * 64 + g->x, baseline * 64 - g->y, l->size,
+                            g->cn ? l->chars + g->cu : NULL, g->cn);
+            }
+            sink->line(sink->ud, NULL, 0, ln->rtl, 0);
+            y += l->lh;
+            continue;
+        }
         for (int k = 0; k < ln->ng; k++) {
             const pglyph *g = &l->glyphs[ln->g0 + k];
             const glyph_entry *ge = get_glyph(g->fid, l->size, g->gid);

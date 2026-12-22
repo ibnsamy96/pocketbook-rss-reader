@@ -1,6 +1,7 @@
 /* Host tool: renders every screen in English and Arabic to PNG files.
  * Usage: ui_shots <fonts_dir> <data_dir> <out_dir> [live_refresh_data_dir]
  * The data dir is used read-write: pass a copy. */
+#include "export.h"
 #include "fonts.h"
 #include "gfx.h"
 #include "icons.h"
@@ -222,11 +223,46 @@ static void run(lang_t lang)
     shot("share_en");
     ui_go_back();
     ui_go_back();
-    ui_open_article(ar);
+    ui_open_article(find_article(1)); /* the picture article moved the indexes */
     screen_article.action(ACT_SHARE, 0);
     shot("share_ar");
+    /* PDF export: the screen for each template, then one PDF per template
+     * and colour theme pair, for the Arabic and the picture article. */
+    screen_share.action(ACT_OPEN_EXPORT, 0);
+    for (int t = 0; t < EXP_TEMPLATE_COUNT; t++) {
+        char name[32];
+        screen_export.action(ACT_PDF_TEMPLATE, t);
+        screen_export.action(ACT_PDF_THEME, t);
+        snprintf(name, sizeof(name), "export_t%d", t);
+        shot(name);
+        screen_export.action(ACT_PDF_EXPORT, 0);
+        if (t == 0)
+            shot("export_saved");
+        ui_key(UIK_BACK); /* closes the message */
+    }
+    screen_export.action(ACT_PDF_TEMPLATE, 0);
+    screen_export.action(ACT_PDF_THEME, 0);
+    screen_export.action(ACT_PDF_FONT, 0);
+    shot("export_fonts");
     ui_go_back();
     ui_go_back();
+    ui_go_back();
+    ui_go_back();
+    if (pic >= 0) {
+        export_open(pic);
+        for (int t = 0; t < EXP_TEMPLATE_COUNT; t++) {
+            screen_export.action(ACT_PDF_TEMPLATE, t);
+            screen_export.action(ACT_PDF_THEME, (t + 1) % THEME_COUNT);
+            screen_export.action(ACT_PDF_EXPORT, 0);
+            ui_key(UIK_BACK); /* closes the message */
+        }
+        screen_export.action(ACT_PDF_TEMPLATE, EXP_A4);
+        screen_export.action(ACT_PDF_THEME, THEME_NIGHT);
+        shot("export_pictures");
+        screen_export.action(ACT_PDF_TEMPLATE, 0);
+        screen_export.action(ACT_PDF_THEME, 0);
+        ui_go_back();
+    }
 
     /* Select mode: tick two, mark one read, ask to delete. */
     ui_open_screen(SCR_LIST);

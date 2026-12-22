@@ -10,6 +10,7 @@
 #ifndef TEXT_H
 #define TEXT_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 typedef enum { TFONT_REGULAR = 0, TFONT_BOLD = 1, TFONT_COUNT } font_style_t;
@@ -40,6 +41,8 @@ int text_set_font(const char *regular, const char *bold);
  * until text_preview_end(). NULL previews the bundled font. Returns -1 if
  * the file cannot be loaded (nothing to end then). */
 int text_preview_begin(const char *regular);
+/* Same, with an optional bold file (PDF export). Ended by text_preview_end. */
+int text_temp_font_begin(const char *regular, const char *bold);
 void text_preview_end(void);
 /* Family name of the bundled font. */
 const char *text_default_family(void);
@@ -82,5 +85,27 @@ int text_draw_simple(const char *utf8, int size, font_style_t style, int x, int 
 /* Same, with a forced base direction. */
 int text_draw_dir(const char *utf8, int size, font_style_t style, int x, int y, int width, int max_lines,
                   text_align_t align, uint8_t color, text_dir_t dir);
+
+/* ---- drawing somewhere else than the screen (PDF export)
+ *
+ * While a sink is set, text_draw calls it instead of drawing: line() before
+ * (begin = 1, with the line's text in logical order) and after (begin = 0)
+ * each line, and glyph() for each glyph. Positions are 26.6 fixed point in
+ * layout units, y growing downwards, at the glyph's baseline. chars are the
+ * characters the glyph stands for (NULL for a mark or second glyph). */
+typedef struct {
+    void *ud;
+    void (*line)(void *ud, const uint32_t *text, int n, int rtl, int begin);
+    void (*glyph)(void *ud, int face, uint32_t gid, int x, int y, int size, const uint32_t *chars, int nchars);
+} text_sink_t;
+void text_set_sink(const text_sink_t *sink); /* NULL: draw on the screen */
+/* The font file of a face seen by a sink, valid while that font is loaded.
+ * *synth_bold: the face is drawn bolder than its outlines. */
+const unsigned char *text_face_data(int face, size_t *len, int *synth_bold);
+int text_face_metrics(int face, int *upem, int *ascender, int *descender, int bbox[4]);
+/* Advance of a glyph in font units. */
+int text_glyph_advance(int face, uint32_t gid);
+/* Synthetic bold thickening, as a fraction of the font size. */
+float text_synth_bold_strength(void);
 
 #endif

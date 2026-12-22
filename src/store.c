@@ -17,6 +17,8 @@ static sync_file_t *s_files;
 static int s_nfiles;
 static char *s_legacy_import; /* import_url of older versions, for migration */
 static char *s_font_family, *s_font_regular, *s_font_bold;
+static int s_pdf_template, s_pdf_theme, s_pdf_font_set;
+static char *s_pdf_family, *s_pdf_regular, *s_pdf_bold;
 static char **s_ignored;
 static int s_nignored;
 
@@ -159,6 +161,13 @@ static void load_settings(void)
     const cJSON *font = cJSON_GetObjectItemCaseSensitive(root, "font");
     if (cJSON_IsObject(font))
         store_set_font(jstr(font, "family"), jstr(font, "regular"), jstr(font, "bold"));
+    const cJSON *pdf = cJSON_GetObjectItemCaseSensitive(root, "pdf");
+    if (cJSON_IsObject(pdf)) {
+        store_set_pdf_style((int)jint(pdf, "template"), (int)jint(pdf, "theme"));
+        const cJSON *pf = cJSON_GetObjectItemCaseSensitive(pdf, "font");
+        if (cJSON_IsObject(pf))
+            store_set_pdf_font(jstr(pf, "family"), jstr(pf, "regular"), jstr(pf, "bold"));
+    }
     const cJSON *ign = cJSON_GetObjectItemCaseSensitive(root, "ignored");
     const cJSON *it;
     cJSON_ArrayForEach(it, ign)
@@ -187,6 +196,16 @@ int store_save_settings(void)
         cJSON_AddStringToObject(font, "regular", s_font_regular);
         if (s_font_bold)
             cJSON_AddStringToObject(font, "bold", s_font_bold);
+    }
+    cJSON *pdf = cJSON_AddObjectToObject(root, "pdf");
+    cJSON_AddNumberToObject(pdf, "template", s_pdf_template);
+    cJSON_AddNumberToObject(pdf, "theme", s_pdf_theme);
+    if (s_pdf_font_set) {
+        cJSON *pf = cJSON_AddObjectToObject(pdf, "font");
+        cJSON_AddStringToObject(pf, "family", s_pdf_family ? s_pdf_family : "");
+        cJSON_AddStringToObject(pf, "regular", s_pdf_regular ? s_pdf_regular : "");
+        if (s_pdf_bold)
+            cJSON_AddStringToObject(pf, "bold", s_pdf_bold);
     }
     cJSON *ign = cJSON_AddArrayToObject(root, "ignored");
     for (int i = 0; i < s_nignored; i++)
@@ -1030,6 +1049,31 @@ void store_set_font(const char *family, const char *regular, const char *bold)
     s_font_bold = bold && *bold ? xstrdup(bold) : NULL;
 }
 
+int store_pdf_template(void) { return s_pdf_template; }
+int store_pdf_theme(void) { return s_pdf_theme; }
+void store_set_pdf_style(int template_, int theme)
+{
+    s_pdf_template = template_ >= 0 && template_ < 16 ? template_ : 0;
+    s_pdf_theme = theme >= 0 && theme < 16 ? theme : 0;
+}
+int store_pdf_font_set(void) { return s_pdf_font_set; }
+const char *store_pdf_font_family(void) { return s_pdf_font_set ? s_pdf_family : s_font_family; }
+const char *store_pdf_font_regular(void) { return s_pdf_font_set ? s_pdf_regular : s_font_regular; }
+const char *store_pdf_font_bold(void) { return s_pdf_font_set ? s_pdf_bold : s_font_bold; }
+void store_set_pdf_font(const char *family, const char *regular, const char *bold)
+{
+    free(s_pdf_family);
+    free(s_pdf_regular);
+    free(s_pdf_bold);
+    s_pdf_family = s_pdf_regular = s_pdf_bold = NULL;
+    s_pdf_font_set = 1;
+    if (!regular || !*regular)
+        return;
+    s_pdf_family = xstrdup(family && *family ? family : "");
+    s_pdf_regular = xstrdup(regular);
+    s_pdf_bold = bold && *bold ? xstrdup(bold) : NULL;
+}
+
 /* ------------------------------------------------------------ init */
 
 int store_init(const char *dir)
@@ -1080,6 +1124,9 @@ void store_shutdown(void)
     free(s_legacy_import);
     s_legacy_import = NULL;
     store_set_font(NULL, NULL, NULL);
+    store_set_pdf_font(NULL, NULL, NULL);
+    s_pdf_font_set = 0;
+    s_pdf_template = s_pdf_theme = 0;
     clear_ignored();
     clear_tombs();
     s_lang = LANG_EN;

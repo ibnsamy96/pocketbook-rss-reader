@@ -74,7 +74,17 @@ static void draw(void)
     }
 
     gfx_hline(0, bar_y, ui_W, px(4), GFX_BLACK);
-    draw_button(0, bar_y + px(4), ui_W, bar_h - px(4), tr(S_CLOSE), BTN_PLAIN, ACT_BACK, 0);
+    int half = ui_W / 2;
+    draw_button(0, bar_y + px(4), half, bar_h - px(4), tr(S_CLOSE), BTN_PLAIN, ACT_BACK, 0);
+    draw_button(half, bar_y + px(4), ui_W - half, bar_h - px(4), tr(S_EXPORT_PDF), BTN_PLAIN, ACT_OPEN_EXPORT, 0);
+    gfx_vline(half, bar_y + px(26), bar_h - px(52), px(2), GFX_GRAY);
 }
 
-const screen_t screen_share = {NULL, draw, NULL, NULL};
+static void action(action_t a, int param)
+{
+    (void)param;
+    if (a == ACT_OPEN_EXPORT)
+        export_open(index_);
+}
+
+const screen_t screen_share = {NULL, draw, action, NULL};

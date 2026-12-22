@@ -21,6 +21,7 @@ typedef enum {
     SCR_FONT_HELP,
     SCR_SEARCH,
     SCR_SHARE,
+    SCR_EXPORT,   /* PDF export: template, colors, font, preview */
     SCR_COUNT
 } screen_id;
 
@@ -65,6 +66,11 @@ typedef enum {
     ACT_MARK_UNREAD,
     ACT_TOGGLE_READ,     /* article screen header */
     ACT_FINISH_READ,     /* end-of-article box */
+    ACT_OPEN_EXPORT,
+    ACT_PDF_TEMPLATE,    /* param: template */
+    ACT_PDF_THEME,       /* param: theme */
+    ACT_PDF_FONT,
+    ACT_PDF_EXPORT,
 } action_t;
 
 /* ---- layout: all sizes are for a 1072 px wide screen and scaled. */
@@ -162,7 +168,7 @@ typedef struct {
 } screen_t;
 
 extern const screen_t screen_list, screen_article, screen_sources, screen_settings, screen_edit, screen_add_sources,
-    screen_files, screen_fonts, screen_font_help, screen_search, screen_share;
+    screen_files, screen_fonts, screen_font_help, screen_search, screen_share, screen_export;
 
 /* Screen-specific entry points. */
 void article_set_index(int index);
@@ -174,6 +180,10 @@ void source_edit_open(int index);
 void search_start(void);
 /* Opens the share panel (QR code and link) of an article. */
 void share_open(int article_index);
+/* Opens the PDF export screen of an article. */
+void export_open(int article_index);
+/* Opens the font list: for the app (0) or for PDF files (1). */
+void fonts_open(int for_pdf);
 
 /* ---- refresh overlay (ui_refresh.c): drawn instead of the current screen
  * while a refresh runs and until it is closed. */

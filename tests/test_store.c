@@ -1,5 +1,8 @@
+#define _GNU_SOURCE /* memmem */
 #include "check.h"
 #include "search.h"
+#include "export.h"
+#include "pdf.h"
 #include "store.h"
 #include "sync.h"
 #include "util.h"
@@ -456,6 +459,51 @@ static void test_sync_files(const char *dir)
     free(txt);
 }
 
+/* export.c saves under the reader's storage folder (unused here). */
+const char *platform_storage_root(void) { return "/tmp"; }
+
+static void test_export_names(const char *dir)
+{
+    char b[400];
+    /* 2025-03-05 12:00 UTC: the date is local, any zone gives the 5th or nearby */
+    export_file_name("Hello: a/b \"test\"?", 1741176000, b, sizeof(b));
+    CHECK(strlen(b) > 11 && strcmp(b + 11, "Hello a b test") == 0);
+    CHECK(strncmp(b, "2025-03-0", 9) == 0);
+    export_file_name("", 0, b, sizeof(b));
+    CHECK_STR(b, "Article");
+    export_file_name("...", 0, b, sizeof(b));
+    CHECK_STR(b, "Article");
+    /* Arabic is kept, long titles are cut at 80 bytes on a character boundary. */
+    char longt[400] = "";
+    for (int i = 0; i < 30; i++)
+        strcat(longt, "مقال ");
+    export_file_name(longt, 0, b, sizeof(b));
+    CHECK(strlen(b) <= 80);
+    CHECK(strncmp(b, "مقال مقال", strlen("مقال مقال")) == 0);
+    CHECK(((unsigned char)b[strlen(b) - 1] & 0xC0) != 0xC0); /* no cut sequence */
+
+    /* A minimal PDF: valid header, pages, trailer. */
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/t.pdf", dir);
+    pdf_t *p = pdf_new();
+    pdf_page_begin(p, 200, 300);
+    pdf_color(p, 0x336699);
+    pdf_rect(p, 10, 10, 50, 50);
+    pdf_page_end(p);
+    pdf_page_begin(p, 200, 300);
+    pdf_page_end(p);
+    CHECK(pdf_save(p, path, "Título مقال") == 0);
+    pdf_free(p);
+    size_t len;
+    char *d = file_read(path, &len);
+    CHECK(d && len > 100 && memcmp(d, "%PDF-1.7", 8) == 0);
+    CHECK(d && memmem(d, len, "/Count 2", 8) != NULL);
+    CHECK(d && memcmp(d + len - 6, "%%EOF\n", 6) == 0);
+    free(d);
+    int w, h, c;
+    CHECK(pdf_jpeg_info(path, &w, &h, &c) == -1);
+}
+
 int main(void)
 {
     char dir[] = "/tmp/pbrss-test-XXXXXX";
@@ -485,6 +533,7 @@ int main(void)
     if (!mkdtemp(dir6))
         return 1;
     test_sync_files(dir6);
+    test_export_names(dir6);
     snprintf(cmd0, sizeof(cmd0), "rm -rf '%s'", dir6);
     if (system(cmd0)) {
     }

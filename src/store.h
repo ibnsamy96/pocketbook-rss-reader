@@ -69,6 +69,16 @@ const char *store_font_regular(void);
 const char *store_font_bold(void);
 void store_set_font(const char *family, const char *regular, const char *bold);
 int store_save_settings(void);
+/* PDF export choices. The PDF font follows the app's font until one is
+ * picked for PDFs (store_pdf_font_set); regular NULL there is the bundled font. */
+int store_pdf_template(void);
+int store_pdf_theme(void);
+void store_set_pdf_style(int template_, int theme);
+int store_pdf_font_set(void);
+const char *store_pdf_font_family(void);
+const char *store_pdf_font_regular(void);
+const char *store_pdf_font_bold(void);
+void store_set_pdf_font(const char *family, const char *regular, const char *bold);
 
 /* ---- sources */
 int store_source_count(void);

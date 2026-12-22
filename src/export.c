@@ -1,0 +1,536 @@
+#include "export.h"
+
+#include "gfx.h"
+#include "i18n.h"
+#include "img.h"
+#include "pdf.h"
+#include "platform.h"
+#include "store.h"
+#include "text.h"
+#include "util.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+
+/* ------------------------------------------------------- templates, themes */
+
+typedef struct {
+    double w, h;   /* page, points */
+    double margin; /* points */
+    double title, meta, body; /* font sizes, points */
+    int spacing;   /* body line spacing, percent */
+    int images;
+} tpl_t;
+
+static const tpl_t TPL[EXP_TEMPLATE_COUNT] = {
+    /* E-reader page: 90 x 120 mm, the shape of a 6" screen */
+    {255.1, 340.2, 17, 15, 7, 9.5, 120, 1},
+    /* A4 print */
+    {595.3, 841.9, 64, 22, 9, 11, 135, 1},
+    /* Large print: A5 with big type */
+    {419.5, 595.3, 36, 24, 12, 16, 130, 1},
+    /* Text only: A5, no pictures */
+    {419.5, 595.3, 44, 18, 9, 11, 135, 0},
+};
+
+static const uint32_t THEMES[THEME_COUNT][4] = {
+    /* background, text,  secondary, accent */
+    {0xFFFFFF, 0x111111, 0x666666, 0x111111}, /* Classic */
+    {0xF5ECD7, 0x433422, 0x86705A, 0x8B5A2B}, /* Sepia */
+    {0x1B1D21, 0xE4E4E4, 0x9AA0A6, 0xE0B860}, /* Night */
+    {0xFFFFFF, 0x1C1C1C, 0x5B6B7C, 0x1F4E8C}, /* Blue */
+};
+
+static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+void export_page_size(int tpl, double *w, double *h)
+{
+    tpl = clampi(tpl, 0, EXP_TEMPLATE_COUNT - 1);
+    *w = TPL[tpl].w;
+    *h = TPL[tpl].h;
+}
+
+uint32_t export_theme_color(int theme, int which)
+{
+    return THEMES[clampi(theme, 0, THEME_COUNT - 1)][clampi(which, 0, 3)];
+}
+
+uint8_t export_theme_gray(int theme, int which)
+{
+    uint32_t c = export_theme_color(theme, which);
+    double l = 0.30 * ((c >> 16) & 255) + 0.59 * ((c >> 8) & 255) + 0.11 * (c & 255);
+    return (uint8_t)(l + 0.5);
+}
+
+/* ------------------------------------------------------------ the document */
+
+enum { B_TEXT, B_IMAGE, B_RULE };
+
+typedef struct {
+    int kind;
+    text_layout_t *l;
+    text_align_t align;
+    int color; /* TC_* */
+    int img;   /* picture number, -1 for the article's main picture */
+    int w, h;  /* pictures and rules, layout units */
+    int gap;   /* space before the block, unless it starts a page */
+} blk_t;
+
+typedef struct {
+    int b, line;
+} row_t;
+
+typedef struct {
+    const tpl_t *t;
+    int theme;
+    double u; /* layout units per point */
+    int pw, ph, m, cw;
+    const article_t *a;
+    blk_t *blk;
+    int nb;
+    row_t *rows;
+    int nr;
+    int *pfirst; /* first row of each page; pfirst[npages] = nr */
+    int npages;
+    /* output: a PDF, or the screen at (ox, oy) */
+    pdf_t *pdf;
+    int ox, oy;
+    unsigned faces_done; /* bit per text face declared to the PDF */
+} doc_t;
+
+static int U(const doc_t *d, double pt) { return (int)lround(pt * d->u); }
+
+static void add_blk(doc_t *d, blk_t b)
+{
+    blk_t *n = realloc(d->blk, sizeof(blk_t) * (size_t)(d->nb + 1));
+    if (!n) {
+        text_layout_free(b.l);
+        return;
+    }
+    d->blk = n;
+    d->blk[d->nb++] = b;
+}
+
+static void add_text(doc_t *d, const char *s, size_t len, double size_pt, font_style_t st, int spacing, int max_lines,
+                     text_dir_t dir, text_align_t align, int color, int gap, int para_gap)
+{
+    if (!len)
+        return;
+    char *t = xstrndup(s, len);
+    if (!t)
+        return;
+    text_layout_t *l = text_layout(t, U(d, size_pt), st, d->cw, max_lines, dir, spacing);
+    free(t);
+    if (!l)
+        return;
+    if (text_layout_lines(l) == 0) {
+        text_layout_free(l);
+        return;
+    }
+    text_layout_set_paragraph_gap(l, para_gap);
+    add_blk(d, (blk_t){B_TEXT, l, align, color, 0, 0, 0, gap});
+}
+
+static void picture_path(const article_t *a, int k, char *buf, size_t n)
+{
+    char suffix[16];
+    if (k < 0)
+        snprintf(suffix, sizeof(suffix), ".jpg");
+    else
+        snprintf(suffix, sizeof(suffix), "_%d.jpg", k);
+    store_image_path(buf, n, a->id, suffix);
+}
+
+static void add_picture(doc_t *d, int k, int gap)
+{
+    char path[1024];
+    picture_path(d->a, k, path, sizeof(path));
+    int w, h, c;
+    if (pdf_jpeg_info(path, &w, &h, &c))
+        return;
+    /* Natural size at 150 dpi, fitted to the column and the page. */
+    double wu = w * 72.0 / 150.0 * d->u, hu = h * 72.0 / 150.0 * d->u;
+    double maxh = d->ph - 2 * d->m;
+    if (wu > d->cw) {
+        hu = hu * d->cw / wu;
+        wu = d->cw;
+    }
+    if (hu > maxh) {
+        wu = wu * maxh / hu;
+        hu = maxh;
+    }
+    if (wu < 1 || hu < 1)
+        return;
+    add_blk(d, (blk_t){B_IMAGE, NULL, TALIGN_CENTER, 0, k, (int)wu, (int)hu, gap});
+}
+
+/* "Source · 5 March 2025, 14:30" with the year always shown. */
+static void meta_text(const article_t *a, int rtl, char *buf, size_t n)
+{
+    int64_t t = a->date ? a->date : a->fetched;
+    const char *src = a->source_name ? a->source_name : "";
+    if (t <= 0) {
+        snprintf(buf, n, "%s", src);
+        return;
+    }
+    time_t tt = (time_t)t;
+    struct tm tm;
+    localtime_r(&tt, &tm);
+    char date[96];
+    snprintf(date, sizeof(date), i18n_rtl() ? "%d %s %d، %02d:%02d" : "%d %s %d, %02d:%02d", tm.tm_mday,
+             tr_month(tm.tm_mon), tm.tm_year + 1900, tm.tm_hour, tm.tm_min);
+    snprintf(buf, n, "%s%s  \xC2\xB7  %s%s\xE2\x80\xAC", src, rtl ? "\xE2\x80\x8F" : "\xE2\x80\x8E",
+             i18n_rtl() ? "\xE2\x80\xAB" : "\xE2\x80\xAA", date);
+}
+
+static void build(doc_t *d)
+{
+    const tpl_t *t = d->t;
+    const article_t *a = d->a;
+    d->pw = U(d, t->w);
+    d->ph = U(d, t->h);
+    d->m = U(d, t->margin);
+    d->cw = d->pw - 2 * d->m;
+
+    const char *title = a->title && *a->title ? a->title : "";
+    int rtl = text_is_rtl(*title ? title : a->source_name ? a->source_name : "");
+    add_text(d, title, strlen(title), t->title, TFONT_BOLD, 112, 0, TDIR_AUTO, TALIGN_START, TC_ACCENT, 0, 0);
+    char meta[600];
+    meta_text(a, rtl, meta, sizeof(meta));
+    add_text(d, meta, strlen(meta), t->meta, TFONT_REGULAR, 100, 0, rtl ? TDIR_RTL : TDIR_LTR, TALIGN_START,
+             TC_SECONDARY, U(d, t->title * 0.4), 0);
+    if (a->link && *a->link)
+        add_text(d, a->link, strlen(a->link), t->meta * 0.9, TFONT_REGULAR, 110, 2, TDIR_LTR,
+                 rtl ? TALIGN_RIGHT : TALIGN_LEFT, TC_SECONDARY, U(d, t->meta * 0.3), 0);
+    int rule = U(d, 1.2);
+    add_blk(d, (blk_t){B_RULE, NULL, TALIGN_LEFT, TC_ACCENT, 0, d->cw, rule > 0 ? rule : 1, U(d, t->body * 0.9)});
+
+    int first_gap = U(d, t->body * 1.3), img_gap = U(d, t->body * 1.1), para = U(d, t->body * 0.7);
+    if (t->images && a->has_image)
+        add_picture(d, -1, first_gap);
+
+    char *body = store_load_body(a->id);
+    const char *b = body ? body : tr(S_NO_TEXT);
+    const char *run = b;
+    int gap = first_gap;
+    for (const char *p = b; *p;) {
+        const char *e = strchr(p, '\n');
+        const char *next = e ? e + 1 : p + strlen(p);
+        if (*p == '\x1E') {
+            size_t len = (size_t)(p > run ? p - run - (p[-1] == '\n') : 0);
+            int before = d->nb;
+            add_text(d, run, len, t->body, TFONT_REGULAR, t->spacing, 0, TDIR_AUTO, TALIGN_START, TC_TEXT, gap, para);
+            if (d->nb > before)
+                gap = img_gap;
+            run = next;
+            if (t->images) {
+                before = d->nb;
+                add_picture(d, atoi(p + 1), gap);
+                if (d->nb > before)
+                    gap = img_gap;
+            }
+        }
+        p = next;
+    }
+    add_text(d, run, strlen(run), t->body, TFONT_REGULAR, t->spacing, 0, TDIR_AUTO, TALIGN_START, TC_TEXT, gap, para);
+    free(body);
+
+    int total = 0;
+    for (int i = 0; i < d->nb; i++)
+        total += d->blk[i].kind == B_TEXT ? text_layout_lines(d->blk[i].l) : 1;
+    d->rows = calloc(total ? (size_t)total : 1, sizeof(row_t));
+    for (int i = 0; d->rows && i < d->nb; i++) {
+        int n = d->blk[i].kind == B_TEXT ? text_layout_lines(d->blk[i].l) : 1;
+        for (int l = 0; l < n; l++)
+            d->rows[d->nr++] = (row_t){i, l};
+    }
+}
+
+static int row_height(const doc_t *d, int r, int first)
+{
+    const blk_t *b = &d->blk[d->rows[r].b];
+    int new_block = r == 0 || d->rows[r - 1].b != d->rows[r].b;
+    int gap = first || !new_block ? 0 : b->gap;
+    if (b->kind != B_TEXT)
+        return gap + b->h;
+    if (first || new_block)
+        return gap + text_layout_height(b->l, d->rows[r].line, 1);
+    return text_layout_line_height(b->l, d->rows[r].line);
+}
+
+static void paginate(doc_t *d)
+{
+    int cap = 16;
+    d->pfirst = malloc(sizeof(int) * (size_t)cap);
+    d->npages = 0;
+    if (!d->pfirst)
+        return;
+    const int avail = d->ph - 2 * d->m;
+    int r = 0;
+    do {
+        if (d->npages + 2 > cap) {
+            int *n = realloc(d->pfirst, sizeof(int) * (size_t)(cap * 2));
+            if (!n)
+                break;
+            d->pfirst = n;
+            cap *= 2;
+        }
+        int start = r, h = 0;
+        while (r < d->nr) {
+            int rh = row_height(d, r, r == start);
+            if (h + rh > avail)
+                break;
+            h += rh;
+            r++;
+        }
+        if (r == start && r < d->nr)
+            r++; /* taller than a page: never loop forever */
+        d->pfirst[d->npages++] = start;
+    } while (r < d->nr && d->npages < 5000);
+    d->pfirst[d->npages] = d->nr;
+}
+
+static void doc_free(doc_t *d)
+{
+    for (int i = 0; i < d->nb; i++)
+        text_layout_free(d->blk[i].l);
+    free(d->blk);
+    free(d->rows);
+    free(d->pfirst);
+}
+
+/* ---------------------------------------------------------------- drawing */
+
+static void set_color(doc_t *d, int which)
+{
+    if (d->pdf)
+        pdf_color(d->pdf, export_theme_color(d->theme, which));
+}
+
+static void rect(doc_t *d, int x, int y, int w, int h, int which)
+{
+    if (d->pdf) {
+        set_color(d, which);
+        pdf_rect(d->pdf, x / d->u, y / d->u, w / d->u, h / d->u);
+    } else {
+        gfx_fill(d->ox + x, d->oy + y, w, h, export_theme_gray(d->theme, which));
+    }
+}
+
+static void picture(doc_t *d, int k, int x, int y, int w, int h)
+{
+    if (d->pdf) {
+        char path[1024];
+        picture_path(d->a, k, path, sizeof(path));
+        pdf_jpeg(d->pdf, path, x / d->u, y / d->u, w / d->u, h / d->u);
+        return;
+    }
+    gray_t g, s;
+    if ((k < 0 ? img_load_hero(d->a->id, &g) : img_load_inline(d->a->id, k, &g)) != 0)
+        return;
+    if (img_resize(&g, w, h, &s) == 0) {
+        gfx_blit(d->ox + x, d->oy + y, s.px, s.w, s.h, s.w);
+        img_free(&s);
+    }
+    img_free(&g);
+}
+
+static void text_line(doc_t *d, const blk_t *b, int line, int y)
+{
+    set_color(d, b->color);
+    text_draw(b->l, line, 1, d->ox + d->m, d->oy + y, d->cw, b->align, export_theme_gray(d->theme, b->color));
+}
+
+static void draw_page(doc_t *d, int pg)
+{
+    rect(d, 0, 0, d->pw, d->ph, TC_BACKGROUND);
+    int y = d->m;
+    for (int r = d->pfirst[pg]; r < d->pfirst[pg + 1]; r++) {
+        int rh = row_height(d, r, r == d->pfirst[pg]);
+        const blk_t *b = &d->blk[d->rows[r].b];
+        if (b->kind == B_TEXT)
+            text_line(d, b, d->rows[r].line, y + rh - text_layout_height(b->l, d->rows[r].line, 1));
+        else if (b->kind == B_IMAGE)
+            picture(d, b->img, d->m + (d->cw - b->w) / 2, y + rh - b->h, b->w, b->h);
+        else
+            rect(d, d->m, y + rh - b->h, b->w, b->h, b->color);
+        y += rh;
+    }
+    if (d->npages > 1) {
+        char num[32];
+        snprintf(num, sizeof(num), "%d / %d", pg + 1, d->npages);
+        text_layout_t *l = text_layout(num, U(d, d->t->meta * 0.9), TFONT_REGULAR, d->cw, 1, TDIR_LTR, 100);
+        if (l) {
+            int lh = text_layout_height(l, 0, 1);
+            blk_t b = {B_TEXT, l, TALIGN_CENTER, TC_SECONDARY, 0, 0, 0, 0};
+            text_line(d, &b, 0, d->ph - d->m / 2 - lh / 2);
+            text_layout_free(l);
+        }
+    }
+}
+
+/* ------------------------------------------------------------ PDF text sink */
+
+static void sink_line(void *ud, const uint32_t *text, int n, int rtl, int begin)
+{
+    (void)rtl;
+    doc_t *d = ud;
+    if (begin)
+        pdf_line_begin(d->pdf, text, n);
+    else
+        pdf_line_end(d->pdf);
+}
+
+static void sink_glyph(void *ud, int face, uint32_t gid, int x, int y, int size, const uint32_t *chars, int nchars)
+{
+    doc_t *d = ud;
+    if (face < 0 || face >= 8)
+        return;
+    if (!(d->faces_done & (1u << face))) {
+        d->faces_done |= 1u << face;
+        pdf_font_t f;
+        memset(&f, 0, sizeof(f));
+        f.data = text_face_data(face, &f.len, &f.synth_bold);
+        if (!f.data || text_face_metrics(face, &f.upem, &f.ascender, &f.descender, f.bbox))
+            return;
+        f.bold_strength = text_synth_bold_strength();
+        pdf_font(d->pdf, face, &f);
+    }
+    pdf_glyph(d->pdf, face, gid, text_glyph_advance(face, gid), x / 64.0 / d->u, y / 64.0 / d->u, size / d->u, chars,
+              nchars);
+}
+
+/* ------------------------------------------------------------------ fonts */
+
+#define MAX_FONT_BYTES (8L * 1024 * 1024)
+
+static int usable_file(const char *path)
+{
+    struct stat st;
+    return path && stat(path, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0 && st.st_size <= MAX_FONT_BYTES;
+}
+
+/* Switches the text engine to the PDF font. Returns 0, or 1 if the bundled
+ * font is used instead of the chosen one. */
+static int fonts_begin(export_font_t f)
+{
+    if (!f.regular || !*f.regular) {
+        text_temp_font_begin(NULL, NULL);
+        return 0;
+    }
+    if (usable_file(f.regular) &&
+        text_temp_font_begin(f.regular, f.bold && usable_file(f.bold) ? f.bold : NULL) == 0)
+        return 0;
+    text_temp_font_begin(NULL, NULL);
+    return 1;
+}
+
+/* ------------------------------------------------------------------ public */
+
+int export_preview(int article_index, int tpl, int theme, export_font_t font, int x, int y, int w, int h)
+{
+    const article_t *a = store_article(article_index);
+    if (!a)
+        return -1;
+    doc_t d;
+    memset(&d, 0, sizeof(d));
+    d.t = &TPL[clampi(tpl, 0, EXP_TEMPLATE_COUNT - 1)];
+    d.theme = clampi(theme, 0, THEME_COUNT - 1);
+    d.a = a;
+    double su = w / d.t->w, sv = h / d.t->h;
+    d.u = su < sv ? su : sv;
+    fonts_begin(font);
+    build(&d);
+    paginate(&d);
+    d.ox = x + (w - d.pw) / 2;
+    d.oy = y + (h - d.ph) / 2;
+    gfx_set_clip(d.ox, d.oy, d.pw, d.ph);
+    if (d.npages > 0)
+        draw_page(&d, 0);
+    gfx_reset_clip();
+    gfx_frame(d.ox - 2, d.oy - 2, d.pw + 4, d.ph + 4, 2, GFX_BLACK);
+    doc_free(&d);
+    text_preview_end();
+    return 0;
+}
+
+void export_file_name(const char *title, int64_t t, char *buf, size_t n)
+{
+    char date[16] = "";
+    if (t > 0) {
+        time_t tt = (time_t)t;
+        struct tm tm;
+        localtime_r(&tt, &tm);
+        strftime(date, sizeof(date), "%Y-%m-%d", &tm);
+    }
+    char clean[256];
+    size_t k = 0;
+    for (const unsigned char *s = (const unsigned char *)(title ? title : ""); *s && k + 1 < sizeof(clean); s++) {
+        unsigned char c = *s;
+        if (c < 0x20 || c == 0x7F || strchr("/\\:*?\"<>|", c))
+            c = ' ';
+        if (c == ' ' && (k == 0 || clean[k - 1] == ' '))
+            continue;
+        clean[k++] = (char)c;
+    }
+    clean[k] = 0;
+    utf8_truncate(clean, 80);
+    k = strlen(clean);
+    while (k > 0 && (clean[k - 1] == ' ' || clean[k - 1] == '.'))
+        clean[--k] = 0;
+    if (!clean[0])
+        snprintf(clean, sizeof(clean), "Article");
+    if (date[0])
+        snprintf(buf, n, "%s %s", date, clean);
+    else
+        snprintf(buf, n, "%s", clean);
+}
+
+int export_pdf(int article_index, int tpl, int theme, export_font_t font, char *out, size_t n)
+{
+    const article_t *a = store_article(article_index);
+    if (!a || n == 0)
+        return -1;
+    out[0] = 0;
+    char dir[1024], name[300], path[1400];
+    snprintf(dir, sizeof(dir), "%s/Articles", platform_storage_root());
+    if (mkdir_p(dir))
+        return -1;
+    export_file_name(a->title, a->date ? a->date : a->fetched, name, sizeof(name));
+    snprintf(path, sizeof(path), "%s/%s.pdf", dir, name);
+    for (int i = 2; file_exists(path) && i < 1000; i++)
+        snprintf(path, sizeof(path), "%s/%s (%d).pdf", dir, name, i);
+
+    doc_t d;
+    memset(&d, 0, sizeof(d));
+    d.t = &TPL[clampi(tpl, 0, EXP_TEMPLATE_COUNT - 1)];
+    d.theme = clampi(theme, 0, THEME_COUNT - 1);
+    d.a = a;
+    d.u = 20; /* 1/20 pt: unhinted layout, exact widths */
+    d.pdf = pdf_new();
+    if (!d.pdf)
+        return -1;
+    int fallback = fonts_begin(font);
+    build(&d);
+    paginate(&d);
+    text_sink_t sink = {&d, sink_line, sink_glyph};
+    text_set_sink(&sink);
+    for (int pg = 0; pg < d.npages; pg++) {
+        pdf_page_begin(d.pdf, d.t->w, d.t->h);
+        draw_page(&d, pg);
+        pdf_page_end(d.pdf);
+    }
+    text_set_sink(NULL);
+    int rc = pdf_save(d.pdf, path, a->title ? a->title : "");
+    pdf_free(d.pdf);
+    doc_free(&d);
+    text_preview_end(); /* the font files stay loaded until the PDF is written */
+    if (rc)
+        return -1;
+    snprintf(out, n, "%s", path);
+    return fallback;
+}

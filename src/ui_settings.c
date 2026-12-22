@@ -71,7 +71,7 @@ static void action(action_t a, int param)
         ui_goto(SCR_SOURCES);
         break;
     case ACT_FONTS:
-        ui_goto(SCR_FONTS);
+        fonts_open(0);
         break;
     default:
         break;
