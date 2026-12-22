@@ -8,6 +8,7 @@
 #include "sync.h"
 #include "update.h"
 #include "util.h"
+#include "whatsnew.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -675,6 +676,31 @@ static void test_library(const char *dir)
     store_shutdown();
 }
 
+/* "What's new": which versions are listed. */
+static void test_whatsnew(void)
+{
+    char out[4096];
+    CHECK(whatsnew_count >= 1);
+    for (int i = 0; i < whatsnew_count; i++) {
+        CHECK(version_valid(whatsnew_table[i].version));
+        CHECK(whatsnew_table[i].en[0] && whatsnew_table[i].ar[0]);
+        if (i > 0) /* newest first */
+            CHECK(version_cmp(whatsnew_table[i - 1].version, whatsnew_table[i].version) > 0);
+    }
+    const char *newest = whatsnew_table[0].version;
+    CHECK(whatsnew_collect("1.0.1", newest, 0, "Version %s", out, sizeof(out)) >= 1);
+    CHECK(strstr(out, "guide") != NULL);
+    CHECK(whatsnew_collect("1.0.1", newest, 1, "Version %s", out, sizeof(out)) >= 1);
+    CHECK(strstr(out, "دليل") != NULL);
+    CHECK(whatsnew_collect(newest, newest, 0, "%s", out, sizeof(out)) == 0 && out[0] == 0); /* nothing newer */
+    CHECK(whatsnew_collect("", "1.0.1", 0, "%s", out, sizeof(out)) == 0);  /* 1.1.0 is newer than the app */
+    CHECK(whatsnew_collect("", newest, 0, "%s", out, sizeof(out)) == whatsnew_count); /* old install */
+    CHECK(whatsnew_collect("junk", newest, 0, "%s", out, sizeof(out)) == whatsnew_count);
+    char small[16];
+    whatsnew_collect("1.0.1", newest, 0, "%s", small, sizeof(small));
+    CHECK(strlen(small) < sizeof(small));
+}
+
 int main(void)
 {
     char dir[] = "/tmp/pbrss-test-XXXXXX";
@@ -682,6 +708,7 @@ int main(void)
         return 1;
     test_util();
     test_update();
+    test_whatsnew();
     test_parse_json();
     test_store(dir);
     char dir2[] = "/tmp/pbrss-test-XXXXXX";

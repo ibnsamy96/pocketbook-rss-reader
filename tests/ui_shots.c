@@ -292,6 +292,26 @@ static void run(lang_t lang)
 
     ui_open_screen(SCR_SETTINGS);
     shot("settings");
+    /* Guide from Settings → How to use: four steps, then back to Settings. */
+    screen_settings.action(ACT_HOW_TO_USE, 0);
+    for (int k = 1; guide_active() && k <= 6; k++) {
+        char nm[32];
+        snprintf(nm, sizeof(nm), "guide_%d", k);
+        shot(nm);
+        ui_tap(10, ui_H / 2); /* anywhere: next */
+    }
+    if (guide_active() || ui_current() != SCR_SETTINGS)
+        fprintf(stderr, "guide-check: FAIL tour did not end in Settings\n");
+    ui_refresh_screen(1);
+    if (guide_start_whatsnew("1.0.1", "1.1.0")) {
+        ui_refresh_screen(1);
+        shot("whatsnew");
+        ui_key(UIK_BACK);
+    } else {
+        fprintf(stderr, "guide-check: FAIL no What's new for 1.1.0\n");
+    }
+    if (guide_active())
+        fprintf(stderr, "guide-check: FAIL Back did not close What's new\n");
     /* Update dialogs, from staged results (no network here). */
     settings_update_checked(UPD_OK, "1.1.0",
                             lang == LANG_AR ? "• تصدير المقال إلى PDF\n• تحديث التطبيق من الإعدادات"
@@ -498,6 +518,19 @@ int main(int argc, char **argv)
         ui_open_screen(SCR_LIST);
         shot_no = 90;
         shot("empty");
+        /* First start with no data: the short tour (buttons, then a card). */
+        store_set_last_version("");
+        guide_on_start();
+        if (guide_steps() != 2)
+            fprintf(stderr, "guide-check: FAIL fresh start gave %d steps\n", guide_steps());
+        ui_refresh_screen(1);
+        shot("guide_empty_1");
+        ui_key(l == LANG_AR ? UIK_PREV : UIK_NEXT);
+        shot("guide_empty_2");
+        ui_key(UIK_BACK);
+        guide_on_start(); /* same version again: nothing */
+        if (guide_active())
+            fprintf(stderr, "guide-check: FAIL guide shown twice\n");
     }
     store_shutdown();
 

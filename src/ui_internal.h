@@ -54,6 +54,9 @@ typedef enum {
     ACT_FONTS,
     ACT_CHECK_UPDATES,
     ACT_LIBRARY_TOGGLE,
+    ACT_HOW_TO_USE,
+    ACT_GUIDE_NEXT,
+    ACT_GUIDE_SKIP,
     ACT_PICK_FONT,       /* param: font family index */
     ACT_RESCAN_FONTS,
     ACT_FONT_HELP,
@@ -199,6 +202,23 @@ void settings_update_checked(int result, const char *version, const char *notes)
 void settings_update_installed(int result, const char *version);
 /* Draws the update's progress: the update_install callback. */
 void settings_update_progress(update_phase_t phase, long done, long total, int file, int files, void *ud);
+
+/* ---- guide overlay (ui_guide.c): drawn instead of the current screen. */
+int guide_active(void);
+void guide_draw(void);
+void guide_action(action_t a);
+/* Keys and swipes: forward or back a step, or back = close. */
+void guide_key(int forward, int back);
+void guide_close(void);
+/* The first-start tour (also Settings → How to use). */
+void guide_start_tour(void);
+/* The "What's new" card for versions after since, up to current. Returns 0
+ * if there is nothing to show. */
+int guide_start_whatsnew(const char *since, const char *current);
+/* Steps of the open guide, 0 if none (tests). */
+int guide_steps(void);
+/* The first tap area registered for a, while a screen draws. Returns 0 if found. */
+int hit_rect(action_t a, int *x, int *y, int *w, int *h);
 
 /* ---- refresh overlay (ui_refresh.c): drawn instead of the current screen
  * while a refresh runs and until it is closed. */

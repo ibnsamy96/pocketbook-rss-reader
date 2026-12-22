@@ -66,6 +66,25 @@ void gfx_fill(int x, int y, int w, int h, uint8_t c)
         memset(g_screen.px + (size_t)yy * g_screen.w + x0, c, (size_t)(x1 - x0));
 }
 
+void gfx_fade_except(const int *rects, int n, int keep)
+{
+    uint8_t lut[256];
+    for (int v = 0; v < 256; v++)
+        lut[v] = (uint8_t)(255 - (255 - v) * keep / 256);
+    for (int y = 0; y < g_screen.h; y++) {
+        uint8_t *row = g_screen.px + (size_t)y * g_screen.w;
+        for (int x = 0; x < g_screen.w; x++) {
+            int inside = 0;
+            for (int i = 0; i < n && !inside; i++) {
+                const int *r = rects + 4 * i;
+                inside = x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3];
+            }
+            if (!inside)
+                row[x] = lut[row[x]];
+        }
+    }
+}
+
 void gfx_hline(int x, int y, int w, int t, uint8_t c) { gfx_fill(x, y, w, t, c); }
 void gfx_vline(int x, int y, int h, int t, uint8_t c) { gfx_fill(x, y, t, h, c); }
 

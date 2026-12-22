@@ -42,6 +42,19 @@ static int nhits;
 
 void hits_clear(void) { nhits = 0; }
 
+int hit_rect(action_t a, int *x, int *y, int *w, int *h)
+{
+    for (int i = 0; i < nhits; i++)
+        if (hits[i].action == a) {
+            *x = hits[i].x;
+            *y = hits[i].y;
+            *w = hits[i].w;
+            *h = hits[i].h;
+            return 0;
+        }
+    return -1;
+}
+
 void hit_add(int x, int y, int w, int h, action_t action, int param)
 {
     if (nhits < MAX_HITS)
@@ -458,6 +471,8 @@ void ui_refresh_screen(int full)
     hits_clear();
     if (refresh_overlay_active())
         refresh_overlay_draw(); /* the screen below may be changing: not drawn */
+    else if (guide_active())
+        guide_draw();
     else
         screens[ui_current()]->draw();
     if (dlg.type != DLG_NONE)
@@ -564,6 +579,10 @@ void ui_open_screen(int screen)
 static void dispatch(action_t a, int param)
 {
     const screen_t *s = screens[ui_current()];
+    if (guide_active() && !ui_dialog_active()) {
+        guide_action(a);
+        return;
+    }
     if (refresh_overlay_active() && a != ACT_DIALOG_OK && a != ACT_DIALOG_CANCEL) {
         refresh_overlay_action(a);
         return;
@@ -607,6 +626,10 @@ void ui_swipe(int dir)
 {
     if (ui_dialog_active())
         return;
+    if (guide_active()) {
+        guide_key(i18n_rtl() ? dir > 0 : dir < 0, 0);
+        return;
+    }
     /* Pages move with the finger: in LTR a leftward swipe shows the next page. */
     int next = i18n_rtl() ? dir > 0 : dir < 0;
     dispatch(next ? ACT_PAGE_NEXT : ACT_PAGE_PREV, 0);
@@ -619,6 +642,11 @@ void ui_key(ui_key_t key)
             dialog_close(0);
         else if (dlg.type == DLG_MESSAGE)
             dialog_close(1);
+        return;
+    }
+    if (guide_active()) {
+        int fwd = i18n_rtl() ? key == UIK_PREV : key == UIK_NEXT;
+        guide_key(fwd, key == UIK_BACK || key == UIK_MENU);
         return;
     }
     if (refresh_overlay_active() && (key == UIK_BACK || key == UIK_MENU)) {

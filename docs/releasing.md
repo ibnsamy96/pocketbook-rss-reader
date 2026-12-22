@@ -6,6 +6,14 @@
 Settings and `rssreader.app --version` prints it. Each release is tagged `vX.Y.Z`,
 and `CHANGELOG.md` lists what changed.
 
+## "What's new"
+
+`src/whatsnew.c` holds, newest first, each version's bullets in English and Arabic.
+The first time the app opens after an update (the saved `last_version` is older than
+`APP_VERSION`), it shows the bullets of every version in between, once. Add the new
+version there before releasing, and write `notes.txt` from the same English text.
+On a fresh install the app shows the guide instead (`src/ui_guide.c`).
+
 ## Making a release
 
 ```sh
@@ -16,8 +24,8 @@ scripts/release.sh 1.2.0 notes.txt
 "update available" dialog. Without a notes file, the commit subjects since the last
 tag are used. The script:
 
-1. **Checks** that you are on `main`, the tree is clean, origin is SSH, and the
-   version is higher than the last tag.
+1. **Checks** that you are on `main`, the tree is clean, origin is SSH, the
+   version is higher than the last tag, and `src/whatsnew.c` has an entry for it.
 2. **Updates `VERSION` and `CHANGELOG.md`.** If any later step fails before the
    commit, both are restored.
 3. **Builds and tests:** host build and `ctest`, then `scripts/package.sh`, which

@@ -57,6 +57,14 @@
     and their pictures are not in the Library. Turn on **Show downloaded articles in the
     Library**, restart the reader: they appear. Turn it off again: they disappear after
     the next restart. Articles still open with their pictures in the app either way.
+20. **Guide**: on a fresh install (no `applications/rssreader/settings.json`, no
+    articles) the guide opens by itself: the buttons, then a card. After a refresh,
+    Settings → **How to use** shows 4 steps whose boxes point at the real buttons; tap
+    anywhere, the page keys or swipe to go on; Back or Skip closes it. It doesn't open
+    again on the next start.
+21. **What's new**: update from an older version (Settings → Check for updates, or the
+    zip). The first start after it shows "What's new in version X" once; the next start
+    doesn't.
 
 ## Debugging
 

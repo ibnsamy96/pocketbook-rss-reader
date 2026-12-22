@@ -12,6 +12,9 @@ void ui_init(void);
 void ui_shutdown(void);
 /* Redraws the current screen with a full e-ink refresh. */
 void ui_redraw_full(void);
+/* Called once at start, after ui_init: the guide on a fresh install, or
+ * What's new after an update (shown on the next redraw). */
+void guide_on_start(void);
 void ui_tap(int x, int y);
 /* dir > 0: finger moved right; dir < 0: finger moved left. */
 void ui_swipe(int dir);

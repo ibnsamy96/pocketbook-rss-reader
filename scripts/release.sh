@@ -54,6 +54,8 @@ case "$(git remote get-url origin)" in
     https:*) die "origin uses HTTPS; this project pushes over SSH only" ;;
 esac
 command -v gh >/dev/null || die "gh not found"
+grep -q "{\"$V\"," src/whatsnew.c ||
+    die "src/whatsnew.c has no entry for $V: add its English and Arabic bullets (shown after the update) and commit"
 CUR=$(cat VERSION)
 LAST_TAG=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
 if [ -n "$LAST_TAG" ]; then

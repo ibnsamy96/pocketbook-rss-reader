@@ -34,6 +34,9 @@ void gfx_reset_clip(void);
 void gfx_clear(uint8_t c);
 void gfx_fill(int x, int y, int w, int h, uint8_t c);
 void gfx_frame(int x, int y, int w, int h, int thickness, uint8_t c);
+/* Fades the whole screen toward white (keep: 0..256 of the contrast left),
+ * except inside the n rectangles given as x, y, w, h quadruples. */
+void gfx_fade_except(const int *rects, int n, int keep);
 void gfx_hline(int x, int y, int w, int thickness, uint8_t c);
 void gfx_vline(int x, int y, int h, int thickness, uint8_t c);
 /* Blends an 8-bit coverage mask (0 = none, 255 = full) in colour c. */

@@ -12,6 +12,7 @@ and PC tools that render the same screens to PNG.
 | `src/export.c` | PDF page templates and colour themes, page layout drawn to a PDF or to the screen (preview) |
 | `src/update.c` | in-app update from GitHub Releases: `update.json`, version compare, checked download and replace (see releasing.md) |
 | `src/sha256.c` | SHA-256 for update checks |
+| `src/whatsnew.c` | each version's "What's new" bullets (EN/AR), shown once after an update |
 | `src/version.h` | `APP_VERSION` (from `VERSION`) and the releases URL |
 | `src/fonts.c` | font registry: scans font folders, groups TTF/OTF files into families |
 | `src/search.c` | text folding (case, Arabic letter variants, tashkeel) and article search |
@@ -31,6 +32,7 @@ and PC tools that render the same screens to PNG.
 | `src/ui_share.c` | share panel: QR code (`third_party/qrcodegen`), link, Export PDF |
 | `src/ui_export.c` | PDF export screen: templates, themes, font, preview |
 | `src/ui_refresh.c` | refresh overlay: worker thread, timer, per-line partial updates, cancel |
+| `src/ui_guide.c` | guide overlay: callouts pointing at the screens' real tap areas (`hit_rect`) over a faded screen; the first-start tour and the "What's new" card |
 | `src/ui_fonts.c` | font list with previews (for the app, or for PDFs), "How to add a font" page |
 | `src/ui_sources.c` | manage sources: checkboxes, bulk delete, export |
 | `src/ui_form.c` | source details (add/edit/delete), Add sources page (three ways, sources-file links) |

@@ -126,6 +126,9 @@ void store_set_library_visible(int visible)
 }
 
 static char s_last_version[32];
+static int s_settings_existed;
+
+int store_settings_existed(void) { return s_settings_existed; }
 
 const char *store_last_version(void) { return s_last_version; }
 void store_set_last_version(const char *v) { snprintf(s_last_version, sizeof(s_last_version), "%s", v ? v : ""); }
@@ -215,6 +218,7 @@ static void clear_ignored(void)
 static void load_settings(void)
 {
     cJSON *root = load_json("settings.json");
+    s_settings_existed = root != NULL;
     if (!root)
         return;
     s_lang = i18n_from_code(jstr(root, "lang"));

@@ -1,4 +1,4 @@
-/* Settings: interface language, font, sources, device Library, version and updates. */
+/* Settings: interface language, font, sources, device Library, version, updates and the guide. */
 #include "platform.h"
 #include "store.h"
 #include "ui_internal.h"
@@ -80,7 +80,9 @@ static void draw(void)
     snprintf(ver, sizeof(ver), tr(S_VERSION_N), APP_VERSION);
     text_draw_simple(ver, FS.button, TFONT_REGULAR, mx(m, w), y, w, 1, align_start(), GFX_BLACK);
     y += text_line_height(FS.button) + px(18);
-    draw_button(m, y, w, px(104), tr(S_CHECK_UPDATES), BTN_OUTLINE, ACT_CHECK_UPDATES, 0);
+    int gap = px(24), hw = (w - gap) / 2;
+    draw_button(m, y, hw, px(104), tr(S_CHECK_UPDATES), BTN_OUTLINE, ACT_CHECK_UPDATES, 0);
+    draw_button(m + hw + gap, y, w - hw - gap, px(104), tr(S_HOW_TO_USE), BTN_OUTLINE, ACT_HOW_TO_USE, 0);
 }
 
 /* ---- updates */
@@ -228,6 +230,10 @@ static void action(action_t a, int param)
         break;
     case ACT_CHECK_UPDATES:
         check_updates();
+        break;
+    case ACT_HOW_TO_USE:
+        guide_start_tour();
+        ui_refresh_screen(1);
         break;
     case ACT_LIBRARY_TOGGLE:
         store_set_library_visible(!store_library_visible());

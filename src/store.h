@@ -79,6 +79,8 @@ void store_set_library_visible(int visible);
 /* Renames bodies and pictures whose extension doesn't match the setting
  * (safe to run again). Returns how many files were renamed. */
 int store_apply_library_visibility(void);
+/* 1 if settings.json existed when the store was opened. */
+int store_settings_existed(void);
 /* The version that last ran ("" before 1.1.0 or on a fresh install). */
 const char *store_last_version(void);
 void store_set_last_version(const char *v);

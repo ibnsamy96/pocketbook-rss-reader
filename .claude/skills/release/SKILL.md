@@ -19,11 +19,15 @@ update format and the updater: `docs/releasing.md`.
    - minor (1.**3**.0): new features or visible changes;
    - major (**2**.0.0): changes that need the user to redo something (data or settings
      not carried over).
-3. **Write the release notes** in a temp file in the scratchpad. Use short English bullets,
-   written for the reader's owner rather than developers, based on
-   `git log <last-tag>..HEAD`. The notes are shown on the reader in the
-   "update available" dialog, so keep them to about 6 lines.
-4. **Run** `scripts/release.sh X.Y.Z <notes-file>` (it takes a few minutes: device build
+3. **Add the "What's new" entry** at the top of `whatsnew_table` in `src/whatsnew.c`:
+   the version and its bullets in English and Arabic ("• " at the start of each line,
+   written for the reader's owner). The app shows them once, the first time it opens
+   after the update. Build, run `ctest` (it checks the table is newest first), and commit.
+   The release script refuses to run without this entry.
+4. **Write the release notes** in a temp file in the scratchpad, from the same English
+   bullets. They are shown on the reader in the "update available" dialog, so keep them
+   to about 6 lines.
+5. **Run** `scripts/release.sh X.Y.Z <notes-file>` (it takes a few minutes: device build
    in podman). It:
    - checks the version is higher than the last tag;
    - updates `VERSION` and `CHANGELOG.md`;
@@ -33,10 +37,10 @@ update format and the updater: `docs/releasing.md`.
    - commits "Release vX.Y.Z" and tags it;
    - pushes over SSH;
    - runs `gh release create` with the zip, `update.json` and every installed file as an asset.
-5. **Check the release**: `gh release view vX.Y.Z` must list
+6. **Check the release**: `gh release view vX.Y.Z` must list
    `rssreader-pocketbook.zip`, `update.json`, `rssreader-app.bin`, `rssreader-debug-app.bin`,
    `cacert.pem`, both `IBMPlexSansArabic-*.ttf` files, `OFL.txt` and `sources-sample.json`.
-6. **Tell the user**: the version, what's in it, the release link, and how to update
+7. **Tell the user**: the version, what's in it, the release link, and how to update
    (Settings → Check for updates, or the zip from Releases).
    - Check `gh repo view --json visibility`. If it is still PRIVATE, remind them that
      the in-app update can't download anything until they make the repo public.

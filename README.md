@@ -43,9 +43,13 @@ to open any article on your phone.
 | --- | --- | --- | --- |
 | <img src="screenshots/article-end-en.png" width="200"> | <img src="screenshots/article-end-ar.png" width="200"> | <img src="screenshots/export-en.png" width="200"> | <img src="screenshots/export-ar.png" width="200"> |
 
-| Update available | تحديث متاح | | |
+| Update available | تحديث متاح | Guide | الدليل |
 | --- | --- | --- | --- |
-| <img src="screenshots/update-en.png" width="200"> | <img src="screenshots/update-ar.png" width="200"> | | |
+| <img src="screenshots/update-en.png" width="200"> | <img src="screenshots/update-ar.png" width="200"> | <img src="screenshots/guide-en.png" width="200"> | <img src="screenshots/guide-ar.png" width="200"> |
+
+| What's new | ما الجديد | | |
+| --- | --- | --- | --- |
+| <img src="screenshots/whatsnew-en.png" width="200"> | <img src="screenshots/whatsnew-ar.png" width="200"> | | |
 
 ## Install
 
@@ -71,6 +75,10 @@ To uninstall, delete `rssreader.app`, `rssreader-debug.app` and the `rssreader` 
 
 The app starts with two feeds: **الجزيرة نت** (Arabic) and **BBC News** (English).
 Tap **Refresh** to download them.
+
+On the first start a short guide points at each button. Tap anywhere to go on, or
+**Skip**. See it again any time in Settings → **How to use**. After an update, the
+first start shows what's new in that version, once.
 
 ### News list
 
@@ -253,7 +261,8 @@ The **Add sources** page offers two ways to use a sources file:
   reader's Library. Turn on **Show downloaded articles in the Library** to list them
   there too. The Library changes after the reader rescans its files: restart it, or
   connect it to a computer and unplug it. Exported PDFs always appear in the Library.
-- **About & updates**: the app's version and **Check for updates**.
+- **About & help**: the app's version, **Check for updates**, and **How to use** (the
+  guide).
 
 ### Updating
 
@@ -301,7 +310,8 @@ The list is updated each time you open it, so there's no need to reinstall anyth
 
 ## Your data
 
-Everything is stored in `applications/rssreader/` on the reader. At most **50
+Everything is stored in `applications/rssreader/` on the reader, out of the reader's
+Library unless you turn on Settings → Device Library. At most **50
 articles per source** are kept. Older ones and their pictures are deleted
 automatically.
 

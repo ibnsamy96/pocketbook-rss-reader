@@ -191,6 +191,7 @@ static int init_app(void)
     snprintf(ca, sizeof(ca), "%s/cacert.pem", data_dir);
     net_init(ca);
     ui_init();
+    guide_on_start(); /* the tour on first start, What's new after an update */
     return 0;
 }
 
