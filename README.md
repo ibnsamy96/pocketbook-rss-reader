@@ -82,7 +82,7 @@ and every source, each with its state:
 | check mark | 10 of 10 | done |
 | check mark | No new articles | done, nothing new |
 | warning triangle | 8 of 10 | done, but some articles or pictures could not be downloaded |
-| X | a short reason | failed: no internet connection, timed out, feed not found, not a valid RSS or Atom feed, server error, or unknown error |
+| X | a short reason | failed: can't reach resource, timed out, feed not found, not a valid RSS or Atom feed, server error, or unknown error |
 | dash | Skipped | not done, because you tapped Cancel |
 
 - Only the line that changes is redrawn, so the screen doesn't flash.

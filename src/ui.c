@@ -423,6 +423,17 @@ void ui_go_back_n(int n)
     ui_refresh_screen(1);
 }
 
+/* Back to the main list (the Menu key). Does nothing on the list itself. */
+void ui_go_home(void)
+{
+    if (depth <= 1)
+        return;
+    depth = 1;
+    if (screens[SCR_LIST]->enter)
+        screens[SCR_LIST]->enter();
+    ui_refresh_screen(1);
+}
+
 void ui_go_back(void)
 {
     if (depth <= 1) {
@@ -551,8 +562,10 @@ void ui_key(ui_key_t key)
         dispatch(i18n_rtl() ? ACT_PAGE_NEXT : ACT_PAGE_PREV, 0);
         break;
     case UIK_BACK:
-    case UIK_MENU:
         ui_go_back();
+        break;
+    case UIK_MENU:
+        ui_go_home();
         break;
     }
 }

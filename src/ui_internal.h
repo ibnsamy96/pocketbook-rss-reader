@@ -114,6 +114,7 @@ void format_meta(const char *source, int64_t t, int rtl, char *buf, int n);
 /* ---- navigation */
 void ui_goto(screen_id s);
 void ui_go_back(void);
+void ui_go_home(void);
 /* Goes back n screens with a single redraw. */
 void ui_go_back_n(int n);
 void ui_refresh_screen(int full);
