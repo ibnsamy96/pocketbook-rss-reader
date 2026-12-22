@@ -31,6 +31,11 @@ tag are used. The script:
    - `update.json`;
    - every installed file as its own asset.
 
+If publishing fails after the push (for example GitHub refuses a file), fix the
+problem and run `scripts/release.sh --publish X.Y.Z notes.txt`. This only creates
+the release for the tag that is already pushed. It refuses if anything the app is
+built from changed since the tag.
+
 The Claude Code skill `.claude/skills/release` describes the same steps for an agent.
 
 ## Release assets
@@ -39,7 +44,7 @@ The Claude Code skill `.claude/skills/release` describes the same steps for an a
 |---|---|
 | `rssreader-pocketbook.zip` | manual install: unzip into `applications` |
 | `update.json` | the manifest read by the app |
-| `rssreader.app`, `rssreader-debug.app` | `applications/<same name>` |
+| `rssreader-app.bin`, `rssreader-debug-app.bin` | `applications/rssreader.app`, `applications/rssreader-debug.app` |
 | `cacert.pem`, `sources-sample.json` | `applications/rssreader/<name>` |
 | `IBMPlexSansArabic-*.ttf`, `OFL.txt` | `applications/rssreader/fonts/<name>` |
 
@@ -47,12 +52,15 @@ The Claude Code skill `.claude/skills/release` describes the same steps for an a
 
 ```json
 {"version": "1.2.0", "notes": "- …",
- "files": [{"asset": "rssreader.app", "path": "rssreader.app", "size": 1346966,
+ "files": [{"asset": "rssreader-app.bin", "path": "rssreader.app", "size": 1346966,
             "sha256": "…"}, …]}
 ```
 
 Asset names must be unique, because GitHub release assets have no folders. The
-manifest script stops if two files in `dist/` share a name.
+manifest script stops if two files in `dist/` would get the same name. GitHub
+refuses uploads ending in `.app`, so `x.app` is uploaded as `x-app.bin`. The
+manifest's `path` says where each file goes, so the name doesn't matter to the app.
+The script copies the files under their asset names into `build-release/assets/`.
 
 ## How the app updates
 
@@ -93,7 +101,7 @@ code against any server. A local test:
 
 ```sh
 cp -r dist /tmp/rel && rm /tmp/rel/*.zip && echo x >> /tmp/rel/rssreader.app
-python3 scripts/make-manifest.py /tmp/rel 9.9.9 > /tmp/assets
+python3 scripts/make-manifest.py /tmp/rel 9.9.9 "" /tmp/staged > /tmp/assets
 mkdir -p /tmp/srv/latest/download /tmp/srv/download/v9.9.9
 cp /tmp/rel/update.json /tmp/srv/latest/download/
 xargs -a /tmp/assets cp -t /tmp/srv/download/v9.9.9/

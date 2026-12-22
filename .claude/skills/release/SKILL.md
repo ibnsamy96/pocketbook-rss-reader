@@ -34,7 +34,7 @@ update format and the updater: `docs/releasing.md`.
    - pushes over SSH;
    - runs `gh release create` with the zip, `update.json` and every installed file as an asset.
 5. **Check the release**: `gh release view vX.Y.Z` must list
-   `rssreader-pocketbook.zip`, `update.json`, `rssreader.app`, `rssreader-debug.app`,
+   `rssreader-pocketbook.zip`, `update.json`, `rssreader-app.bin`, `rssreader-debug-app.bin`,
    `cacert.pem`, both `IBMPlexSansArabic-*.ttf` files, `OFL.txt` and `sources-sample.json`.
 6. **Tell the user**: the version, what's in it, the release link, and how to update
    (Settings → Check for updates, or the zip from Releases).
@@ -57,3 +57,8 @@ update format and the updater: `docs/releasing.md`.
   updater refuses anything else, see `update_path_ok` in `src/update.c`).
 - **If the script fails before the commit**, it restores `VERSION` and `CHANGELOG.md`;
   fix the problem and run it again.
+- **If only publishing failed** (the push worked, `gh release create` did not), fix the
+  cause and run `scripts/release.sh --publish X.Y.Z <notes-file>`. Don't make a new
+  version for that.
+- **GitHub refuses some file extensions** (`.app`). The manifest script uploads `x.app`
+  as `x-app.bin`, and the manifest's `path` puts it back in the right place.

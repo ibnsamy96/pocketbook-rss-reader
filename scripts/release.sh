@@ -2,6 +2,10 @@
 # Publishes a new version as a GitHub Release (see docs/releasing.md).
 #
 #   scripts/release.sh X.Y.Z [notes-file]
+#   scripts/release.sh --publish X.Y.Z notes-file
+#
+# --publish only creates the GitHub release, for a version whose release
+# commit and tag are already pushed (when the publish step failed before).
 #
 # Checks, sets VERSION, adds the notes to CHANGELOG.md, builds and tests,
 # packages dist/, writes dist/update.json, commits, tags, pushes over SSH and
@@ -11,6 +15,30 @@ set -eu
 cd "$(dirname "$0")/.."
 
 die() { echo "release: $*" >&2; exit 1; }
+
+publish() { # version notes-file assets...
+    pv=$1 pn=$2
+    shift 2
+    gh release create "v$pv" --title "v$pv" --notes-file "$pn" --latest --verify-tag \
+        dist/rssreader-pocketbook.zip dist/update.json "$@"
+    gh release view "v$pv" --json url,assets --jq '.url, (.assets[] | "  " + .name)'
+}
+
+if [ "${1:-}" = --publish ]; then
+    [ $# -eq 3 ] && [ -f "$3" ] || die "usage: scripts/release.sh --publish X.Y.Z notes-file"
+    V=$2
+    [ "$(cat VERSION)" = "$V" ] || die "VERSION is not $V"
+    git merge-base --is-ancestor "v$V" HEAD 2>/dev/null || die "tag v$V is not in this branch"
+    # The build must be the tagged one: nothing it is made from changed since.
+    git diff --quiet "v$V" HEAD -- src third_party fonts assets packaging cmake CMakeLists.txt VERSION ||
+        die "the app's sources changed since v$V: make a new release instead"
+    [ -z "$(git status --porcelain)" ] || die "working tree not clean"
+    git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null || die "tag v$V is not pushed"
+    scripts/package.sh
+    # shellcheck disable=SC2046
+    publish "$V" "$3" $(python3 scripts/make-manifest.py dist "$V" "$3" build-release/assets)
+    exit 0
+fi
 
 [ $# -ge 1 ] || die "usage: scripts/release.sh X.Y.Z [notes-file]"
 V=$1
@@ -68,7 +96,7 @@ cmake -S . -B build-host >/dev/null
 cmake --build build-host -j"$(nproc)"
 (cd build-host && ctest --output-on-failure)
 scripts/package.sh
-ASSETS=$(python3 scripts/make-manifest.py dist "$V" "$NOTES")
+ASSETS=$(python3 scripts/make-manifest.py dist "$V" "$NOTES" build-release/assets)
 
 # ---- commit and tag
 git add VERSION CHANGELOG.md
@@ -80,12 +108,13 @@ trap 'rm -f "$NOTES"' EXIT
 if ! git push origin main || ! git push origin "v$V"; then
     echo "release: push failed. The release commit and tag v$V are kept locally;" >&2
     echo "release: nothing was published. Push later, then run:" >&2
-    echo "release:   gh release create v$V --title v$V --notes-file <notes> dist/rssreader-pocketbook.zip dist/update.json <assets>" >&2
+    echo "release:   scripts/release.sh --publish $V <notes-file>" >&2
     exit 1
 fi
 
 # ---- publish
 # shellcheck disable=SC2086
-gh release create "v$V" --title "v$V" --notes-file "$NOTES" --latest --verify-tag \
-    dist/rssreader-pocketbook.zip dist/update.json $ASSETS
-gh release view "v$V" --json url,assets --jq '.url, (.assets[] | "  " + .name)'
+publish "$V" "$NOTES" $ASSETS || {
+    echo "release: publishing failed. Fix it, then: scripts/release.sh --publish $V <notes-file>" >&2
+    exit 1
+}
