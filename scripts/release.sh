@@ -100,7 +100,7 @@ ASSETS=$(python3 scripts/make-manifest.py dist "$V" "$NOTES" build-release/asset
 
 # ---- commit and tag
 git add VERSION CHANGELOG.md
-git commit -q -m "Release v$V" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+git commit -q -m "Release v$V"
 git tag -a "v$V" -F "$NOTES"
 trap 'rm -f "$NOTES"' EXIT
 
