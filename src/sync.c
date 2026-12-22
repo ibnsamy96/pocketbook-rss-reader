@@ -20,6 +20,7 @@
 #define JSON_MAX_BYTES (1u << 20)
 /* Feed content shorter than this is treated as a teaser: fetch the page. */
 #define FULL_CONTENT_MIN_CHARS 600
+#define MAX_INLINE_IMAGES 12
 
 static size_t utf8_chars(const char *s)
 {
@@ -126,36 +127,126 @@ static void drop_title(char *text, const char *title)
     }
 }
 
-char *sync_article_text(const char *title, const char *content_html, const char *summary_html,
-                        const char *page_html, size_t page_len)
+/* imgs: keep picture markers (html_*_imgs), resolved against the base of
+ * the text chosen; *urls and *nurls receive their URLs. */
+static char *article_text(const char *title, const char *content_html, const char *summary_html,
+                          const char *page_html, size_t page_len, int imgs, const char *content_base,
+                          const char *page_base, char ***urls, int *nurls)
 {
-    char *content = content_html ? html_to_text(content_html, strlen(content_html)) : NULL;
-    if (content && utf8_chars(content) >= FULL_CONTENT_MIN_CHARS) {
-        drop_title(content, title);
-        return content;
-    }
-    char *page = page_html ? html_extract_article(page_html, page_len) : NULL;
-    char *summary = summary_html ? html_to_text(summary_html, strlen(summary_html)) : NULL;
-
-    /* Pick the longest of: page text, feed content, summary. */
+    char *(*conv)(const char *, size_t) = imgs ? html_to_text_imgs : html_to_text;
+    char *content = content_html ? conv(content_html, strlen(content_html)) : NULL;
     char *best = NULL;
-    char *cands[3] = {page, content, summary};
-    for (int i = 0; i < 3; i++)
-        if (cands[i] && (!best || utf8_chars(cands[i]) > utf8_chars(best)))
-            best = cands[i];
-    for (int i = 0; i < 3; i++)
-        if (cands[i] != best)
-            free(cands[i]);
+    const char *base = content_base;
+    if (content && html_text_chars(content) >= FULL_CONTENT_MIN_CHARS) {
+        best = content;
+    } else {
+        char *page = page_html ? (imgs ? html_extract_article_imgs : html_extract_article)(page_html, page_len) : NULL;
+        char *summary = summary_html ? conv(summary_html, strlen(summary_html)) : NULL;
+        /* Pick the longest of: page text, feed content, summary. */
+        char *cands[3] = {page, content, summary};
+        for (int i = 0; i < 3; i++)
+            if (cands[i] && (!best || html_text_chars(cands[i]) > html_text_chars(best)))
+                best = cands[i];
+        for (int i = 0; i < 3; i++)
+            if (cands[i] != best)
+                free(cands[i]);
+        if (best && best == page)
+            base = page_base;
+    }
     if (!best)
-        return xstrdup("");
+        best = xstrdup("");
     drop_title(best, title);
+    if (urls)
+        *nurls = html_take_images(&best, base, MAX_INLINE_IMAGES, urls);
     return best;
 }
 
-/* First ~2 lines of text for the list: whitespace collapsed, ~280 bytes. */
-static char *make_summary(const char *text)
+char *sync_article_text(const char *title, const char *content_html, const char *summary_html,
+                        const char *page_html, size_t page_len)
 {
+    return article_text(title, content_html, summary_html, page_html, page_len, 0, NULL, NULL, NULL, NULL);
+}
+
+/* ---- pictures inside the text */
+
+/* 1 if marker k comes before any text paragraph (a lead picture). */
+static int marker_is_lead(const char *body, int k)
+{
+    for (const char *p = body; *p;) {
+        const char *e = strchr(p, '\n');
+        size_t l = e ? (size_t)(e - p) : strlen(p);
+        if (*p != HTML_IMG_MARK)
+            return 0;
+        if (atoi(p + 1) == k)
+            return 1;
+        p += l + (e ? 1 : 0);
+    }
+    return 0;
+}
+
+/* Copy of body without the markers whose keep[k] is 0. */
+static char *drop_markers(const char *body, const unsigned char *keep, int n)
+{
+    strbuf b;
+    sb_init(&b);
+    for (const char *p = body; *p;) {
+        const char *e = strchr(p, '\n');
+        size_t l = e ? (size_t)(e - p) : strlen(p);
+        int k = *p == HTML_IMG_MARK ? atoi(p + 1) : -1;
+        if (k < 0 || (k < n && keep[k])) {
+            if (b.len)
+                sb_putc(&b, '\n');
+            sb_append(&b, p, l);
+        }
+        p += l + (e ? 1 : 0);
+    }
+    return b.s ? sb_take(&b) : xstrdup("");
+}
+
+static int cancelled(const sync_status_t *st);
+
+/* Downloads and stores the pictures of an article's text. The first one
+ * becomes the article's picture if it has none; a lead picture is dropped
+ * when the article already has one (it is usually the same). Updates
+ * *body (markers of unusable pictures removed) and *has_image. Returns -1
+ * if a download failed, else 0. */
+static int fetch_inline_images(const char *id, char **body, char **urls, int n, int *has_image,
+                               const char *hero_url, sync_status_t *st)
+{
+    if (n <= 0)
+        return 0;
+    unsigned char keep[MAX_INLINE_IMAGES] = {0};
+    int failed = 0;
+    for (int k = 0; k < n && !cancelled(st); k++) {
+        if (hero_url && strcmp(urls[k], hero_url) == 0 && *has_image)
+            continue;
+        int lead = marker_is_lead(*body, k);
+        if (lead && *has_image)
+            continue;
+        http_resp_t r;
+        if (net_get(urls[k], IMAGE_MAX_BYTES, 40, 1, &r)) {
+            failed = 1;
+            continue;
+        }
+        if (!*has_image && img_process(id, (const unsigned char *)r.data, r.len) == 0) {
+            *has_image = 1; /* now the article's picture, shown above the text */
+        } else if (img_process_inline(id, k, (const unsigned char *)r.data, r.len) == 0) {
+            keep[k] = 1;
+        }
+        http_resp_free(&r);
+    }
+    char *nb = drop_markers(*body, keep, n);
+    free(*body);
+    *body = nb;
+    return failed ? -1 : 0;
+}
+
+/* First ~2 lines of text for the list: whitespace collapsed, ~280 bytes. */
+static char *make_summary(const char *body)
+{
+    char *text = html_strip_images(body);
     char *s = xstrndup(text, strlen(text) < 600 ? strlen(text) : 600);
+    free(text);
     for (char *c = s; *c; c++)
         if (*c == '\n')
             *c = ' ';
@@ -380,20 +471,25 @@ static int refresh_source(const source_t *src, sync_status_t *st, int row, sync_
         char *content_txt = it->content ? html_to_text(it->content, strlen(it->content)) : NULL;
         int need_page = !content_txt || utf8_chars(content_txt) < FULL_CONTENT_MIN_CHARS;
         free(content_txt);
-        char *page = NULL, *page_img = NULL;
+        char *page = NULL, *page_img = NULL, *page_url = NULL;
         size_t page_len = 0;
         if (need_page && it->link) {
             http_resp_t pr;
             if (net_get(it->link, PAGE_MAX_BYTES, 40, 0, &pr) == 0) {
                 page = page_to_utf8(&pr, &page_len);
-                page_img = html_find_image(page, page_len, pr.final_url ? pr.final_url : it->link);
+                page_url = xstrdup(pr.final_url ? pr.final_url : it->link);
+                page_img = html_find_image(page, page_len, page_url);
                 http_resp_free(&pr);
             } else {
                 failed = 1;
             }
         }
-        char *body = sync_article_text(it->title, it->content, it->summary, page, page_len);
+        char **iurls = NULL;
+        int ni = 0;
+        char *body = article_text(it->title, it->content, it->summary, page, page_len, 1,
+                                  it->link ? it->link : src->url, page_url, &iurls, &ni);
         free(page);
+        free(page_url);
 
         a.source_url = src->url;
         a.source_name = src->name;
@@ -410,6 +506,11 @@ static int refresh_source(const source_t *src, sync_status_t *st, int row, sync_
         a.has_image = img > 0;
         if (img < 0)
             failed = 1;
+        if (fetch_inline_images(a.id, &body, iurls, ni, &a.has_image, a.image_url, st) < 0)
+            failed = 1;
+        for (int k = 0; k < ni; k++)
+            free(iurls[k]);
+        free(iurls);
         if (store_add_article(&a, body) == 0)
             added++;
         else

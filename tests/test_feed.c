@@ -214,6 +214,51 @@ static void test_article_text(void)
     free(t);
 }
 
+static void test_images(void)
+{
+    const char *h = "<p>Intro paragraph text.</p>"
+                    "<img src='/a.jpg'>"
+                    "<p>Middle</p>"
+                    "<img data-src='b.jpg' src='data:image/gif;base64,R0l'>"
+                    "<img srcset='/s.jpg 320w, /m.jpg 1024w, /l.jpg 4000w'>"
+                    "<img src='/tiny.png' width='16' height='16'>"
+                    "<img src='data:image/png;base64,iVBOR'>"
+                    "<img src='/a.jpg'>" /* again */
+                    "<img srcset='/x1.jpg 1x, /x2.jpg 2x'>"
+                    "<p>End</p>";
+    char *t = html_to_text_imgs(h, strlen(h));
+    char **urls = NULL;
+    int n = html_take_images(&t, "https://site.example/news/1.html", 12, &urls);
+    CHECK(n == 4);
+    if (n == 4) {
+        CHECK_STR(urls[0], "https://site.example/a.jpg");
+        CHECK_STR(urls[1], "https://site.example/news/b.jpg");
+        CHECK_STR(urls[2], "https://site.example/m.jpg");
+        CHECK_STR(urls[3], "https://site.example/x2.jpg");
+    }
+    CHECK_STR(t, "Intro paragraph text.\n\x1E" "0\nMiddle\n\x1E" "1\n\x1E" "2\n\x1E" "3\nEnd");
+    char *plain = html_strip_images(t);
+    CHECK_STR(plain, "Intro paragraph text.\nMiddle\nEnd");
+    CHECK(html_text_chars(t) == html_text_chars(plain));
+    free(plain);
+    for (int i = 0; i < n; i++)
+        free(urls[i]);
+    free(urls);
+    free(t);
+    /* Without _imgs, pictures leave no trace. */
+    t = html_to_text(h, strlen(h));
+    CHECK(strchr(t, '\x1E') == NULL);
+    free(t);
+    /* At most max pictures are kept. */
+    t = html_to_text_imgs(h, strlen(h));
+    n = html_take_images(&t, "https://site.example/", 2, &urls);
+    CHECK(n == 2);
+    for (int i = 0; i < n; i++)
+        free(urls[i]);
+    free(urls);
+    free(t);
+}
+
 int main(void)
 {
     test_article_text();
@@ -223,5 +268,6 @@ int main(void)
     test_rdf();
     test_broken_and_encodings();
     test_html();
+    test_images();
     CHECK_DONE();
 }

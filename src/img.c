@@ -126,6 +126,32 @@ static void write_cb(void *ctx, void *data, int size)
     sb_append((strbuf *)ctx, data, (size_t)size);
 }
 
+/* Writes src as a grayscale JPEG fitting max_w x max_h (enlarged at most 2x). */
+static int write_fit(const gray_t *src, int max_w, int max_h, const char *path)
+{
+    double scale = (double)max_w / src->w;
+    if (src->h * scale > max_h)
+        scale = (double)max_h / src->h;
+    if (scale > 2.0)
+        scale = 2.0;
+    int hw = (int)(src->w * scale + 0.5), hh = (int)(src->h * scale + 0.5);
+    if (hw <= 0 || hh <= 0)
+        return -1;
+    gray_t out = {hw, hh, malloc((size_t)hw * hh)};
+    if (!out.px)
+        return -1;
+    scale_rect(src, 0, 0, src->w, src->h, out.px, hw, hh);
+    auto_levels(&out);
+    strbuf b;
+    sb_init(&b);
+    int rc = -1;
+    if (stbi_write_jpg_to_func(write_cb, &b, hw, hh, 1, out.px, 82))
+        rc = file_write(path, b.s, b.len);
+    sb_free(&b);
+    free(out.px);
+    return rc;
+}
+
 int img_process(const char *id, const unsigned char *data, size_t len)
 {
     int w, h, comp;
@@ -161,32 +187,30 @@ int img_process(const char *id, const unsigned char *data, size_t len)
         rc = -1;
     }
 
-    /* Hero: fit inside the maximum box, never enlarged more than 2x. */
-    double scale = (double)IMG_HERO_MAX_W / w;
-    if (h * scale > IMG_HERO_MAX_H)
-        scale = (double)IMG_HERO_MAX_H / h;
-    if (scale > 2.0)
-        scale = 2.0;
-    int hw = (int)(w * scale + 0.5), hh = (int)(h * scale + 0.5);
-    gray_t hero = {hw, hh, malloc((size_t)hw * hh)};
-    if (hero.px && hw > 0 && hh > 0) {
-        scale_rect(&src, 0, 0, w, h, hero.px, hw, hh);
-        auto_levels(&hero);
-        strbuf b;
-        sb_init(&b);
-        if (stbi_write_jpg_to_func(write_cb, &b, hw, hh, 1, hero.px, 82)) {
-            store_image_path(path, sizeof(path), id, ".jpg");
-            rc |= file_write(path, b.s, b.len);
-        } else {
-            rc = -1;
-        }
-        sb_free(&b);
-    } else {
-        rc = -1;
-    }
-    free(hero.px);
+    store_image_path(path, sizeof(path), id, ".jpg");
+    rc |= write_fit(&src, IMG_HERO_MAX_W, IMG_HERO_MAX_H, path);
     stbi_image_free(px);
     return rc ? -1 : 0;
+}
+
+int img_process_inline(const char *id, int k, const unsigned char *data, size_t len)
+{
+    int w, h, comp;
+    if (len > 0x7fffffff)
+        return -1;
+    unsigned char *px = stbi_load_from_memory(data, (int)len, &w, &h, &comp, 1);
+    if (!px)
+        return -1;
+    gray_t src = {w, h, px};
+    int rc = -1;
+    if (w >= 100 && h >= 80) { /* smaller ones are icons, buttons, pixels */
+        char path[1024], suffix[16];
+        snprintf(suffix, sizeof(suffix), "_%d.jpg", k);
+        store_image_path(path, sizeof(path), id, suffix);
+        rc = write_fit(&src, IMG_INLINE_MAX_W, IMG_INLINE_MAX_H, path);
+    }
+    stbi_image_free(px);
+    return rc;
 }
 
 int img_load_thumb(const char *id, gray_t *out)
@@ -219,10 +243,53 @@ int img_load_thumb(const char *id, gray_t *out)
     return 0;
 }
 
+static int load_jpg(const char *path, gray_t *out);
+
+int img_inline_size(const char *id, int k, int *w, int *h)
+{
+    char path[1024], suffix[16];
+    snprintf(suffix, sizeof(suffix), "_%d.jpg", k);
+    store_image_path(path, sizeof(path), id, suffix);
+    size_t len;
+    unsigned char *d = (unsigned char *)file_read(path, &len);
+    if (!d)
+        return -1;
+    int comp, ok = len < 0x7fffffff && stbi_info_from_memory(d, (int)len, w, h, &comp);
+    free(d);
+    return ok ? 0 : -1;
+}
+
+int img_resize(const gray_t *src, int w, int h, gray_t *out)
+{
+    memset(out, 0, sizeof(*out));
+    if (w <= 0 || h <= 0 || !src->px)
+        return -1;
+    out->px = malloc((size_t)w * h);
+    if (!out->px)
+        return -1;
+    scale_rect(src, 0, 0, src->w, src->h, out->px, w, h);
+    out->w = w;
+    out->h = h;
+    return 0;
+}
+
 int img_load_hero(const char *id, gray_t *out)
 {
     char path[1024];
     store_image_path(path, sizeof(path), id, ".jpg");
+    return load_jpg(path, out);
+}
+
+int img_load_inline(const char *id, int k, gray_t *out)
+{
+    char path[1024], suffix[16];
+    snprintf(suffix, sizeof(suffix), "_%d.jpg", k);
+    store_image_path(path, sizeof(path), id, suffix);
+    return load_jpg(path, out);
+}
+
+static int load_jpg(const char *path, gray_t *out)
+{
     size_t len;
     unsigned char *d = (unsigned char *)file_read(path, &len);
     memset(out, 0, sizeof(*out));

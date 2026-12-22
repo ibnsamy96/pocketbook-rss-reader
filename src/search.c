@@ -1,5 +1,6 @@
 #include "search.h"
 
+#include "html.h"
 #include "store.h"
 #include "util.h"
 
@@ -115,7 +116,9 @@ int search_articles(const char *query, int **out)
         int hit = contains(a->title, q) || contains(a->summary, q);
         if (!hit) { /* the full text is read only when needed */
             char *body = store_load_body(a->id);
-            hit = contains(body, q);
+            char *text = body ? html_strip_images(body) : NULL; /* picture markers are not text */
+            hit = contains(text, q);
+            free(text);
             free(body);
         }
         if (hit)

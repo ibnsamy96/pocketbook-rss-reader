@@ -11,12 +11,29 @@
 
 #define MAX_PAGES 512
 
+/* The body is a list of blocks: text (a layout) or a picture. Pages are runs
+ * of rows: one row per text line or per picture. */
+typedef struct {
+    text_layout_t *text; /* NULL for a picture */
+    int img;             /* picture number (images/<id>_<img>.jpg) */
+    int w, h;            /* picture size on screen */
+} block_t;
+
+typedef struct {
+    int block;
+    int line; /* text line, unused for pictures */
+} row_t;
+
 static int index_;
-static text_layout_t *title_l, *body_l;
+static text_layout_t *title_l;
 static gray_t hero;
+static block_t *blocks;
+static int nblocks;
+static row_t *rows;
+static int nrows;
 static int page, npages;
-static int page_first[MAX_PAGES]; /* first body line of each page */
-static int page_count[MAX_PAGES]; /* body lines on each page */
+static int page_first[MAX_PAGES]; /* first row of each page */
+static int page_count[MAX_PAGES]; /* rows on each page */
 static int header_block_h;        /* height of image + title + meta on page 1 */
 static char meta[512];
 static int meta_rtl;
@@ -26,6 +43,7 @@ void article_set_index(int index) { index_ = index; }
 static int margin(void) { return px(56); }
 static int content_top(void) { return px(116) + px(36); }
 static int content_bottom(void) { return ui_H - px(56); }
+static int block_gap(void) { return px(36); }
 /* "Finished reading?" box at the end of the text. */
 static int finish_h(void) { return px(150); }
 static int finish_gap(void) { return px(40); }
@@ -34,9 +52,88 @@ static int finish_page; /* page that shows the box */
 static void release(void)
 {
     text_layout_free(title_l);
-    text_layout_free(body_l);
-    title_l = body_l = NULL;
+    title_l = NULL;
+    for (int i = 0; i < nblocks; i++)
+        text_layout_free(blocks[i].text);
+    free(blocks);
+    blocks = NULL;
+    nblocks = 0;
+    free(rows);
+    rows = NULL;
+    nrows = 0;
     img_free(&hero);
+}
+
+static void add_block(block_t b)
+{
+    block_t *nb = realloc(blocks, sizeof(block_t) * (size_t)(nblocks + 1));
+    if (!nb) {
+        text_layout_free(b.text);
+        return;
+    }
+    blocks = nb;
+    blocks[nblocks++] = b;
+}
+
+static void add_text_block(const char *text, size_t len, int cw)
+{
+    if (!len)
+        return;
+    char *t = malloc(len + 1);
+    if (!t)
+        return;
+    memcpy(t, text, len);
+    t[len] = 0;
+    text_layout_t *l = text_layout(t, FS.body, TFONT_REGULAR, cw, 0, TDIR_AUTO, 108);
+    free(t);
+    if (!l)
+        return;
+    text_layout_set_paragraph_gap(l, px(26));
+    add_block((block_t){l, 0, 0, 0});
+}
+
+/* Splits the body at picture markers into text and picture blocks. */
+static void build_blocks(const char *id, const char *body, int cw)
+{
+    const int page_h = content_bottom() - content_top();
+    const char *run = body; /* start of the pending text */
+    for (const char *p = body; *p;) {
+        const char *e = strchr(p, '\n');
+        const char *next = e ? e + 1 : p + strlen(p);
+        if (*p == '\x1E') {
+            add_text_block(run, (size_t)(p > run ? p - run - (p[-1] == '\n') : 0), cw);
+            run = next;
+            int k = atoi(p + 1), w, h;
+            if (img_inline_size(id, k, &w, &h) == 0 && w > 0 && h > 0) {
+                /* Fit the column, and a whole page. */
+                if (w > cw) {
+                    h = (int)((long long)h * cw / w);
+                    w = cw;
+                }
+                if (h > page_h) {
+                    w = (int)((long long)w * page_h / h);
+                    h = page_h;
+                }
+                if (w > 0 && h > 0)
+                    add_block((block_t){NULL, k, w, h});
+            }
+        }
+        p = next;
+    }
+    add_text_block(run, strlen(run), cw);
+}
+
+/* Height a row adds to a page: first says it starts the page. */
+static int row_height(int r, int first)
+{
+    const block_t *b = &blocks[rows[r].block];
+    int new_block = r == 0 || rows[r - 1].block != rows[r].block;
+    int gap = first || !new_block ? 0 : block_gap();
+    if (!b->text)
+        return gap + b->h;
+    if (first || new_block)
+        return gap + text_layout_height(b->text, rows[r].line, 1);
+    return text_layout_line_height(b->text, rows[r].line);
 }
 
 static void build(void)
@@ -57,14 +154,22 @@ static void build(void)
     format_meta(a->source_name, a->date ? a->date : a->fetched, meta_rtl, meta, sizeof(meta));
 
     char *body = store_load_body(a->id);
-    if (!body || !*body) {
-        free(body);
-        body = strdup(tr(S_NO_TEXT));
-    }
-    body_l = text_layout(body, FS.body, TFONT_REGULAR, cw, 0, TDIR_AUTO, 108);
+    if (body)
+        build_blocks(a->id, body, cw);
     free(body);
-    if (body_l)
-        text_layout_set_paragraph_gap(body_l, px(26));
+    if (nblocks == 0)
+        add_text_block(tr(S_NO_TEXT), strlen(tr(S_NO_TEXT)), cw);
+
+    /* One row per text line or picture. */
+    int total = 0;
+    for (int i = 0; i < nblocks; i++)
+        total += blocks[i].text ? text_layout_lines(blocks[i].text) : 1;
+    rows = calloc(total ? (size_t)total : 1, sizeof(row_t));
+    for (int i = 0; rows && i < nblocks; i++) {
+        int n = blocks[i].text ? text_layout_lines(blocks[i].text) : 1;
+        for (int l = 0; l < n; l++)
+            rows[nrows++] = (row_t){i, l};
+    }
 
     /* Page 1 starts with the image, title and meta line. */
     header_block_h = 0;
@@ -74,47 +179,74 @@ static void build(void)
         header_block_h += text_layout_height(title_l, 0, text_layout_lines(title_l)) + px(14);
     header_block_h += text_line_height(FS.meta) + px(26) + px(3) + px(30);
 
-    /* Paginate the body by line heights. */
+    /* Paginate by row heights; a picture that does not fit moves on. */
     npages = 0;
-    int nl = text_layout_lines(body_l);
-    int line = 0;
+    int r = 0, last_used = 0;
     while (npages < MAX_PAGES) {
         int avail = content_bottom() - content_top() - (npages == 0 ? header_block_h : 0);
-        int start = line, h = 0;
-        while (line < nl) {
-            int lh = line == start ? text_layout_height(body_l, line, 1) : text_layout_line_height(body_l, line);
-            if (h + lh > avail)
+        int start = r, h = 0;
+        while (r < nrows) {
+            int rh = row_height(r, r == start);
+            if (h + rh > avail)
                 break;
-            h += lh;
-            line++;
+            h += rh;
+            r++;
         }
-        if (line == start && line < nl && npages > 0)
-            line++; /* a line taller than a page: never loop forever */
+        if (r == start && r < nrows && npages > 0) {
+            h += row_height(r, 1);
+            r++; /* taller than a page: never loop forever */
+        }
         page_first[npages] = start;
-        page_count[npages] = line - start;
+        page_count[npages] = r - start;
+        last_used = h + (npages == 0 ? header_block_h : 0);
         npages++;
-        if (line >= nl)
+        if (r >= nrows)
             break;
     }
     if (npages == 0)
         npages = 1;
 
-    /* Room for the end box after the last line, or a page of its own. */
-    {
-        int last = npages - 1;
-        int used = (last == 0 ? header_block_h : 0);
-        if (body_l && page_count[last] > 0)
-            used += text_layout_height(body_l, page_first[last], page_count[last]);
-        int avail = content_bottom() - content_top();
-        if (used + finish_gap() + finish_h() <= avail || npages >= MAX_PAGES) {
-            finish_page = last;
-        } else {
-            page_first[npages] = nl;
-            page_count[npages] = 0;
-            finish_page = npages++;
-        }
+    /* Room for the end box after the last row, or a page of its own. */
+    if (last_used + finish_gap() + finish_h() <= content_bottom() - content_top() || npages >= MAX_PAGES) {
+        finish_page = npages - 1;
+    } else {
+        page_first[npages] = nrows;
+        page_count[npages] = 0;
+        finish_page = npages++;
     }
     page = 0;
+}
+
+/* Draws the rows of a page from y; returns the y after them. */
+static int draw_rows(int first, int count, int y)
+{
+    const int m = margin(), cw = ui_W - 2 * m;
+    const article_t *a = store_article(index_);
+    for (int r = first; r < first + count;) {
+        const block_t *b = &blocks[rows[r].block];
+        if (r > first)
+            y += block_gap(); /* rows of one block are drawn together */
+        if (!b->text) {
+            gray_t g, s;
+            if (a && img_load_inline(a->id, b->img, &g) == 0) {
+                if ((g.w != b->w || g.h != b->h) && img_resize(&g, b->w, b->h, &s) == 0) {
+                    img_free(&g);
+                    g = s;
+                }
+                draw_gray(m + (cw - g.w) / 2, y, g.w, g.h, g.px);
+                img_free(&g);
+            }
+            y += b->h;
+            r++;
+            continue;
+        }
+        int n = 0;
+        while (r + n < first + count && rows[r + n].block == rows[r].block)
+            n++;
+        y = text_draw(b->text, rows[r].line, n, m, y, cw, TALIGN_START, GFX_BLACK);
+        r += n;
+    }
+    return y;
 }
 
 static void enter(void)
@@ -185,8 +317,8 @@ static void draw(void)
         gfx_hline(m, y, cw, px(3), GFX_BLACK);
         y += px(3) + px(30);
     }
-    if (body_l && page < npages && page_count[page] > 0)
-        y = text_draw(body_l, page_first[page], page_count[page], m, y, cw, TALIGN_START, GFX_BLACK);
+    if (page < npages && page_count[page] > 0)
+        y = draw_rows(page_first[page], page_count[page], y);
 
     /* Tap zones: the start third goes back a page, the end third forward. */
     int zone_y = px(116), zone_h = ui_H - zone_y, zw = ui_W / 3;

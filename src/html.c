@@ -289,6 +289,7 @@ enum { C_BODY = 0, C_ARTICLE, C_MAIN, C_COUNT }; /* container kinds, by priority
 typedef struct {
     char *text;
     int ids[C_COUNT];
+    int is_image; /* an image marker paragraph: HTML_IMG_MARK + URL */
 } para_t;
 
 typedef struct {
@@ -303,6 +304,7 @@ typedef struct {
     int cdepth[C_COUNT];
     char ctag[C_COUNT][16];
     int no_junk_filter; /* retry mode: keep elements with junk-looking classes */
+    int keep_images;    /* add a marker paragraph for each <img> */
 } conv_t;
 
 static void flush_para(conv_t *c)
@@ -330,7 +332,93 @@ static void flush_para(conv_t *c)
     }
     c->paras[c->n].text = t;
     memcpy(c->paras[c->n].ids, c->cid, sizeof(c->cid));
+    c->paras[c->n].is_image = 0;
     c->n++;
+}
+
+/* Best image URL of an <img>: from srcset, the widest entry up to 1280px
+ * (or the narrowest if all are wider); else a lazy-loading attribute, else
+ * src. Returns malloc'd or NULL. */
+static char *img_tag_url(const tag_t *t)
+{
+    char *best = NULL;
+    int best_w = 0;
+    static const char *const sets[] = {"data-srcset", "srcset", NULL};
+    for (int a = 0; sets[a] && !best; a++) {
+        char *ss = get_attr(t, sets[a]);
+        if (!ss)
+            continue;
+        /* "url 640w, url 1280w"; density descriptors ("2x") count as 600px each. */
+        for (char *p = ss; *p;) {
+            while (*p == ',' || isspace((unsigned char)*p))
+                p++;
+            char *u = p;
+            while (*p && !isspace((unsigned char)*p) && *p != ',')
+                p++;
+            size_t ul = (size_t)(p - u);
+            while (*p && isspace((unsigned char)*p))
+                p++;
+            int w = 1;
+            if (isdigit((unsigned char)*p)) {
+                char *d;
+                double v = strtod(p, &d);
+                w = *d == 'x' ? (int)(v * 600) : (int)v;
+            }
+            while (*p && *p != ',')
+                p++;
+            if (!ul || strncmp(u, "data:", 5) == 0)
+                continue;
+            int better = !best || (w <= 1280 ? (best_w > 1280 || w > best_w) : (best_w > 1280 && w < best_w));
+            if (better) {
+                free(best);
+                best = xstrndup(u, ul);
+                best_w = w;
+            }
+        }
+        free(ss);
+    }
+    static const char *const srcs[] = {"data-src", "data-lazy-src", "data-original", "src", NULL};
+    for (int a = 0; srcs[a] && !best; a++) {
+        char *u = get_attr(t, srcs[a]);
+        if (u && *u && strncmp(u, "data:", 5) != 0)
+            best = u;
+        else
+            free(u);
+    }
+    return best;
+}
+
+static int image_url_ok(const char *u);
+
+/* Adds a marker paragraph for an image inside the text. */
+static void add_image(conv_t *c, const tag_t *t)
+{
+    char *w = get_attr(t, "width"), *h = get_attr(t, "height");
+    int tiny = (w && atoi(w) > 0 && atoi(w) < 100) || (h && atoi(h) > 0 && atoi(h) < 100);
+    free(w);
+    free(h);
+    char *u = tiny ? NULL : img_tag_url(t);
+    if (u)
+        str_trim(u);
+    if (!u || !image_url_ok(u) || strchr(u, '\n')) {
+        free(u);
+        return;
+    }
+    flush_para(c);
+    for (int i = 0; i < c->n; i++) /* the same picture twice: keep the first */
+        if (c->paras[i].is_image && strcmp(c->paras[i].text + 1, u) == 0) {
+            free(u);
+            return;
+        }
+    strbuf b;
+    sb_init(&b);
+    sb_putc(&b, HTML_IMG_MARK);
+    sb_puts(&b, u);
+    free(u);
+    sb_append(&c->cur, b.s, b.len);
+    sb_free(&b);
+    flush_para(c);
+    c->paras[c->n - 1].is_image = 1;
 }
 
 static void add_text(conv_t *c, const char *p, const char *end)
@@ -478,8 +566,11 @@ static void convert(conv_t *c, const char *html, size_t len)
             flush_para(c);
             if (!t.closing && strcmp(t.name, "li") == 0)
                 c->list_item = 1;
-        } else if (strcmp(t.name, "img") == 0) {
-            c->pending_space = 1;
+        } else if (strcmp(t.name, "img") == 0 && !t.closing) {
+            if (c->keep_images)
+                add_image(c, &t);
+            else
+                c->pending_space = 1;
         }
     }
     flush_para(c);
@@ -492,7 +583,7 @@ static char *join(conv_t *c, int kind, int id, int min_chars)
     for (int i = 0; i < c->n; i++) {
         if (kind >= 0 && c->paras[i].ids[kind] != id)
             continue;
-        if (min_chars) {
+        if (min_chars && !c->paras[i].is_image) {
             /* Count characters, not bytes, so Arabic is not penalized. */
             int chars = 0;
             for (const unsigned char *s = (unsigned char *)c->paras[i].text; *s; s++)
@@ -515,21 +606,26 @@ static void conv_free(conv_t *c)
     sb_free(&c->cur);
 }
 
-char *html_to_text(const char *html, size_t len)
+static char *to_text(const char *html, size_t len, int keep_images)
 {
     conv_t c;
     memset(&c, 0, sizeof(c));
+    c.keep_images = keep_images;
     convert(&c, html ? html : "", html ? len : 0);
     char *r = join(&c, -1, 0, 0);
     conv_free(&c);
     return r;
 }
 
-static char *extract(const char *html, size_t len, int no_junk_filter)
+char *html_to_text(const char *html, size_t len) { return to_text(html, len, 0); }
+char *html_to_text_imgs(const char *html, size_t len) { return to_text(html, len, 1); }
+
+static char *extract(const char *html, size_t len, int no_junk_filter, int keep_images)
 {
     conv_t c;
     memset(&c, 0, sizeof(c));
     c.no_junk_filter = no_junk_filter;
+    c.keep_images = keep_images;
     convert(&c, html ? html : "", html ? len : 0);
 
     /* For each container kind (by priority), find the instance with the most
@@ -544,7 +640,7 @@ static char *extract(const char *html, size_t len, int no_junk_filter)
                 continue; /* count each instance once, from its first paragraph */
             size_t total = 0;
             for (int j = i; j < c.n; j++)
-                if (c.paras[j].ids[k] == id)
+                if (c.paras[j].ids[k] == id && !c.paras[j].is_image)
                     total += strlen(c.paras[j].text);
             if (total > best_len) {
                 best_len = total;
@@ -560,13 +656,13 @@ static char *extract(const char *html, size_t len, int no_junk_filter)
     return r;
 }
 
-char *html_extract_article(const char *html, size_t len)
+static char *extract_article(const char *html, size_t len, int keep_images)
 {
-    char *r = extract(html, len, 0);
-    if (r && strlen(r) < 200) {
+    char *r = extract(html, len, 0, keep_images);
+    if (r && html_text_chars(r) < 200) {
         /* Probably a page-wide wrapper was mistaken for boilerplate. */
-        char *r2 = extract(html, len, 1);
-        if (r2 && strlen(r2) > strlen(r)) {
+        char *r2 = extract(html, len, 1, keep_images);
+        if (r2 && html_text_chars(r2) > html_text_chars(r)) {
             free(r);
             return r2;
         }
@@ -586,6 +682,79 @@ static int image_url_ok(const char *u)
         if (strstr(u, bad[i]))
             return 0;
     return 1;
+}
+
+char *html_extract_article(const char *html, size_t len) { return extract_article(html, len, 0); }
+char *html_extract_article_imgs(const char *html, size_t len) { return extract_article(html, len, 1); }
+
+int html_text_chars(const char *text)
+{
+    int n = 0;
+    for (const char *p = text; p && *p;) {
+        const char *e = strchr(p, '\n');
+        size_t l = e ? (size_t)(e - p) : strlen(p);
+        if (*p != HTML_IMG_MARK)
+            for (size_t k = 0; k < l; k++)
+                n += ((unsigned char)p[k] & 0xC0) != 0x80;
+        p += l + (e ? 1 : 0);
+    }
+    return n;
+}
+
+char *html_strip_images(const char *text)
+{
+    strbuf b;
+    sb_init(&b);
+    for (const char *p = text ? text : ""; *p;) {
+        const char *e = strchr(p, '\n');
+        size_t l = e ? (size_t)(e - p) : strlen(p);
+        if (*p != HTML_IMG_MARK && l) {
+            if (b.len)
+                sb_putc(&b, '\n');
+            sb_append(&b, p, l);
+        }
+        p += l + (e ? 1 : 0);
+    }
+    return b.s ? sb_take(&b) : xstrdup("");
+}
+
+int html_take_images(char **text, const char *base, int max, char ***urls_out)
+{
+    char **urls = calloc((size_t)(max > 0 ? max : 1), sizeof(char *));
+    int n = 0;
+    strbuf b;
+    sb_init(&b);
+    for (const char *p = *text ? *text : ""; *p;) {
+        const char *e = strchr(p, '\n');
+        size_t l = e ? (size_t)(e - p) : strlen(p);
+        if (*p == HTML_IMG_MARK) {
+            char *raw = xstrndup(p + 1, l - 1);
+            char *abs = raw ? url_resolve(base, raw) : NULL;
+            free(raw);
+            int dup = 0;
+            for (int k = 0; abs && k < n && !dup; k++)
+                dup = strcmp(urls[k], abs) == 0;
+            if (urls && abs && !dup && n < max && url_is_valid(abs)) {
+                char mark[16];
+                snprintf(mark, sizeof(mark), "%c%d", HTML_IMG_MARK, n);
+                if (b.len)
+                    sb_putc(&b, '\n');
+                sb_puts(&b, mark);
+                urls[n++] = abs;
+            } else {
+                free(abs);
+            }
+        } else if (l) {
+            if (b.len)
+                sb_putc(&b, '\n');
+            sb_append(&b, p, l);
+        }
+        p += l + (e ? 1 : 0);
+    }
+    free(*text);
+    *text = b.s ? sb_take(&b) : xstrdup("");
+    *urls_out = urls;
+    return n;
 }
 
 char *html_find_image(const char *html, size_t len, const char *base)

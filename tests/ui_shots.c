@@ -4,6 +4,8 @@
 #include "fonts.h"
 #include "gfx.h"
 #include "icons.h"
+#include "img.h"
+#include "util.h"
 #include "net.h"
 #include "platform.h"
 #include "store.h"
@@ -70,6 +72,50 @@ static int find_article(int want_rtl)
             return i;
     }
     return 0;
+}
+
+/* An Arabic article with pictures inside its text (made from the pictures
+ * of two downloaded articles). Returns its index, or -1. */
+static int make_picture_article(void)
+{
+    int src[2] = {find_article(1), find_article(0)};
+    char path[1024];
+    article_t a;
+    memset(&a, 0, sizeof(a));
+    hash_hex("ui_shots pictures", a.id);
+    if (store_find_article(a.id) >= 0)
+        return store_find_article(a.id);
+    for (int k = 0; k < 2; k++) {
+        const article_t *s = store_article(src[k]);
+        if (!s || !s->has_image)
+            return -1;
+        store_image_path(path, sizeof(path), s->id, ".jpg");
+        size_t len;
+        char *d = file_read(path, &len);
+        if (!d || img_process_inline(a.id, k, (const unsigned char *)d, len) != 0) {
+            free(d);
+            return -1;
+        }
+        free(d);
+    }
+    a.source_url = store_article(src[0])->source_url;
+    a.source_name = store_article(src[0])->source_name;
+    a.title = "صور داخل نص المقال";
+    a.link = "https://example.com/pictures";
+    a.summary = "مقال تجريبي يحتوي على صور بين فقراته.";
+    a.date = store_article(src[0])->date;
+    const char *body = "تظهر الصور في أماكنها بين فقرات المقال، كما في الصفحة الأصلية. "
+                       "هذه فقرة أولى قصيرة قبل الصورة الأولى.\n"
+                       "\x1E" "0\n"
+                       "وهذه فقرة ثانية بعد الصورة الأولى. إذا لم تتسع الصورة في بقية الصفحة، "
+                       "تنتقل إلى الصفحة التالية كاملة، ولا تُقطع أبداً. "
+                       "يمكن قراءة المقال كله دون اتصال، لأن الصور تُحفظ على الجهاز مع النص.\n"
+                       "\x1E" "1\n"
+                       "والفقرة الأخيرة بعد الصورة الثانية.";
+    if (store_add_article(&a, body) != 0)
+        return -1;
+    store_save_index();
+    return store_find_article(a.id);
 }
 
 /* The refresh overlay in every state, from a staged status table. */
@@ -154,6 +200,16 @@ static void run(lang_t lang)
     ui_go_back();
     ui_open_article(en);
     shot("article_en_p1");
+    int pic = make_picture_article();
+    if (pic >= 0) {
+        ui_go_back();
+        ui_open_article(pic);
+        shot("article_pictures_p1");
+        screen_article.page(1);
+        shot("article_pictures_p2");
+        ui_go_back();
+        ui_open_article(find_article(0));
+    }
     /* Last page: the "Finished reading?" box, then marked as read. */
     for (int i = 0; i < 40; i++)
         screen_article.page(1);
