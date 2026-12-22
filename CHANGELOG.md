@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 - 2026-12-22
+
+- A short guide on first start. See it again in Settings → How to use.
+- A "What's new" screen the first time you open the app after an update.
+- Downloaded articles no longer appear in the reader's Library. Settings → Device Library shows them there again.
+
 ## 1.0.1 - 2026-12-22
 
 - Updates now show a progress bar while downloading (in MB) and while installing.
