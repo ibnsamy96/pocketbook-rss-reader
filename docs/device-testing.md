@@ -41,8 +41,9 @@
     (ايران finds إيران). Open a result and go back.
 16. **Share**: open an article, tap Share, and scan the QR code with a phone camera.
 17. **Export PDF**: from Share, try each template and color and a different font; the
-    preview follows. Export, open the PDF from the reader's library (`Articles`
-    folder), and check Arabic is joined and right to left and the pictures are there.
+    preview follows. Export, tap **Open** in the "Saved" message, and check Arabic is
+    joined and right to left and the pictures are there. After a restart, the file
+    should also be in the Library (`Articles` folder).
     Copy the file to a computer and check the text can be selected and searched.
 
 ## Debugging

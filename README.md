@@ -153,9 +153,11 @@ without Wi-Fi.
 ### Export as PDF
 
 **Share → Export PDF** saves the article as a PDF file in the **`Articles`** folder of
-the reader's main folder (`/mnt/ext1/Articles`). The reader's library shows it like any
-other book, and you can copy it to a computer over USB. Files are named
-`<date> <title>.pdf`, and an existing file is never overwritten.
+the reader's main folder (`/mnt/ext1/Articles`). Files are named `<date> <title>.pdf`,
+and an existing file is never overwritten. When the export is done, tap **Open** to read
+the PDF straight away. The reader's Library may only list the new file after the reader
+restarts, or after you connect it to a computer and unplug it. You can also copy the file
+to a computer over USB.
 
 - **Template**:
   - **E-reader**: a small page the shape of the reader's screen;

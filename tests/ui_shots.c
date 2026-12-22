@@ -50,6 +50,7 @@ void platform_timer(int ms, void (*cb)(void))
 
 static const char *storage_root = ".";
 const char *platform_storage_root(void) { return storage_root; }
+int platform_open_file(const char *path) { (void)path; return 0; }
 void platform_exit(void) { exit_requested = 1; }
 
 static const char *out_dir;

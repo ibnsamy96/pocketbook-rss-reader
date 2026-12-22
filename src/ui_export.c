@@ -4,6 +4,7 @@
 #include "fonts.h"
 #include "store.h"
 #include "ui_internal.h"
+#include "platform.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -151,23 +152,32 @@ static void draw(void)
     draw_button(m, bar_y + px(16), ui_W - 2 * m, bar_h - px(32), tr(S_EXPORT_BTN), BTN_FILLED, ACT_PDF_EXPORT, 0);
 }
 
+static char saved_path[1500];
+
+static void open_saved(int yes, void *ud)
+{
+    (void)ud;
+    if (yes && platform_open_file(saved_path) != 0)
+        ui_message(tr(S_PDF_OPEN_FAILED));
+}
+
 static void do_export(void)
 {
     ui_progress(tr(S_EXPORT_PDF), tr(S_EXPORTING), 0, 0);
-    char path[1500];
-    int rc = export_pdf(index_, store_pdf_template(), store_pdf_theme(), pdf_font(), path, sizeof(path));
+    int rc = export_pdf(index_, store_pdf_template(), store_pdf_theme(), pdf_font(), saved_path, sizeof(saved_path));
     if (rc < 0) {
         ui_message(tr(S_PDF_FAILED));
         return;
     }
-    const char *name = strrchr(path, '/');
+    const char *name = strrchr(saved_path, '/');
     char msg[2048];
-    snprintf(msg, sizeof(msg), tr(S_PDF_SAVED), name ? name + 1 : path);
-    if (rc == 1) {
-        size_t l = strlen(msg);
-        snprintf(msg + l, sizeof(msg) - l, "\n\n%s", tr(S_PDF_FONT_FALLBACK));
-    }
-    ui_message(msg);
+    snprintf(msg, sizeof(msg), tr(S_PDF_SAVED), name ? name + 1 : saved_path);
+    size_t l = strlen(msg);
+    if (rc == 1)
+        l += snprintf(msg + l, sizeof(msg) - l, "\n\n%s", tr(S_PDF_FONT_FALLBACK));
+    if (l < sizeof(msg))
+        snprintf(msg + l, sizeof(msg) - l, "\n\n%s", tr(S_PDF_LIBRARY_NOTE));
+    ui_choice(msg, tr(S_CLOSE), tr(S_PDF_OPEN), open_saved, NULL);
 }
 
 static void action(action_t a, int param)

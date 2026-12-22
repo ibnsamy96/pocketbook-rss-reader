@@ -116,6 +116,8 @@ void platform_timer(int ms, void (*cb)(void))
     SetHardTimer("rssreader_tick", timer_proc, ms);
 }
 
+int platform_open_file(const char *path) { return OpenBook(path, "", 0) >= 0 ? 0 : -1; }
+
 void platform_exit(void) { CloseApp(); }
 
 const char *platform_storage_root(void) { return "/mnt/ext1"; }

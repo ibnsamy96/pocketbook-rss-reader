@@ -315,6 +315,7 @@ static struct {
     dlg_type type;
     char *text;
     char *yes;
+    char *no; /* NULL: Cancel */
     confirm_fn fn;
     void *ud;
 } dlg;
@@ -344,7 +345,7 @@ static void draw_dialog(void)
         draw_button((ui_W - bw) / 2, by, bw, bh, tr(S_OK), BTN_FILLED, ACT_DIALOG_OK, 0);
     } else {
         int gap = px(32), bw = (w - 2 * pad - gap) / 2;
-        draw_button(m + pad, by, bw, bh, tr(S_CANCEL), BTN_OUTLINE, ACT_DIALOG_CANCEL, 0);
+        draw_button(m + pad, by, bw, bh, dlg.no ? dlg.no : tr(S_CANCEL), BTN_OUTLINE, ACT_DIALOG_CANCEL, 0);
         draw_button(m + pad + bw + gap, by, bw, bh, dlg.yes, BTN_FILLED, ACT_DIALOG_OK, 0);
     }
 }
@@ -353,6 +354,7 @@ static void dlg_free(void)
 {
     free(dlg.text);
     free(dlg.yes);
+    free(dlg.no);
     memset(&dlg, 0, sizeof(dlg));
 }
 
@@ -372,6 +374,13 @@ void ui_confirm(const char *text, const char *yes_label, confirm_fn fn, void *ud
     dlg.yes = xstrdup(yes_label);
     dlg.fn = fn;
     dlg.ud = ud;
+    ui_refresh_screen(0);
+}
+
+void ui_choice(const char *text, const char *no_label, const char *yes_label, confirm_fn fn, void *ud)
+{
+    ui_confirm(text, yes_label, fn, ud);
+    dlg.no = xstrdup(no_label);
     ui_refresh_screen(0);
 }
 

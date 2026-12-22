@@ -564,8 +564,13 @@ int pdf_save(pdf_t *p, const char *path, const char *title)
     fprintf(w.f, "trailer\n<< /Size %d /Root %d 0 R /Info %d 0 R >>\nstartxref\n%ld\n%%%%EOF\n", w.nobj + 1, catalog,
             info, xref);
     int rc = w.err || ferror(w.f) ? -1 : 0;
+    /* Put the file on the storage now: the reader may be switched off, or
+     * plugged into a PC, right after the export. */
+    if (fflush(w.f) || fsync(fileno(w.f)))
+        rc = -1;
     if (fclose(w.f))
         rc = -1;
+    sync();
     free(w.offs);
     if (rc)
         unlink(path);

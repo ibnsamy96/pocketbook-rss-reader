@@ -23,6 +23,9 @@ int platform_run_async(void (*fn)(void *ud), void *ud);
 /* Calls cb once, on the UI thread, after about ms milliseconds. */
 void platform_timer(int ms, void (*cb)(void));
 
+/* Opens a document (a PDF) in the reader's own viewer. Returns 0 if started. */
+int platform_open_file(const char *path);
+
 /* Leaves the app. */
 void platform_exit(void);
 

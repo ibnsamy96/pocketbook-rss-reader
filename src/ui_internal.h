@@ -148,6 +148,8 @@ screen_id ui_current(void);
 typedef void (*confirm_fn)(int yes, void *ud);
 void ui_message(const char *text);
 void ui_confirm(const char *text, const char *yes_label, confirm_fn fn, void *ud);
+/* Like ui_confirm, with its own label for the left (no) button. */
+void ui_choice(const char *text, const char *no_label, const char *yes_label, confirm_fn fn, void *ud);
 int ui_dialog_active(void);
 /* Modal progress box, refreshed partially. */
 void ui_progress(const char *title, const char *line, int done, int total);
