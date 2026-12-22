@@ -46,16 +46,20 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 
 | Path | Contents |
 | --- | --- |
-| `settings.json` | language, font (`{"family","regular","bold"}` file paths, absent = default), `sync_files` (`[{"url","last_sync","count"}]`), `pdf` (`{"template","theme","font"}`, font absent = the app's font), deleted synced sources ("ignored") |
+| `settings.json` | language, `library_visible` (0/1), `last_version`, font (`{"family","regular","bold"}` file paths, absent = default), `sync_files` (`[{"url","last_sync","count"}]`), `pdf` (`{"template","theme","font"}`, font absent = the app's font), deleted synced sources ("ignored") |
 | `sources.json` | `{"sources":[{"name","url","sync"}]}`, `sync` = the sources file a source came from |
 | `deleted.json` | tombstones of deleted articles `[{"id","source_url","time"}]`, kept 90 days or until the source is removed |
 | `articles/index.json` | article metadata (with `"read":true`), newest first |
-| `articles/<id>.txt` | article text, paragraphs separated by `\n`; a paragraph `\x1E<k>` stands for picture k |
+| `articles/<id>.rsa` | article text, paragraphs separated by `\n`; a paragraph `\x1E<k>` stands for picture k |
 | `images/<id>.thumb` | 168×168 grayscale list thumbnail (raw, "PBT1" header) |
-| `images/<id>.jpg` | grayscale article picture, at most 960×640 |
-| `images/<id>_<k>.jpg` | grayscale picture k of the text, at most 960×1200 |
+| `images/<id>.rsp` | grayscale article picture (JPEG), at most 960×640 |
+| `images/<id>_<k>.rsp` | grayscale picture k of the text (JPEG), at most 960×1200 |
 | `log.txt` | stderr of the last run |
 
+- Bodies and pictures use the made-up extensions `.rsa` and `.rsp`, so the reader's
+  Library doesn't list them. With **Show downloaded articles in the Library** on, they are
+  `.txt` and `.jpg` instead. `store_apply_library_visibility` renames the files at start
+  and when the setting changes; all paths come from `body_path` and `store_picture_path`.
 - Article ids are the first 16 hex characters of FNV-1a 64 over
   `source_url|guid` (or the link, or the title).
 - After every refresh, `store_prune` keeps the newest 50 articles per source and deletes

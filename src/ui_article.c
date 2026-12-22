@@ -15,7 +15,7 @@
  * of rows: one row per text line or per picture. */
 typedef struct {
     text_layout_t *text; /* NULL for a picture */
-    int img;             /* picture number (images/<id>_<img>.jpg) */
+    int img;             /* picture number (store_picture_path(id, img)) */
     int w, h;            /* picture size on screen */
 } block_t;
 

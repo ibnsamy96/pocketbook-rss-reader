@@ -1,4 +1,4 @@
-/* Settings: interface language, font, sources, version and updates. */
+/* Settings: interface language, font, sources, device Library, version and updates. */
 #include "platform.h"
 #include "store.h"
 #include "ui_internal.h"
@@ -29,7 +29,7 @@ static void draw(void)
     draw_button(m, y, half, bh, tr(S_LANG_NAME_EN), cur == LANG_EN ? BTN_FILLED : BTN_OUTLINE, ACT_LANG, LANG_EN);
     draw_button(m + half - px(3), y, w - half + px(3), bh, tr(S_LANG_NAME_AR), cur == LANG_AR ? BTN_FILLED : BTN_OUTLINE,
                 ACT_LANG, LANG_AR);
-    y += bh + px(70);
+    y += bh + px(56);
 
     /* Font: the current family, drawn in itself. */
     draw_label(tr(S_FONT), y);
@@ -46,7 +46,7 @@ static void draw(void)
         text_draw_simple(fam, FS.button, TFONT_REGULAR, mx(m + px(24), w - cw - px(64)), y + (bh - lh2) / 2,
                          w - cw - px(64), 1, align_start(), GFX_BLACK);
         hit_add(fx, y, w, bh, ACT_FONTS, 0);
-        y += bh + px(70);
+        y += bh + px(56);
     }
 
     /* Sources list. */
@@ -57,7 +57,21 @@ static void draw(void)
     char label[96];
     snprintf(label, sizeof(label), "%s   %s", buf, i18n_rtl() ? "\xE2\x80\xB9" : "\xE2\x80\xBA");
     draw_button(m, y, w, px(104), label, BTN_OUTLINE, ACT_SOURCES, 0);
-    y += px(104) + px(70);
+    y += px(104) + px(56);
+
+    /* Device Library: a checkbox row and a note. */
+    draw_label(tr(S_LIBRARY), y);
+    y += text_line_height(FS.label) + px(18);
+    {
+        int box = px(56), rh = px(80), tw = w - box - px(28);
+        draw_checkbox(mx(m, box), y + (rh - box) / 2, box, store_library_visible());
+        text_draw_simple(tr(S_LIBRARY_SHOW), FS.button, TFONT_REGULAR, mx(m + box + px(28), tw),
+                         y + (rh - text_line_height(FS.button)) / 2, tw, 1, align_start(), GFX_BLACK);
+        hit_add(0, y, ui_W, rh, ACT_LIBRARY_TOGGLE, 0);
+        y += rh + px(6);
+        y += text_draw_simple(tr(S_LIBRARY_NOTE), FS.meta, TFONT_REGULAR, mx(m, w), y, w, 2, align_start(), GFX_DARK);
+        y += px(56);
+    }
 
     /* Version and updates. */
     draw_label(tr(S_UPDATES), y);
@@ -214,6 +228,11 @@ static void action(action_t a, int param)
         break;
     case ACT_CHECK_UPDATES:
         check_updates();
+        break;
+    case ACT_LIBRARY_TOGGLE:
+        store_set_library_visible(!store_library_visible());
+        store_save_settings();
+        ui_refresh_screen(0);
         break;
     default:
         break;

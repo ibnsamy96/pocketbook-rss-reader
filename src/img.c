@@ -187,7 +187,7 @@ int img_process(const char *id, const unsigned char *data, size_t len)
         rc = -1;
     }
 
-    store_image_path(path, sizeof(path), id, ".jpg");
+    store_picture_path(path, sizeof(path), id, -1);
     rc |= write_fit(&src, IMG_HERO_MAX_W, IMG_HERO_MAX_H, path);
     stbi_image_free(px);
     return rc ? -1 : 0;
@@ -204,9 +204,8 @@ int img_process_inline(const char *id, int k, const unsigned char *data, size_t 
     gray_t src = {w, h, px};
     int rc = -1;
     if (w >= 100 && h >= 80) { /* smaller ones are icons, buttons, pixels */
-        char path[1024], suffix[16];
-        snprintf(suffix, sizeof(suffix), "_%d.jpg", k);
-        store_image_path(path, sizeof(path), id, suffix);
+        char path[1024];
+        store_picture_path(path, sizeof(path), id, k);
         rc = write_fit(&src, IMG_INLINE_MAX_W, IMG_INLINE_MAX_H, path);
     }
     stbi_image_free(px);
@@ -247,9 +246,8 @@ static int load_jpg(const char *path, gray_t *out);
 
 int img_inline_size(const char *id, int k, int *w, int *h)
 {
-    char path[1024], suffix[16];
-    snprintf(suffix, sizeof(suffix), "_%d.jpg", k);
-    store_image_path(path, sizeof(path), id, suffix);
+    char path[1024];
+    store_picture_path(path, sizeof(path), id, k);
     size_t len;
     unsigned char *d = (unsigned char *)file_read(path, &len);
     if (!d)
@@ -276,15 +274,14 @@ int img_resize(const gray_t *src, int w, int h, gray_t *out)
 int img_load_hero(const char *id, gray_t *out)
 {
     char path[1024];
-    store_image_path(path, sizeof(path), id, ".jpg");
+    store_picture_path(path, sizeof(path), id, -1);
     return load_jpg(path, out);
 }
 
 int img_load_inline(const char *id, int k, gray_t *out)
 {
-    char path[1024], suffix[16];
-    snprintf(suffix, sizeof(suffix), "_%d.jpg", k);
-    store_image_path(path, sizeof(path), id, suffix);
+    char path[1024];
+    store_picture_path(path, sizeof(path), id, k);
     return load_jpg(path, out);
 }
 

@@ -50,10 +50,85 @@ void store_image_path(char *buf, size_t n, const char *id, const char *suffix)
     snprintf(buf, n, "%s/images/%s%s", data_dir, id, suffix ? suffix : "");
 }
 
+/* Extensions for bodies and pictures: hidden from the Library, or shown. */
+static int s_library_visible;
+#define BODY_EXT_HIDDEN ".rsa"
+#define BODY_EXT_SHOWN ".txt"
+#define PIC_EXT_HIDDEN ".rsp"
+#define PIC_EXT_SHOWN ".jpg"
+
+static const char *body_ext(void) { return s_library_visible ? BODY_EXT_SHOWN : BODY_EXT_HIDDEN; }
+static const char *pic_ext(void) { return s_library_visible ? PIC_EXT_SHOWN : PIC_EXT_HIDDEN; }
+
+void store_picture_path(char *buf, size_t n, const char *id, int k)
+{
+    if (k < 0)
+        snprintf(buf, n, "%s/images/%s%s", data_dir, id, pic_ext());
+    else
+        snprintf(buf, n, "%s/images/%s_%d%s", data_dir, id, k, pic_ext());
+}
+
 static void body_path(char *buf, size_t n, const char *id)
 {
-    snprintf(buf, n, "%s/articles/%s.txt", data_dir, id);
+    snprintf(buf, n, "%s/articles/%s%s", data_dir, id, body_ext());
 }
+
+static int ends_with(const char *s, const char *suffix)
+{
+    size_t a = strlen(s), b = strlen(suffix);
+    return a >= b && strcmp(s + a - b, suffix) == 0;
+}
+
+/* Renames files in sub ending in from to end in to. */
+static int rename_ext(const char *sub, const char *from, const char *to)
+{
+    char dir[1024];
+    store_path(dir, sizeof(dir), sub);
+    DIR *d = opendir(dir);
+    if (!d)
+        return 0;
+    int n = 0;
+    struct dirent *e;
+    char a[1400], b[1400];
+    while ((e = readdir(d))) {
+        if (e->d_name[0] == '.' || !ends_with(e->d_name, from))
+            continue;
+        size_t base = strlen(e->d_name) - strlen(from);
+        snprintf(a, sizeof(a), "%s/%s", dir, e->d_name);
+        snprintf(b, sizeof(b), "%s/%.*s%s", dir, (int)base, e->d_name, to);
+        if (rename(a, b) == 0)
+            n++;
+    }
+    closedir(d);
+    return n;
+}
+
+int store_apply_library_visibility(void)
+{
+    int n;
+    if (s_library_visible)
+        n = rename_ext("articles", BODY_EXT_HIDDEN, BODY_EXT_SHOWN) +
+            rename_ext("images", PIC_EXT_HIDDEN, PIC_EXT_SHOWN);
+    else
+        n = rename_ext("articles", BODY_EXT_SHOWN, BODY_EXT_HIDDEN) +
+            rename_ext("images", PIC_EXT_SHOWN, PIC_EXT_HIDDEN);
+    if (n)
+        sync();
+    return n;
+}
+
+int store_library_visible(void) { return s_library_visible; }
+
+void store_set_library_visible(int visible)
+{
+    s_library_visible = visible ? 1 : 0;
+    store_apply_library_visibility();
+}
+
+static char s_last_version[32];
+
+const char *store_last_version(void) { return s_last_version; }
+void store_set_last_version(const char *v) { snprintf(s_last_version, sizeof(s_last_version), "%s", v ? v : ""); }
 
 static const char *jstr(const cJSON *obj, const char *key)
 {
@@ -143,6 +218,8 @@ static void load_settings(void)
     if (!root)
         return;
     s_lang = i18n_from_code(jstr(root, "lang"));
+    s_library_visible = jint(root, "library_visible") ? 1 : 0;
+    store_set_last_version(jstr(root, "last_version"));
     const cJSON *f;
     cJSON_ArrayForEach(f, cJSON_GetObjectItemCaseSensitive(root, "sync_files"))
     {
@@ -182,6 +259,9 @@ int store_save_settings(void)
 {
     cJSON *root = cJSON_CreateObject();
     cJSON_AddStringToObject(root, "lang", i18n_code(s_lang));
+    cJSON_AddNumberToObject(root, "library_visible", s_library_visible);
+    if (s_last_version[0])
+        cJSON_AddStringToObject(root, "last_version", s_last_version);
     cJSON *files = cJSON_AddArrayToObject(root, "sync_files");
     for (int i = 0; i < s_nfiles; i++) {
         cJSON *o = cJSON_CreateObject();
@@ -1098,6 +1178,7 @@ int store_init(const char *dir)
     load_index();
     load_tombs();
     prune_tombs();
+    store_apply_library_visibility(); /* also moves files of older versions */
     return 0;
 }
 
@@ -1130,6 +1211,8 @@ void store_shutdown(void)
     clear_ignored();
     clear_tombs();
     s_lang = LANG_EN;
+    s_library_visible = 0;
+    s_last_version[0] = 0;
 }
 
 const char *store_dir(void) { return data_dir; }

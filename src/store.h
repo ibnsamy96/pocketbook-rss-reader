@@ -4,8 +4,11 @@
  *   settings.json          language, font, sources files, ignored synced sources
  *   sources.json           {"sources":[{"name","url","sync"}]}
  *   articles/index.json    article metadata, newest first
- *   articles/<id>.txt      article body as plain text ('\n' between paragraphs)
- *   images/<id>.*          downloaded image and its cached thumbnails
+ *   articles/<id>.rsa      article body as plain text ('\n' between paragraphs)
+ *   images/<id>.rsp        downloaded picture (JPEG), <id>_<k>.rsp pictures in the
+ *                          text, <id>.thumb the list thumbnail
+ * Bodies and pictures get extensions the reader's Library doesn't know, so they
+ * stay out of it. With "show in Library" on they are .txt and .jpg instead.
  *   deleted.json           ids of articles the user deleted (not downloaded again)
  */
 #ifndef STORE_H
@@ -69,6 +72,16 @@ const char *store_font_regular(void);
 const char *store_font_bold(void);
 void store_set_font(const char *family, const char *regular, const char *bold);
 int store_save_settings(void);
+/* Whether downloaded articles show in the reader's Library (default no). */
+int store_library_visible(void);
+/* Changes it and renames the files already downloaded. Save settings after. */
+void store_set_library_visible(int visible);
+/* Renames bodies and pictures whose extension doesn't match the setting
+ * (safe to run again). Returns how many files were renamed. */
+int store_apply_library_visibility(void);
+/* The version that last ran ("" before 1.1.0 or on a fresh install). */
+const char *store_last_version(void);
+void store_set_last_version(const char *v);
 /* PDF export choices. The PDF font follows the app's font until one is
  * picked for PDFs (store_pdf_font_set); regular NULL there is the bundled font. */
 int store_pdf_template(void);
@@ -141,5 +154,8 @@ int store_save_index(void);
 /* Builds paths inside the data directory. */
 void store_path(char *buf, size_t n, const char *rel);
 void store_image_path(char *buf, size_t n, const char *id, const char *suffix);
+/* A downloaded picture: k < 0 for the article's main picture, else picture k
+ * in the text. The extension follows store_library_visible. */
+void store_picture_path(char *buf, size_t n, const char *id, int k);
 
 #endif

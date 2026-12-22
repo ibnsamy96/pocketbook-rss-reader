@@ -92,7 +92,7 @@ static int make_picture_article(void)
         const article_t *s = store_article(src[k]);
         if (!s || !s->has_image)
             return -1;
-        store_image_path(path, sizeof(path), s->id, ".jpg");
+        store_picture_path(path, sizeof(path), s->id, -1);
         size_t len;
         char *d = file_read(path, &len);
         if (!d || img_process_inline(a.id, k, (const unsigned char *)d, len) != 0) {

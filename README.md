@@ -249,6 +249,10 @@ The **Add sources** page offers two ways to use a sources file:
   page-turn direction.
 - **Font**: see Fonts below.
 - **Manage sources**: your sources, and the only way to add new ones.
+- **Device Library**: downloaded articles stay inside the app and don't appear in the
+  reader's Library. Turn on **Show downloaded articles in the Library** to list them
+  there too. The Library changes after the reader rescans its files: restart it, or
+  connect it to a computer and unplug it. Exported PDFs always appear in the Library.
 - **About & updates**: the app's version and **Check for updates**.
 
 ### Updating

@@ -53,6 +53,7 @@ typedef enum {
     ACT_PICK_FILE,       /* param: file index */
     ACT_FONTS,
     ACT_CHECK_UPDATES,
+    ACT_LIBRARY_TOGGLE,
     ACT_PICK_FONT,       /* param: font family index */
     ACT_RESCAN_FONTS,
     ACT_FONT_HELP,

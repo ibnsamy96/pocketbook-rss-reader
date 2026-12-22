@@ -53,6 +53,10 @@
     new version, and your sources, articles and settings are still there. With Wi-Fi
     off, or while the repository is private, the check says it can't reach the update
     server, and nothing changes.
+19. **Library**: after a refresh and a restart of the reader, the downloaded articles
+    and their pictures are not in the Library. Turn on **Show downloaded articles in the
+    Library**, restart the reader: they appear. Turn it off again: they disappear after
+    the next restart. Articles still open with their pictures in the app either way.
 
 ## Debugging
 

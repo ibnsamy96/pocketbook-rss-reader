@@ -137,12 +137,7 @@ static void add_text(doc_t *d, const char *s, size_t len, double size_pt, font_s
 
 static void picture_path(const article_t *a, int k, char *buf, size_t n)
 {
-    char suffix[16];
-    if (k < 0)
-        snprintf(suffix, sizeof(suffix), ".jpg");
-    else
-        snprintf(suffix, sizeof(suffix), "_%d.jpg", k);
-    store_image_path(buf, n, a->id, suffix);
+    store_picture_path(buf, n, a->id, k);
 }
 
 static void add_picture(doc_t *d, int k, int gap)

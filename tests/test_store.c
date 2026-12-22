@@ -360,7 +360,7 @@ static void test_read_delete(const char *dir)
     char p[1024];
     store_image_path(p, sizeof(p), a2.id, ".thumb");
     file_write(p, "x", 1);
-    store_image_path(p, sizeof(p), a2.id, "_0.jpg");
+    store_picture_path(p, sizeof(p), a2.id, 0);
     file_write(p, "x", 1);
     store_set_read(store_find_article(a1.id), 1);
     CHECK(store_article(store_find_article(a1.id))->read == 1);
@@ -369,7 +369,7 @@ static void test_read_delete(const char *dir)
     store_delete_articles(ids, 2);
     CHECK(store_article_count() == 1);
     CHECK(store_is_deleted(a2.id) && store_is_deleted(b1.id) && !store_is_deleted(a1.id));
-    store_image_path(p, sizeof(p), a2.id, "_0.jpg");
+    store_picture_path(p, sizeof(p), a2.id, 0);
     CHECK(!file_exists(p));
     store_image_path(p, sizeof(p), a2.id, ".thumb");
     CHECK(!file_exists(p));
@@ -607,6 +607,74 @@ static void test_update(void)
     }
 }
 
+/* Bodies and pictures move between Library-hidden and visible extensions. */
+static void test_library(const char *dir)
+{
+    char p[1400];
+    /* Files of an older version (.txt, .jpg) before the first start. */
+    snprintf(p, sizeof(p), "%s/articles", dir);
+    mkdir_p(p);
+    snprintf(p, sizeof(p), "%s/images", dir);
+    mkdir_p(p);
+    snprintf(p, sizeof(p), "%s/articles/0123456789abcdef.txt", dir);
+    file_write(p, "old body", 8);
+    snprintf(p, sizeof(p), "%s/images/0123456789abcdef_0.jpg", dir);
+    file_write(p, "pic", 3);
+    snprintf(p, sizeof(p), "%s/images/0123456789abcdef.thumb", dir);
+    file_write(p, "th", 2);
+
+    CHECK(store_init(dir) == 0);
+    CHECK(store_library_visible() == 0);
+    snprintf(p, sizeof(p), "%s/articles/0123456789abcdef.rsa", dir);
+    CHECK(file_exists(p));
+    snprintf(p, sizeof(p), "%s/articles/0123456789abcdef.txt", dir);
+    CHECK(!file_exists(p));
+    store_picture_path(p, sizeof(p), "0123456789abcdef", 0);
+    CHECK(strstr(p, "_0.rsp") && file_exists(p));
+    snprintf(p, sizeof(p), "%s/images/0123456789abcdef.thumb", dir);
+    CHECK(file_exists(p)); /* left alone */
+    CHECK(store_apply_library_visibility() == 0); /* nothing more to do */
+
+    CHECK(store_add_source("A", "https://a.com/rss", 0) == SRC_ADDED);
+    article_t a = mk("lib1", "https://a.com/rss", 100);
+    store_add_article(&a, "hidden body");
+    store_picture_path(p, sizeof(p), a.id, -1);
+    file_write(p, "hero", 4);
+    CHECK(strstr(p, ".rsp") != NULL);
+
+    store_save_index();
+    store_set_library_visible(1);
+    CHECK(store_save_settings() == 0);
+    store_shutdown();
+    CHECK(store_init(dir) == 0);
+    CHECK(store_library_visible() == 1);
+    char *b = store_load_body(a.id);
+    CHECK(b && strcmp(b, "hidden body") == 0);
+    free(b);
+    store_picture_path(p, sizeof(p), a.id, -1);
+    CHECK(strstr(p, ".jpg") && file_exists(p));
+    snprintf(p, sizeof(p), "%s/articles/0123456789abcdef.txt", dir);
+    CHECK(file_exists(p));
+
+    store_set_library_visible(0);
+    b = store_load_body(a.id);
+    CHECK(b && strcmp(b, "hidden body") == 0);
+    free(b);
+    char *ids[1] = {a.id};
+    store_delete_articles(ids, 1);
+    store_picture_path(p, sizeof(p), a.id, -1);
+    CHECK(!file_exists(p));
+    CHECK(store_load_body(a.id) == NULL);
+
+    CHECK(strcmp(store_last_version(), "") == 0);
+    store_set_last_version("1.1.0");
+    store_save_settings();
+    store_shutdown();
+    CHECK(store_init(dir) == 0);
+    CHECK(strcmp(store_last_version(), "1.1.0") == 0 && store_library_visible() == 0);
+    store_shutdown();
+}
+
 int main(void)
 {
     char dir[] = "/tmp/pbrss-test-XXXXXX";
@@ -638,6 +706,13 @@ int main(void)
         return 1;
     test_sync_files(dir6);
     test_export_names(dir6);
+    char dir7[] = "/tmp/pbrss-test-XXXXXX";
+    if (!mkdtemp(dir7))
+        return 1;
+    test_library(dir7);
+    snprintf(cmd0, sizeof(cmd0), "rm -rf '%s'", dir7);
+    if (system(cmd0)) {
+    }
     snprintf(cmd0, sizeof(cmd0), "rm -rf '%s'", dir6);
     if (system(cmd0)) {
     }
