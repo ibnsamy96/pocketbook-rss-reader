@@ -2,6 +2,7 @@
  * Usage: ui_shots <fonts_dir> <data_dir> <out_dir> [live_refresh_data_dir]
  * The data dir is used read-write: pass a copy. */
 #include "export.h"
+#include "update.h"
 #include "fonts.h"
 #include "gfx.h"
 #include "icons.h"
@@ -291,6 +292,22 @@ static void run(lang_t lang)
 
     ui_open_screen(SCR_SETTINGS);
     shot("settings");
+    /* Update dialogs, from staged results (no network here). */
+    settings_update_checked(UPD_OK, "1.1.0",
+                            lang == LANG_AR ? "• تصدير المقال إلى PDF\n• تحديث التطبيق من الإعدادات"
+                                            : "• Export an article as PDF\n• Update the app from Settings");
+    shot("update_available");
+    ui_key(UIK_BACK);
+    settings_update_checked(UPD_LATEST, NULL, NULL);
+    shot("update_latest");
+    ui_key(UIK_BACK);
+    settings_update_checked(UPD_NO_SERVER, NULL, NULL);
+    shot("update_no_server");
+    ui_key(UIK_BACK);
+    settings_update_installed(UPD_OK, "1.1.0");
+    shot("update_done");
+    ui_key(UIK_BACK); /* closes the app in the real one */
+    exit_requested = 0;
     ui_go_back();
 
     /* Search: English (any case), Arabic without hamza (matches إيران),

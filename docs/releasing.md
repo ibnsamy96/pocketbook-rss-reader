@@ -1,0 +1,106 @@
+# Releases and in-app updates
+
+## Versions
+
+`VERSION` holds the current version (`X.Y.Z`). CMake reads it, so the app shows it in
+Settings and `rssreader.app --version` prints it. Each release is tagged `vX.Y.Z`,
+and `CHANGELOG.md` lists what changed.
+
+## Making a release
+
+```sh
+scripts/release.sh 1.2.0 notes.txt
+```
+
+`notes.txt` holds short English bullets. They appear on GitHub and in the reader's
+"update available" dialog. Without a notes file, the commit subjects since the last
+tag are used. The script:
+
+1. **Checks** that you are on `main`, the tree is clean, origin is SSH, and the
+   version is higher than the last tag.
+2. **Updates `VERSION` and `CHANGELOG.md`.** If any later step fails before the
+   commit, both are restored.
+3. **Builds and tests:** host build and `ctest`, then `scripts/package.sh`, which
+   does the device build and writes `dist/`.
+4. **Writes `dist/update.json`** with `scripts/make-manifest.py`.
+5. **Commits** "Release vX.Y.Z" and adds an annotated tag.
+6. **Pushes** `main` and the tag over SSH. **If a push fails it stops**: nothing is
+   published, and the commit and tag stay local.
+7. **Publishes** with `gh release create`. The release holds:
+   - the zip;
+   - `update.json`;
+   - every installed file as its own asset.
+
+The Claude Code skill `.claude/skills/release` describes the same steps for an agent.
+
+## Release assets
+
+| Asset | Installed as |
+|---|---|
+| `rssreader-pocketbook.zip` | manual install: unzip into `applications` |
+| `update.json` | the manifest read by the app |
+| `rssreader.app`, `rssreader-debug.app` | `applications/<same name>` |
+| `cacert.pem`, `sources-sample.json` | `applications/rssreader/<name>` |
+| `IBMPlexSansArabic-*.ttf`, `OFL.txt` | `applications/rssreader/fonts/<name>` |
+
+`update.json`:
+
+```json
+{"version": "1.2.0", "notes": "- …",
+ "files": [{"asset": "rssreader.app", "path": "rssreader.app", "size": 1346966,
+            "sha256": "…"}, …]}
+```
+
+Asset names must be unique, because GitHub release assets have no folders. The
+manifest script stops if two files in `dist/` share a name.
+
+## How the app updates
+
+**Settings → Check for updates:**
+
+1. It connects to Wi-Fi.
+2. It downloads
+   `https://github.com/ibnsamy96/pocketbook-rss-reader/releases/latest/download/update.json`.
+   GitHub redirects this to the newest release, so no API calls or tokens are needed.
+3. It compares the version with its own (`version_cmp`).
+4. If the release is newer, it shows the notes, with **Later** and **Update**.
+
+**Update** (`update_install` in `src/update.c`):
+
+1. It skips files whose SHA-256 already matches the installed file.
+2. It downloads every other file from `…/releases/download/vX.Y.Z/<asset>` to
+   `<path>.new`, and checks the size and SHA-256.
+3. **Only when all files are good**, it renames each `.new` file over the installed
+   one. `rssreader.app` goes last, and `.app` files get mode 0755. Then it runs `sync()`.
+4. On any failure the `.new` files are deleted. The installed app is unchanged.
+5. The app says it will close; the user opens it again. The running process keeps
+   the old binary until it exits, which is normal on Linux.
+
+**Safety:**
+- Paths from the manifest are checked by `update_path_ok`. They must be relative,
+  with no `..`, and may only be `rssreader.app`, `rssreader-debug.app` or files
+  inside `rssreader/`.
+- User data (`settings.json`, `sources.json`, articles, images, `log.txt`) is never
+  in the manifest, so an update never touches it.
+
+**The repository must be public.** Release files of a private repository need a
+login, so the app would get a 404 and report "Could not reach the update server".
+
+## Testing updates on the PC
+
+`update_cli <releases-base-url> <applications-dir> [current-version]` runs the same
+code against any server. A local test:
+
+```sh
+cp -r dist /tmp/rel && rm /tmp/rel/*.zip && echo x >> /tmp/rel/rssreader.app
+python3 scripts/make-manifest.py /tmp/rel 9.9.9 > /tmp/assets
+mkdir -p /tmp/srv/latest/download /tmp/srv/download/v9.9.9
+cp /tmp/rel/update.json /tmp/srv/latest/download/
+xargs -a /tmp/assets cp -t /tmp/srv/download/v9.9.9/
+(cd /tmp/srv && python3 -m http.server 8799) &
+cp -r dist /tmp/apps
+build-host/update_cli http://127.0.0.1:8799 /tmp/apps 1.0.0   # install: ok
+```
+
+Change a byte in a served file to check that a bad checksum leaves `/tmp/apps`
+untouched. `build-arm/update_cli_arm` runs the same test under `qemu-arm`.

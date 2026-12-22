@@ -10,6 +10,7 @@ OUT=/mnt/ext1/rssreader-debug.txt
     for f in /ebrmain/config/firmware.txt /ebrmain/version /etc/version /proc/version; do
         [ -r "$f" ] && { echo "-- $f"; cat "$f"; }
     done
+    echo "== app version"; "$APPDIR/rssreader.app" --version 2>&1
     echo "== files"; ls -la "$APPDIR/rssreader.app" "$APPDIR/rssreader" "$APPDIR/rssreader/fonts" 2>&1
     echo "== libraries"
     LD_TRACE_LOADED_OBJECTS=1 "$APPDIR/rssreader.app" 2>&1

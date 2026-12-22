@@ -1,8 +1,13 @@
-/* Settings: interface language, font, sources file, sources list. */
+/* Settings: interface language, font, sources, version and updates. */
+#include "platform.h"
 #include "store.h"
 #include "ui_internal.h"
+#include "update.h"
+#include "version.h"
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 static void draw_label(const char *text, int y)
 {
@@ -52,8 +57,119 @@ static void draw(void)
     char label[96];
     snprintf(label, sizeof(label), "%s   %s", buf, i18n_rtl() ? "\xE2\x80\xB9" : "\xE2\x80\xBA");
     draw_button(m, y, w, px(104), label, BTN_OUTLINE, ACT_SOURCES, 0);
+    y += px(104) + px(70);
 
-    text_draw_simple(tr(S_ABOUT), FS.small, TFONT_REGULAR, 0, ui_H - px(90), ui_W, 1, TALIGN_CENTER, GFX_GRAY);
+    /* Version and updates. */
+    draw_label(tr(S_UPDATES), y);
+    y += text_line_height(FS.label) + px(18);
+    char ver[96];
+    snprintf(ver, sizeof(ver), tr(S_VERSION_N), APP_VERSION);
+    text_draw_simple(ver, FS.button, TFONT_REGULAR, mx(m, w), y, w, 1, align_start(), GFX_BLACK);
+    y += text_line_height(FS.button) + px(18);
+    draw_button(m, y, w, px(104), tr(S_CHECK_UPDATES), BTN_OUTLINE, ACT_CHECK_UPDATES, 0);
+}
+
+/* ---- updates */
+
+static update_info_t pending; /* the release offered in the dialog */
+
+/* The folder holding rssreader.app: the parent of the data folder. */
+static void apps_dir(char *buf, size_t n)
+{
+    snprintf(buf, n, "%s", store_dir());
+    char *slash = strrchr(buf, '/');
+    if (slash && slash != buf)
+        *slash = 0;
+}
+
+static const char *failure_text(int r)
+{
+    switch (r) {
+    case UPD_NO_SERVER: return tr(S_UPDATE_NO_SERVER);
+    case UPD_WRITE_FAILED: return tr(S_UPDATE_WRITE);
+    default: return tr(S_UPDATE_BAD);
+    }
+}
+
+static void close_app(int yes, void *ud)
+{
+    (void)yes;
+    (void)ud;
+    platform_exit();
+}
+
+void settings_update_installed(int result, const char *version)
+{
+    if (result != UPD_OK) {
+        ui_message(failure_text(result));
+        return;
+    }
+    char msg[512];
+    snprintf(msg, sizeof(msg), tr(S_UPDATE_DONE), version);
+    ui_message_then(msg, close_app, NULL);
+}
+
+static void progress(int done, int total, void *ud)
+{
+    (void)ud;
+    char line[96];
+    snprintf(line, sizeof(line), tr(S_DOWNLOADING_N), done < total ? done + 1 : total, total);
+    ui_progress(tr(S_UPDATING), line, done, total);
+}
+
+static void install(int yes, void *ud)
+{
+    (void)ud;
+    if (!yes) {
+        update_info_free(&pending);
+        return;
+    }
+    ui_progress(tr(S_UPDATING), tr(S_CONNECTING), 0, 0);
+    int r = UPD_NO_SERVER;
+    if (platform_connect() == 0) {
+        char dir[1024];
+        apps_dir(dir, sizeof(dir));
+        r = update_install(&pending, dir, progress, NULL);
+    }
+    char version[32];
+    snprintf(version, sizeof(version), "%s", pending.version);
+    update_info_free(&pending);
+    settings_update_installed(r, version);
+}
+
+void settings_update_checked(int result, const char *version, const char *notes)
+{
+    char msg[2048];
+    switch (result) {
+    case UPD_OK:
+        snprintf(msg, sizeof(msg), tr(S_UPDATE_AVAILABLE), version, APP_VERSION);
+        if (notes && *notes) {
+            size_t k = strlen(msg);
+            snprintf(msg + k, sizeof(msg) - k, "\n\n%s\n%s", tr(S_UPDATE_NOTES), notes);
+        }
+        ui_choice(msg, tr(S_LATER), tr(S_UPDATE_BTN), install, NULL);
+        break;
+    case UPD_LATEST:
+        snprintf(msg, sizeof(msg), tr(S_UP_TO_DATE), APP_VERSION);
+        ui_message(msg);
+        break;
+    default:
+        ui_message(failure_text(result));
+        break;
+    }
+}
+
+static void check_updates(void)
+{
+    update_info_free(&pending);
+    ui_progress(tr(S_CHECK_UPDATES), tr(S_CONNECTING), 0, 0);
+    if (platform_connect()) {
+        ui_message(tr(S_NO_CONNECTION));
+        return;
+    }
+    ui_progress(tr(S_CHECK_UPDATES), tr(S_CHECKING_UPDATES), 0, 0);
+    int r = update_check(NULL, &pending);
+    settings_update_checked(r, pending.version, pending.notes);
 }
 
 static void action(action_t a, int param)
@@ -72,6 +188,9 @@ static void action(action_t a, int param)
         break;
     case ACT_FONTS:
         fonts_open(0);
+        break;
+    case ACT_CHECK_UPDATES:
+        check_updates();
         break;
     default:
         break;

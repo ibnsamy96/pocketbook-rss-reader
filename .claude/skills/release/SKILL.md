@@ -1,0 +1,59 @@
+---
+name: release
+description: Publish a new version of the PocketBook RSS Reader as a GitHub Release (version bump, changelog, build, update.json, tag, SSH push, gh release). Use after each feature or fix the user approves, or when the user asks to release, publish, or bump the version.
+---
+
+# Release a new version
+
+The reader updates itself from the newest GitHub Release (Settings → Check for
+updates), so every approved change must end up in a release. Details of the
+update format and the updater: `docs/releasing.md`.
+
+## Steps
+
+1. **Make sure the work is committed and pushed.** The tree must be clean and on
+   `main`. Run the usual checks first (host build, `ctest`, screenshots if the UI
+   changed). Every new UI string must exist in both English and Arabic.
+2. **Pick the version** from `VERSION` and the last tag (`git describe --tags --abbrev=0`):
+   - patch (1.2.**3**): fixes only;
+   - minor (1.**3**.0): new features or visible changes;
+   - major (**2**.0.0): changes that need the user to redo something (data or settings
+     not carried over).
+3. **Write the release notes** in a temp file in the scratchpad. Use short English bullets,
+   written for the reader's owner rather than developers, based on
+   `git log <last-tag>..HEAD`. The notes are shown on the reader in the
+   "update available" dialog, so keep them to about 6 lines.
+4. **Run** `scripts/release.sh X.Y.Z <notes-file>` (it takes a few minutes: device build
+   in podman). It:
+   - checks the version is higher than the last tag;
+   - updates `VERSION` and `CHANGELOG.md`;
+   - builds and tests;
+   - packages `dist/`;
+   - writes `dist/update.json`;
+   - commits "Release vX.Y.Z" and tags it;
+   - pushes over SSH;
+   - runs `gh release create` with the zip, `update.json` and every installed file as an asset.
+5. **Check the release**: `gh release view vX.Y.Z` must list
+   `rssreader-pocketbook.zip`, `update.json`, `rssreader.app`, `rssreader-debug.app`,
+   `cacert.pem`, both `IBMPlexSansArabic-*.ttf` files, `OFL.txt` and `sources-sample.json`.
+6. **Tell the user**: the version, what's in it, the release link, and how to update
+   (Settings → Check for updates, or the zip from Releases).
+   - Check `gh repo view --json visibility`. If it is still PRIVATE, remind them that
+     the in-app update can't download anything until they make the repo public.
+     They said they'll do this themselves.
+
+## Rules
+
+- **Push over SSH only** (`git@github.com-personal:…`). Never switch the remote to HTTPS
+  and never set up git credential helpers. `gh` is only used for the release itself
+  (API upload).
+- **If a push fails, stop.** The script keeps the commit and tag local and publishes
+  nothing. Tell the user, don't retry with another method.
+- **Never change the repository's visibility** or any repo settings.
+- **Never edit or delete** a published release or tag. If a release is broken, publish a
+  new patch version.
+- **The installed-files list is generated from `dist/`.** A new file the app needs on the
+  reader must be added to `scripts/package.sh` and stay inside `rssreader/` (the
+  updater refuses anything else, see `update_path_ok` in `src/update.c`).
+- **If the script fails before the commit**, it restores `VERSION` and `CHANGELOG.md`;
+  fix the problem and run it again.

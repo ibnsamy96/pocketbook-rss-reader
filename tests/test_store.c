@@ -4,7 +4,9 @@
 #include "export.h"
 #include "pdf.h"
 #include "store.h"
+#include "sha256.h"
 #include "sync.h"
+#include "update.h"
 #include "util.h"
 
 #include <stdlib.h>
@@ -504,12 +506,114 @@ static void test_export_names(const char *dir)
     CHECK(pdf_jpeg_info(path, &w, &h, &c) == -1);
 }
 
+static void test_update(void)
+{
+    /* Versions */
+    CHECK(version_cmp("1.0.0", "1.0.0") == 0);
+    CHECK(version_cmp("1.0.0", "1.0.1") < 0);
+    CHECK(version_cmp("1.0.1", "1.1.0") < 0);
+    CHECK(version_cmp("1.1.0", "10.0.0") < 0);
+    CHECK(version_cmp("2.0.0", "1.9.9") > 0);
+    CHECK(version_cmp("1.0.10", "1.0.9") > 0);
+    CHECK(version_valid("1.0.0"));
+    CHECK(version_valid("12.34.56"));
+    CHECK(!version_valid("1.0"));
+    CHECK(!version_valid("1.0.0.0"));
+    CHECK(!version_valid("v1.0.0"));
+    CHECK(!version_valid("1..0"));
+    CHECK(!version_valid("1.0.0-beta"));
+    CHECK(!version_valid(""));
+    CHECK(!version_valid(NULL));
+
+    /* SHA-256 test vectors (FIPS 180-4) */
+    char h[65];
+    sha256_hex("", 0, h);
+    CHECK_STR(h, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    sha256_hex("abc", 3, h);
+    CHECK_STR(h, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    const char *two = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+    sha256_hex(two, strlen(two), h);
+    CHECK_STR(h, "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
+    char *mil = malloc(1000000);
+    memset(mil, 'a', 1000000);
+    sha256_ctx c;
+    sha256_init(&c);
+    for (int i = 0; i < 1000000; i += 999) /* odd chunks cross block borders */
+        sha256_update(&c, mil + i, i + 999 <= 1000000 ? 999 : 1000000 - i);
+    unsigned char d[32];
+    sha256_final(&c, d);
+    CHECK(d[0] == 0xcd && d[1] == 0xc7 && d[31] == 0xd0);
+    sha256_hex(mil, 1000000, h);
+    CHECK_STR(h, "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
+    CHECK(file_write("/tmp/pbrss-sha-test", mil, 1000000) == 0);
+    CHECK(sha256_file_hex("/tmp/pbrss-sha-test", h) == 0);
+    CHECK_STR(h, "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
+    unlink("/tmp/pbrss-sha-test");
+    CHECK(sha256_file_hex("/tmp/pbrss-no-such-file", h) == -1);
+    free(mil);
+
+    /* Paths an update may write */
+    CHECK(update_path_ok("rssreader.app"));
+    CHECK(update_path_ok("rssreader-debug.app"));
+    CHECK(update_path_ok("rssreader/cacert.pem"));
+    CHECK(update_path_ok("rssreader/fonts/IBMPlexSansArabic-Regular.ttf"));
+    CHECK(!update_path_ok("rssreader/"));
+    CHECK(!update_path_ok("rssreader/../../etc/passwd"));
+    CHECK(!update_path_ok("../rssreader.app"));
+    CHECK(!update_path_ok("/etc/passwd"));
+    CHECK(!update_path_ok("other.app"));
+    CHECK(!update_path_ok("rssreaderX/a"));
+    CHECK(!update_path_ok(""));
+
+    /* Manifest */
+    const char *sha = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+    char js[2048];
+    snprintf(js, sizeof(js),
+             "{\"version\":\"1.2.3\",\"notes\":\"Fixes\",\"files\":["
+             "{\"asset\":\"rssreader.app\",\"path\":\"rssreader.app\",\"size\":0,\"sha256\":\"%s\"},"
+             "{\"asset\":\"cacert.pem\",\"path\":\"rssreader/cacert.pem\",\"size\":0,\"sha256\":\"%s\"}]}",
+             sha, sha);
+    update_info_t u;
+    CHECK(update_parse(js, strlen(js), &u) == 0);
+    CHECK_STR(u.version, "1.2.3");
+    CHECK_STR(u.notes, "Fixes");
+    CHECK(u.nfiles == 2);
+    if (u.nfiles == 2) {
+        CHECK_STR(u.files[1].path, "rssreader/cacert.pem");
+        CHECK_STR(u.files[1].asset, "cacert.pem");
+    }
+    update_info_free(&u);
+    const char *bad[] = {
+        "{\"version\":\"1.2.3\",\"files\":[{\"asset\":\"x\",\"path\":\"../x\",\"size\":0,\"sha256\":\"%s\"}]}",
+        "{\"version\":\"1.2.3\",\"files\":[{\"asset\":\"x\",\"path\":\"/etc/x\",\"size\":0,\"sha256\":\"%s\"}]}",
+        "{\"version\":\"1.2.3\",\"files\":[{\"asset\":\"x\",\"path\":\"other.app\",\"size\":0,\"sha256\":\"%s\"}]}",
+        /* no rssreader.app */
+        "{\"version\":\"1.2.3\",\"files\":[{\"asset\":\"x\",\"path\":\"rssreader/x\",\"size\":0,\"sha256\":\"%s\"}]}",
+        /* asset with a slash */
+        "{\"version\":\"1.2.3\",\"files\":[{\"asset\":\"a/b\",\"path\":\"rssreader.app\",\"size\":0,\"sha256\":\"%s\"}]}",
+        "{\"version\":\"v1\",\"files\":[{\"asset\":\"x\",\"path\":\"rssreader.app\",\"size\":0,\"sha256\":\"%s\"}]}",
+        "{\"version\":\"1.2.3\",\"files\":[{\"asset\":\"x\",\"path\":\"rssreader.app\",\"size\":0,\"sha256\":\"%.10s\"}]}",
+        "{\"version\":\"1.2.3\",\"files\":[{\"asset\":\"x\",\"path\":\"rssreader.app\",\"size\":-1,\"sha256\":\"%s\"}]}",
+        "{\"version\":\"1.2.3\",\"files\":[]}%s",
+        "not json %s",
+    };
+    for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+        snprintf(js, sizeof(js), bad[i], sha);
+        int rc = update_parse(js, strlen(js), &u);
+        CHECK(rc == -1);
+        if (rc == 0)
+            fprintf(stderr, "accepted bad manifest %zu\n", i);
+        update_info_free(&u);
+    }
+}
+
 int main(void)
 {
     char dir[] = "/tmp/pbrss-test-XXXXXX";
     if (!mkdtemp(dir))
         return 1;
     test_util();
+    test_update();
     test_parse_json();
     test_store(dir);
     char dir2[] = "/tmp/pbrss-test-XXXXXX";

@@ -11,6 +11,7 @@
 #include "store.h"
 #include "text.h"
 #include "ui.h"
+#include "version.h"
 
 #include <inkview.h>
 #include <libgen.h>
@@ -198,7 +199,7 @@ static int handler(int type, int par1, int par2)
     switch (type) {
     case EVT_INIT:
         SetPanelType(PANEL_DISABLED);
-        fprintf(stderr, "rssreader: start, data dir %s\n", data_dir);
+        fprintf(stderr, "rssreader %s: start, data dir %s\n", APP_VERSION, data_dir);
         ready = init_app() == 0;
         if (!ready)
             fprintf(stderr, "rssreader: %s\n", init_error);
@@ -264,7 +265,10 @@ static int handler(int type, int par1, int par2)
 
 int main(int argc, char **argv)
 {
-    (void)argc;
+    if (argc > 1 && !strcmp(argv[1], "--version")) {
+        printf("%s\n", APP_VERSION);
+        return 0;
+    }
     find_data_dir(argv[0]);
     /* Keep a log of the last run next to the data (helps debugging on the device). */
     char log_path[1100];

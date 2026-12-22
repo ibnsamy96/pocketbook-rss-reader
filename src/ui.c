@@ -366,6 +366,13 @@ void ui_message(const char *text)
     ui_refresh_screen(0);
 }
 
+void ui_message_then(const char *text, confirm_fn fn, void *ud)
+{
+    ui_message(text);
+    dlg.fn = fn;
+    dlg.ud = ud;
+}
+
 void ui_confirm(const char *text, const char *yes_label, confirm_fn fn, void *ud)
 {
     dlg_free();
@@ -388,9 +395,8 @@ static void dialog_close(int yes)
 {
     confirm_fn fn = dlg.fn;
     void *ud = dlg.ud;
-    int was_confirm = dlg.type == DLG_CONFIRM;
     dlg_free();
-    if (was_confirm && fn)
+    if (fn) /* a message's callback runs whichever way it is closed */
         fn(yes, ud); /* may open another dialog or change screens */
     if (!ui_dialog_active())
         ui_refresh_screen(1);

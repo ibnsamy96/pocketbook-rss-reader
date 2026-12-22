@@ -10,6 +10,9 @@ and PC tools that render the same screens to PNG.
 | `src/text.c` | text engine: FriBidi (bidi levels) + own L2 reordering + HarfBuzz shaping + FreeType rendering, line breaking, ellipsis, font fallback; a sink that receives positioned glyphs instead (PDF) |
 | `src/pdf.c` | small PDF writer: embedded Type0 fonts, ToUnicode, ActualText, JPEG pictures, Flate (zlib) |
 | `src/export.c` | PDF page templates and colour themes, page layout drawn to a PDF or to the screen (preview) |
+| `src/update.c` | in-app update from GitHub Releases: `update.json`, version compare, checked download and replace (see releasing.md) |
+| `src/sha256.c` | SHA-256 for update checks |
+| `src/version.h` | `APP_VERSION` (from `VERSION`) and the releases URL |
 | `src/fonts.c` | font registry: scans font folders, groups TTF/OTF files into families |
 | `src/search.c` | text folding (case, Arabic letter variants, tashkeel) and article search |
 | `src/gfx.c` | 8-bit canvas, shown via InkView `DrawBitmap` + partial/full updates (saved as PNG on the PC); anti-aliased lines, circles, triangles |

@@ -43,7 +43,14 @@ to open any article on your phone.
 | --- | --- | --- | --- |
 | <img src="screenshots/article-end-en.png" width="200"> | <img src="screenshots/article-end-ar.png" width="200"> | <img src="screenshots/export-en.png" width="200"> | <img src="screenshots/export-ar.png" width="200"> |
 
+| Update available | تحديث متاح | | |
+| --- | --- | --- | --- |
+| <img src="screenshots/update-en.png" width="200"> | <img src="screenshots/update-ar.png" width="200"> | | |
+
 ## Install
+
+Download `rssreader-pocketbook.zip` from the newest release on the
+[Releases page](https://github.com/ibnsamy96/pocketbook-rss-reader/releases).
 
 1. Connect the reader to a computer by USB. It shows up as a drive.
 2. Unzip `rssreader-pocketbook.zip` on the computer. Copy everything inside it into the
@@ -56,7 +63,8 @@ to open any article on your phone.
    ```
 3. Eject the reader. **RSS Reader** appears in the Applications menu.
 
-To update, copy the new files over the old ones. Your sources and articles are kept.
+To update, use **Settings → Check for updates** (see Updating below), or copy the new
+files over the old ones. Your sources and articles are kept either way.
 To uninstall, delete `rssreader.app`, `rssreader-debug.app` and the `rssreader` folder.
 
 ## Use
@@ -241,6 +249,15 @@ The **Add sources** page offers two ways to use a sources file:
   page-turn direction.
 - **Font**: see Fonts below.
 - **Manage sources**: your sources, and the only way to add new ones.
+- **About & updates**: the app's version and **Check for updates**.
+
+### Updating
+
+**Check for updates** connects to Wi-Fi and looks for a newer release on GitHub. If
+there is one, it shows what's new. **Update** downloads only the files that changed,
+checks each of them, and replaces the app. If anything goes wrong, nothing is changed.
+The app then closes: open it again from Applications. Your settings, sources and
+articles are kept.
 
 ## Fonts
 
@@ -293,7 +310,9 @@ automatically.
   then try again.
 - **"Can't reach resource"** next to a source: the site didn't answer. It may be down,
   or the link may be wrong.
-- Each run writes a log to `applications/rssreader/log.txt`.
+- **"Could not reach the update server"**: check Wi-Fi. Updates come from this project's
+  GitHub Releases, which the reader can only download while the repository is public.
+- Each run writes a log to `applications/rssreader/log.txt`. Its first line has the version.
 
 ## Known limitations
 
@@ -321,6 +340,7 @@ automatically.
 - [docs/building.md](docs/building.md): building, packaging, PC tools and tests.
 - [docs/architecture.md](docs/architecture.md): code layout, data files and design notes.
 - [docs/device-testing.md](docs/device-testing.md): on-device checklist and debugging.
+- [docs/releasing.md](docs/releasing.md): versions, releases and how in-app updates work.
 
 ## License
 

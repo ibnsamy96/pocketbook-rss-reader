@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.13)
-project(pbrss C CXX)
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" APP_VERSION LIMIT_COUNT 1)
+project(pbrss VERSION ${APP_VERSION} LANGUAGES C CXX)
+# The version shown in Settings and compared with update.json.
+add_compile_definitions(APP_VERSION="${APP_VERSION}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS VERSION)
 
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -9,7 +13,7 @@ endif()
 
 # Platform-independent modules (shared by device and host builds).
 set(CORE_SOURCES src/gfx.c src/text.c src/fonts.c src/i18n.c src/util.c src/store.c src/charset.c src/charset_tables.c
-                 src/html.c src/feed.c src/img.c src/net.c src/sync.c src/search.c src/pdf.c src/export.c third_party/cjson/cJSON.c
+                 src/html.c src/feed.c src/img.c src/net.c src/sync.c src/search.c src/pdf.c src/export.c src/sha256.c src/update.c third_party/cjson/cJSON.c
                  third_party/qrcodegen/qrcodegen.c)
 set(UI_SOURCES src/icons.c src/ui.c src/ui_list.c src/ui_article.c src/ui_sources.c src/ui_settings.c src/ui_form.c src/ui_files.c src/ui_fonts.c src/ui_search.c src/ui_share.c src/ui_refresh.c src/ui_export.c)
 
@@ -73,6 +77,11 @@ if(PB_DEVICE)
   target_link_libraries(refresh_cli_arm harfbuzz freetype fribidi expat curl ssl crypto z m pthread)
   target_link_options(refresh_cli_arm PRIVATE -static-libstdc++)
   set_target_properties(refresh_cli_arm PROPERTIES LINKER_LANGUAGE CXX)
+
+  # ARM build of the update tool: checks downloads and file replacement under qemu-arm.
+  add_executable(update_cli_arm tests/update_cli.c src/update.c src/sha256.c src/net.c src/util.c third_party/cjson/cJSON.c)
+  target_include_directories(update_cli_arm PRIVATE src third_party/cjson)
+  target_link_libraries(update_cli_arm curl ssl crypto z m pthread)
 else()
   # ---- Host build: tests and screenshot renderer ---------------------------
   enable_testing()
@@ -96,6 +105,8 @@ else()
   target_link_libraries(refresh_cli pbcore)
   add_executable(feed_dump tests/feed_dump.c)
   target_link_libraries(feed_dump pbcore)
+  add_executable(update_cli tests/update_cli.c)
+  target_link_libraries(update_cli pbcore)
 
   foreach(t store feed)
     add_executable(test_${t} tests/test_${t}.c)

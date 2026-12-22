@@ -45,11 +45,18 @@
     joined and right to left and the pictures are there. After a restart, the file
     should also be in the Library (`Articles` folder).
     Copy the file to a computer and check the text can be selected and searched.
+18. **Updates** (needs a newer release, and the repository public): Settings shows the
+    version. **Check for updates** shows what's new; **Later** closes it. **Update**
+    shows "Downloading n of N", then the app closes. Open it again: Settings shows the
+    new version, and your sources, articles and settings are still there. With Wi-Fi
+    off, or while the repository is private, the check says it can't reach the update
+    server, and nothing changes.
 
 ## Debugging
 
 - `rssreader-debug.app` is a shell script, so the firmware runs it like any other app.
   It writes `/mnt/ext1/rssreader-debug.txt` with:
+  - the app version (`rssreader.app --version`),
   - the kernel and firmware version files,
   - a listing of the app's files,
   - the libraries the app loads (`LD_TRACE_LOADED_OBJECTS=1`, which shows "not found" ones),

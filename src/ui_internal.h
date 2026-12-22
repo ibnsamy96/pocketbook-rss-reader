@@ -51,6 +51,7 @@ typedef enum {
     ACT_CHOOSE_FILE,
     ACT_PICK_FILE,       /* param: file index */
     ACT_FONTS,
+    ACT_CHECK_UPDATES,
     ACT_PICK_FONT,       /* param: font family index */
     ACT_RESCAN_FONTS,
     ACT_FONT_HELP,
@@ -147,6 +148,8 @@ screen_id ui_current(void);
 /* ---- dialogs (drawn over the current screen) */
 typedef void (*confirm_fn)(int yes, void *ud);
 void ui_message(const char *text);
+/* A message that calls fn(yes, ud) when it is closed (yes: OK 1, Back 0). */
+void ui_message_then(const char *text, confirm_fn fn, void *ud);
 void ui_confirm(const char *text, const char *yes_label, confirm_fn fn, void *ud);
 /* Like ui_confirm, with its own label for the left (no) button. */
 void ui_choice(const char *text, const char *no_label, const char *yes_label, confirm_fn fn, void *ud);
@@ -186,6 +189,10 @@ void share_open(int article_index);
 void export_open(int article_index);
 /* Opens the font list: for the app (0) or for PDF files (1). */
 void fonts_open(int for_pdf);
+/* Update dialogs (ui_settings.c), also used by the screenshot tool.
+ * result is an update_result_t. */
+void settings_update_checked(int result, const char *version, const char *notes);
+void settings_update_installed(int result, const char *version);
 
 /* ---- refresh overlay (ui_refresh.c): drawn instead of the current screen
  * while a refresh runs and until it is closed. */
