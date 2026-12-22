@@ -155,6 +155,9 @@ static void show_init_error(void)
         CloseFont(f);
 }
 
+static const char *report_path; /* --report-saved <file> */
+#define REPORT_SHOWN_MARK "/tmp/rssreader-report-shown" /* checked by rssreader-debug.app */
+
 static int init_app(void)
 {
     char fonts[1100];
@@ -191,7 +194,15 @@ static int init_app(void)
     snprintf(ca, sizeof(ca), "%s/cacert.pem", data_dir);
     net_init(ca);
     ui_init();
-    guide_on_start(); /* the tour on first start, What's new after an update */
+    if (report_path) {
+        ui_show_report(report_path); /* only this screen (rssreader-debug.app) */
+        /* Tells the debug launcher the screen came up (no fallback message needed). */
+        FILE *f = fopen(REPORT_SHOWN_MARK, "w");
+        if (f)
+            fclose(f);
+    }
+    else
+        guide_on_start(); /* the tour on first start, What's new after an update */
     return 0;
 }
 
@@ -271,6 +282,13 @@ int main(int argc, char **argv)
         return 0;
     }
     find_data_dir(argv[0]);
+    if (argc > 2 && !strcmp(argv[1], "--report-saved")) {
+        /* Run by rssreader-debug.app after it wrote its report: show where
+         * it is. The log of the real run is left as it was. */
+        report_path = argv[2];
+        InkViewMain(handler);
+        return 0;
+    }
     /* Keep a log of the last run next to the data (helps debugging on the device). */
     char log_path[1100];
     snprintf(log_path, sizeof(log_path), "%s/log.txt", data_dir);

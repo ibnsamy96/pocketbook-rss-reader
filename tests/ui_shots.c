@@ -312,6 +312,14 @@ static void run(lang_t lang)
     }
     if (guide_active())
         fprintf(stderr, "guide-check: FAIL Back did not close What's new\n");
+    /* Debug report screen (rssreader-debug.app); Back closes the app. */
+    ui_show_report("/mnt/ext1/RSS-Reader-debug-report_2026-12-22_15-04.txt");
+    shot("debug_report");
+    ui_key(UIK_BACK);
+    if (!exit_requested)
+        fprintf(stderr, "report-check: FAIL Back did not close the app\n");
+    exit_requested = 0;
+    ui_go_back();
     /* Update dialogs, from staged results (no network here). */
     settings_update_checked(UPD_OK, "1.1.0",
                             lang == LANG_AR ? "• تصدير المقال إلى PDF\n• تحديث التطبيق من الإعدادات"

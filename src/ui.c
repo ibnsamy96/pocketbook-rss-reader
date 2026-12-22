@@ -458,7 +458,8 @@ void ui_progress_note(const char *title, const char *line, const char *note, int
 
 static const screen_t *screens[SCR_COUNT] = {&screen_list, &screen_article, &screen_sources, &screen_settings,
                                              &screen_edit, &screen_add_sources,  &screen_files, &screen_fonts,
-                                             &screen_font_help, &screen_search, &screen_share, &screen_export};
+                                             &screen_font_help, &screen_search, &screen_share, &screen_export,
+                                             &screen_report};
 static screen_id stack[8];
 static int depth = 1; /* stack[0] = SCR_LIST */
 
@@ -642,6 +643,10 @@ void ui_key(ui_key_t key)
             dialog_close(0);
         else if (dlg.type == DLG_MESSAGE)
             dialog_close(1);
+        return;
+    }
+    if (ui_current() == SCR_REPORT && (key == UIK_BACK || key == UIK_MENU)) {
+        platform_exit(); /* the report screen is all this run shows */
         return;
     }
     if (guide_active()) {

@@ -17,8 +17,7 @@ void share_open(int article_index)
     ui_goto(SCR_SHARE);
 }
 
-/* Draws the QR code centred at the top of [y, y+max_h); returns its height. */
-static int draw_qr(const char *text, int y, int max_side)
+int draw_qr_code(const char *text, int y, int max_side)
 {
     static uint8_t qr[qrcodegen_BUFFER_LEN_MAX], tmp[qrcodegen_BUFFER_LEN_MAX];
     if (!qrcodegen_encodeText(text, tmp, qr, qrcodegen_Ecc_MEDIUM, qrcodegen_VERSION_MIN, qrcodegen_VERSION_MAX,
@@ -52,7 +51,7 @@ static void draw(void)
         draw_centered_text(tr(S_NO_LINK), y, bar_y - y, FS.summary + px(4), GFX_DARK);
     } else {
         char *url = net_escape_url(a->link);
-        int side = draw_qr(url, y, ui_W * 62 / 100);
+        int side = draw_qr_code(url, y, ui_W * 62 / 100);
         if (side < 0) {
             draw_centered_text(tr(S_NO_LINK), y, bar_y - y, FS.summary + px(4), GFX_DARK);
         } else {

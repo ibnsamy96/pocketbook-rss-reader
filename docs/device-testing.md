@@ -65,16 +65,28 @@
 21. **What's new**: update from an older version (Settings → Check for updates, or the
     zip). The first start after it shows "What's new in version X" once; the next start
     doesn't.
+22. **Debug report**: open **rssreader-debug**, close the app: the "Debug report"
+    screen shows `RSS-Reader-debug-report_<date>_<time>.txt`; the file is at the top of
+    the drive over USB. The QR code opens the new-issue page. Close or Back leaves.
 
 ## Debugging
 
 - `rssreader-debug.app` is a shell script, so the firmware runs it like any other app.
-  It writes `/mnt/ext1/rssreader-debug.txt` with:
+  It runs the app as usual, and after it closes writes
+  `/mnt/ext1/RSS-Reader-debug-report_<date>_<time>.txt` with:
   - the app version (`rssreader.app --version`),
   - the kernel and firmware version files,
   - a listing of the app's files,
   - the libraries the app loads (`LD_TRACE_LOADED_OBJECTS=1`, which shows "not found" ones),
   - the app's output and `log.txt`.
+
+  Then it runs `rssreader.app --report-saved <file>`, which only shows the "Debug report"
+  screen: the file name, where it is, how to attach it to a GitHub issue, and a QR code
+  of the new-issue page. That run doesn't touch `log.txt`. If the app can't start at
+  all (the screen never created `/tmp/rssreader-report-shown`), the script falls back to
+  the firmware's `/ebrmain/bin/dialog` when it exists.
+  `RSSREADER_DEBUG_ROOT=<folder>` makes the script write to a test folder instead of
+  `/mnt/ext1`.
 - The app writes its stderr to `applications/rssreader/log.txt` on every run. Network
   errors are logged as `net: <url>: curl <code> ...`. A saved font that can't be loaded
   is logged as well (the app then uses the built-in font).

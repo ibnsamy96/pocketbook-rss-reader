@@ -23,6 +23,7 @@ typedef enum {
     SCR_SEARCH,
     SCR_SHARE,
     SCR_EXPORT,   /* PDF export: template, colors, font, preview */
+    SCR_REPORT,   /* debug report saved (rssreader-debug.app) */
     SCR_COUNT
 } screen_id;
 
@@ -57,6 +58,7 @@ typedef enum {
     ACT_HOW_TO_USE,
     ACT_GUIDE_NEXT,
     ACT_GUIDE_SKIP,
+    ACT_REPORT_CLOSE,
     ACT_PICK_FONT,       /* param: font family index */
     ACT_RESCAN_FONTS,
     ACT_FONT_HELP,
@@ -180,7 +182,9 @@ typedef struct {
 } screen_t;
 
 extern const screen_t screen_list, screen_article, screen_sources, screen_settings, screen_edit, screen_add_sources,
-    screen_files, screen_fonts, screen_font_help, screen_search, screen_share, screen_export;
+    screen_files, screen_fonts, screen_font_help, screen_search, screen_share, screen_export, screen_report;
+/* A QR code of text, centred, with its top at y; returns its side, or -1. */
+int draw_qr_code(const char *text, int y, int max_side);
 
 /* Screen-specific entry points. */
 void article_set_index(int index);

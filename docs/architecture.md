@@ -32,6 +32,7 @@ and PC tools that render the same screens to PNG.
 | `src/ui_share.c` | share panel: QR code (`third_party/qrcodegen`), link, Export PDF |
 | `src/ui_export.c` | PDF export screen: templates, themes, font, preview |
 | `src/ui_refresh.c` | refresh overlay: worker thread, timer, per-line partial updates, cancel |
+| `src/ui_report.c` | "Debug report" screen shown by `rssreader.app --report-saved <file>` (run by rssreader-debug.app) |
 | `src/ui_guide.c` | guide overlay: callouts pointing at the screens' real tap areas (`hit_rect`) over a faded screen; the first-start tour and the "What's new" card |
 | `src/ui_fonts.c` | font list with previews (for the app, or for PDFs), "How to add a font" page |
 | `src/ui_sources.c` | manage sources: checkboxes, bulk delete, export |

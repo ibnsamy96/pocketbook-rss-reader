@@ -193,6 +193,12 @@ typedef enum {
     S_HOW_TO_USE,
     S_WHATS_NEW,
     S_VERSION_HEAD,
+    S_REPORT_TITLE,
+    S_REPORT_SAVED,
+    S_REPORT_WHERE,
+    S_REPORT_STEPS,
+    S_REPORT_SCAN,
+    S_REPORT_PRIVACY,
     S_COUNT
 } str_id;
 

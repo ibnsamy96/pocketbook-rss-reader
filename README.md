@@ -47,9 +47,9 @@ to open any article on your phone.
 | --- | --- | --- | --- |
 | <img src="screenshots/update-en.png" width="200"> | <img src="screenshots/update-ar.png" width="200"> | <img src="screenshots/guide-en.png" width="200"> | <img src="screenshots/guide-ar.png" width="200"> |
 
-| What's new | ما الجديد | | |
+| What's new | ما الجديد | Debug report | تقرير التشخيص |
 | --- | --- | --- | --- |
-| <img src="screenshots/whatsnew-en.png" width="200"> | <img src="screenshots/whatsnew-ar.png" width="200"> | | |
+| <img src="screenshots/whatsnew-en.png" width="200"> | <img src="screenshots/whatsnew-ar.png" width="200"> | <img src="screenshots/debug-report-en.png" width="200"> | <img src="screenshots/debug-report-ar.png" width="200"> |
 
 ## Install
 
@@ -63,7 +63,7 @@ Download `rssreader-pocketbook.zip` from the newest release on the
    ```
    applications/rssreader.app            the app
    applications/rssreader/               fonts, sample sources file, your data
-   applications/rssreader-debug.app      optional, see Troubleshooting
+   applications/rssreader-debug.app      only for reporting a problem, see Troubleshooting
    ```
 3. Eject the reader. **RSS Reader** appears in the Applications menu.
 
@@ -317,9 +317,19 @@ automatically.
 
 ## Troubleshooting
 
-- **Tapping the icon does nothing**: open **rssreader-debug** from the Applications
-  menu. It writes a report to `rssreader-debug.txt` in the reader's main folder.
-  Connect USB and send that file to whoever is helping you.
+- **Reporting a problem**: use **rssreader-debug** only when something goes wrong in
+  the app (for example, tapping the icon does nothing, or the app closes or shows an
+  error). For everyday reading, open **RSS Reader** as usual.
+  1. Open **rssreader-debug** from the Applications menu. It starts RSS Reader as
+     usual: repeat what went wrong, then close the app.
+  2. A screen shows the report's name, `RSS-Reader-debug-report_<date>_<time>.txt`, and
+     where it is: the main folder of the reader's internal memory (the top of the
+     drive on a computer).
+  3. Connect the reader to a computer, copy that file, and attach it to a
+     [new issue](https://github.com/ibnsamy96/pocketbook-rss-reader/issues/new) with a
+     short description of the problem. The screen also has a QR code of that page.
+
+  The report may include the web addresses of your sources; it has no passwords.
 - **A startup problem** (for example missing fonts) is shown on screen. Press any key
   to close it. Check that the `rssreader` folder was copied next to `rssreader.app`.
 - **"No internet connection"**: connect to Wi-Fi once from the reader's own settings,
