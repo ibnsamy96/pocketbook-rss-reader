@@ -61,8 +61,8 @@ Tools:
 
 | Tool | Purpose |
 | --- | --- |
-| `refresh_cli <data_dir> [--import URL] [--add NAME URL] [--cancel-after S]` | runs a real refresh on the PC and prints every overlay line (state, counts, reason); `--cancel-after` presses Cancel from another thread |
-| `ui_shots <fonts_dir> <data_dir> <out_dir> [live_dir]` | renders every screen in EN and AR to PNG, including the font list (using `/usr/share/fonts/truetype/dejavu` as the reader's fonts), search, share and the refresh overlay in every state. Pass a copy of the data dir, because it is modified. With `live_dir`, it also taps Refresh for real on that data dir and saves the overlay |
+| `refresh_cli <data_dir> [--import URL] [--add NAME URL] [--cancel-after S]` | runs a real refresh on the PC and prints every overlay line (state, counts, reason); `--import` adds a sources-file link and syncs it first; `--cancel-after` presses Cancel from another thread |
+| `ui_shots <fonts_dir> <data_dir> <out_dir> [live_dir]` | renders every screen in EN and AR to PNG, including the font list (using `/usr/share/fonts/truetype/dejavu` as the reader's fonts), search, share, select mode, an article with pictures, the Add sources page, the PDF export screen and the refresh overlay in every state. It also writes sample PDFs (every template, every theme) into `<data_dir>/Articles`. Pass a copy of the data dir, because it is modified. With `live_dir`, it also taps Refresh for real on that data dir and saves the overlay |
 | `feed_dump <file>` / `page_dump <file>` | shows what the feed parser / page extractor sees |
 | `render_text <fonts_dir> <out.png> [font.ttf [bold.ttf]]` | Arabic/bidi text rendering test page; with a font file, shows fallback to the bundled font |
 
@@ -89,4 +89,17 @@ with a sources file that lists them.
 ## Screenshots
 
 `screenshots/` is produced by `ui_shots`, using data from a `refresh_cli` run, with
-`packaging/sources-sample.json` copied into the data dir.
+`packaging/sources-sample.json` copied into the data dir. Use a data dir without
+sources-file links, so the Add sources screenshot shows only the two example links
+the tool adds.
+
+## Checking PDFs
+
+`ui_shots` writes sample PDFs. With `poppler-utils` and `qpdf` installed:
+
+```sh
+qpdf --check file.pdf                 # structure, xref, streams
+pdftoppm -r 80 -png file.pdf page     # render the pages to look at them
+pdftotext file.pdf -                  # the text must come out in reading order
+pdffonts file.pdf                     # every font embedded, Identity-H, ToUnicode
+```

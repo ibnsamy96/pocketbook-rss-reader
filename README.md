@@ -1,8 +1,9 @@
 # PocketBook RSS Reader
 
 A simple news reader (RSS and Atom) for the PocketBook 632 (Touch HD 3). It has full
-Arabic support, an Arabic or English interface, offline reading and search, your choice
-of font, and a QR code to open any article on your phone.
+Arabic support, an Arabic or English interface, offline reading with all of an
+article's pictures, search, read marks, your choice of font, PDF export, and a QR code
+to open any article on your phone.
 
 ## Screenshots
 
@@ -30,9 +31,17 @@ of font, and a QR code to open any article on your phone.
 | --- | --- | --- | --- |
 | <img src="screenshots/manage-en.png" width="200"> | <img src="screenshots/manage-ar.png" width="200"> | <img src="screenshots/delete-ar.png" width="200"> | <img src="screenshots/source-details-ar.png" width="200"> |
 
-| Add source | Import | استيراد | Added from a file |
+| Add source | Add sources | إضافة مصادر | Added from a file |
 | --- | --- | --- | --- |
-| <img src="screenshots/add-source-en.png" width="200"> | <img src="screenshots/import-en.png" width="200"> | <img src="screenshots/import-ar.png" width="200"> | <img src="screenshots/file-imported-en.png" width="200"> |
+| <img src="screenshots/add-source-en.png" width="200"> | <img src="screenshots/add-sources-en.png" width="200"> | <img src="screenshots/add-sources-ar.png" width="200"> | <img src="screenshots/file-imported-en.png" width="200"> |
+
+| Read articles | Select | اختيار المقالات | Pictures in the text |
+| --- | --- | --- | --- |
+| <img src="screenshots/list-read-en.png" width="200"> | <img src="screenshots/select-en.png" width="200"> | <img src="screenshots/select-ar.png" width="200"> | <img src="screenshots/article-pictures-ar.png" width="200"> |
+
+| End of an article | نهاية المقال | Export PDF | تصدير PDF |
+| --- | --- | --- | --- |
+| <img src="screenshots/article-end-en.png" width="200"> | <img src="screenshots/article-end-ar.png" width="200"> | <img src="screenshots/export-en.png" width="200"> | <img src="screenshots/export-ar.png" width="200"> |
 
 ## Install
 
@@ -58,21 +67,32 @@ Tap **Refresh** to download them.
 ### News list
 
 Newest articles first. Each one shows its picture, title, source, date and the first
-two lines of text.
+two lines of text. Articles you have read have a gray title and a check mark.
 
 - **Tap** an article to read it.
 - **Turn pages** with the page keys, the arrows under the list, or a swipe.
 - **Search** (the magnifier at the top): see below.
 - **Refresh**: see below.
-- **Manage**: your sources (see below).
-- **Import**: add sources from a file (see below).
-- **Settings**: language, font, sources file.
+- **Select**: mark several articles as read or unread, or delete them (see below).
+- **Settings**: language, font, and your sources.
+
+The **Menu** key brings you back to this list from any screen.
+
+### Select articles
+
+Tap **Select** under the list. Each article gets a box, and tapping an article ticks
+it instead of opening it. **Select all** ticks every article, on all pages.
+
+- **Mark read** / **Mark unread** change the ticked articles at once.
+- **Delete** asks first, then deletes the ticked articles with their pictures.
+  A deleted article is not downloaded again by the next Refresh, even if it is still
+  in the feed.
+- **Done** (or the Back or Menu key) leaves select mode.
 
 ### Refresh
 
 Refresh connects to Wi-Fi first. If there is no connection at all, you get one message
-and nothing else happens. Otherwise a screen lists your sources file (if you have one)
-and every source, each with its state:
+and nothing else happens. Otherwise a screen lists every source, each with its state:
 
 | Icon | Text | Meaning |
 | --- | --- | --- |
@@ -109,7 +129,9 @@ offline.
 ### Reading an article
 
 You see the picture, the title, the source, the date and the full text, split into
-pages (no scrolling).
+pages (no scrolling). The other pictures of the article appear in the text where they
+were on the web page. A picture that doesn't fit the rest of a page moves to the next
+page.
 
 - **Next page**: tap the right third of the screen (the left third in Arabic), press
   the forward page key, or swipe.
@@ -120,17 +142,49 @@ pages (no scrolling).
 - **Share** (top corner) shows a large QR code of the article's link, with the link
   written below it. Scan it with your phone's camera to open the article there.
   There is no Copy button: the reader has no clipboard that other apps could paste from
-  (see Known limitations).
+  (see Known limitations). **Export PDF** on the same screen saves the article as a PDF
+  file (see below).
+- **Mark read** (top corner) marks the article as read, and **Mark unread** undoes it.
+- On the last page, **Finished reading?** offers a **Mark as read** button.
 
-Articles are saved on the reader, so you can read them later without Wi-Fi.
+Articles are saved on the reader, with their pictures, so you can read them later
+without Wi-Fi.
+
+### Export as PDF
+
+**Share → Export PDF** saves the article as a PDF file in the **`Articles`** folder of
+the reader's main folder (`/mnt/ext1/Articles`). The reader's library shows it like any
+other book, and you can copy it to a computer over USB. Files are named
+`<date> <title>.pdf`, and an existing file is never overwritten.
+
+- **Template**:
+  - **E-reader**: a small page the shape of the reader's screen;
+  - **A4 print**: for printing;
+  - **Large print**: big type on A5 pages;
+  - **Text only**: A5 pages without pictures.
+- **Colors**: Classic (black on white), Sepia, Night (light text on a dark page) or
+  Blue. The colors are in the PDF; on the reader's screen you see them in gray.
+  Pictures are gray, because the app keeps gray copies of them.
+- **Font**: any font in the font list. It starts as the app's font, and changing it here
+  doesn't change the app's font. The font is embedded in the PDF, and letters it lacks
+  come from the built-in font, as in the app.
+- **Preview** shows page 1 as it will be saved.
+
+The text in the PDF can be selected, copied and searched, Arabic included. Your
+choices are remembered for the next export.
 
 ### Manage sources
+
+Open it from **Settings → Manage sources**.
 
 - **Tap a source** to see its details: the full link, whether you added it yourself
   or it came from a sources file, how many articles are saved, and the date of the
   latest one. There you can change its name or link, or delete it.
-- **Add**: type a name and a feed link (RSS or Atom). If you leave the name empty,
-  the site's address is used.
+- **Add** opens the **Add sources** page, which has the three ways to add sources:
+  - **Add source**: type a name and a feed link (RSS or Atom). If you leave the name
+    empty, the site's address is used.
+  - **Add from a file on this reader**: see Sources files below.
+  - **Sync with sources files**: see Sources files below.
 - **Delete several at once**: tick their boxes (or **Select all**), then tap **Delete**.
   Their articles are deleted too.
 - **Export**: saves all your sources to a file named
@@ -155,25 +209,28 @@ A sources file lists feeds in this format:
 - `name` is optional. The site's address is used if it is missing.
 - A ready-made example comes with the app: `applications/rssreader/sources-sample.json`.
 
-**Import** offers two ways to use a sources file:
+The **Add sources** page offers two ways to use a sources file:
 
 1. **Add from a file on this reader (one time).** Tap **Choose file** and pick a
    `.json` file. The app looks in the main folder, the `Download` folder,
    `applications/rssreader` and the SD card. The sources are added once, exactly as if
    you had typed them, and duplicates are skipped. Use this to restore an Export
    backup, or to try `sources-sample.json`.
-2. **Sync with a sources file (kept up to date).** Enter a link and tap **Import**:
+2. **Sync with sources files (kept up to date).** Tap **Add link** and enter:
    - an online link (`https://…`), for example the "raw" link of a GitHub gist, or
    - a file on the reader, for example `file:///mnt/ext1/my-sources.json`
      (`/mnt/ext1` is the reader's main folder).
 
-   The file is read again on **every Refresh**. Sources you add to the file appear on
-   the reader, and sources you remove from it are removed along with their articles.
-   Sources you added yourself are never changed by a sync. If the file can't be read,
-   your current sources stay as they are.
+   You can add several links. Each one shows how many sources it had and when it was
+   last synced. A file is read only when you tap its **Sync** button, never by Refresh.
+   Sources added to the file appear on the reader, and sources removed from it are
+   removed along with their articles. A sync only changes the sources that came from
+   that file: your own sources and other files' sources stay as they are, and a feed
+   that is already on the reader is not added twice. If the file can't be read, your
+   current sources stay as they are.
    - Deleting a synced source on the reader is permanent, even if it's still in the file.
    - Editing a synced source turns it into one of your own sources.
-   - **Settings → Stop syncing** disconnects the file. Its sources stay as your own.
+   - The **X** next to a link removes it. Its sources stay, as your own.
 
 ## Settings
 
@@ -181,8 +238,7 @@ A sources file lists feeds in this format:
   In Arabic the whole interface is mirrored: text and buttons, picture side, and the
   page-turn direction.
 - **Font**: see Fonts below.
-- **Sources file**: the link you sync with. Tap it to change it.
-- **Manage sources**: opens the sources screen.
+- **Manage sources**: your sources, and the only way to add new ones.
 
 ## Fonts
 
@@ -233,6 +289,8 @@ automatically.
   to close it. Check that the `rssreader` folder was copied next to `rssreader.app`.
 - **"No internet connection"**: connect to Wi-Fi once from the reader's own settings,
   then try again.
+- **"Can't reach resource"** next to a source: the site didn't answer. It may be down,
+  or the link may be wrong.
 - Each run writes a log to `applications/rssreader/log.txt`.
 
 ## Known limitations
@@ -249,6 +307,8 @@ automatically.
 - WebP pictures are not supported (JPEG, PNG, GIF and BMP are).
 - The first refresh can take a minute or more, because each new article's full page is
   downloaded for offline reading.
+- At most 12 pictures per article are downloaded. Very small pictures (icons) are
+  skipped.
 - Text taken from web pages may sometimes include a stray line. If the page can't be
   downloaded, only the feed's short summary is shown.
 - Feeds that need a login or JavaScript are not supported.

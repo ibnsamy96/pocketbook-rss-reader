@@ -2,33 +2,48 @@
 
 ## Checklist
 
-1. The app opens with "No articles yet". **Manage** lists the two default feeds.
+1. The app opens with "No articles yet". **Settings → Manage sources** lists the two
+   default feeds.
 2. **Refresh**: Wi-Fi connects (or a clear "no connection" message appears), progress
    is shown, and articles appear.
 3. Arabic titles are joined properly and read right to left.
 4. Open an article and turn pages with keys, taps and swipes. Back returns to the
-   same list page.
+   same list page. Pictures appear inside the text, and a picture that doesn't fit
+   starts the next page.
 5. Switch the language to العربية: everything mirrors, and the page keys turn the other way.
-6. **Manage**: tick two sources, delete them, and check their articles are gone. Open a
-   source, rename it, and check the list shows the new name.
-7. **Export**, then check `rssreader-sources-<date>.json` in the main folder over USB.
-8. **Import → Choose file → sources-sample.json**: new sources are added and
-   duplicates are skipped.
-9. **Import** with `file:///mnt/ext1/rssreader-sources-<date>.json`: the sources
-   become synced. Edit the file over USB, Refresh, and check the changes appear.
-10. **Refresh overlay**: each line goes from Waiting to Loading feed to "N of M" without
+6. **Menu key**: from an article, the share panel, Settings → Manage sources → a
+   source, and the Add sources page, it goes straight back to the list.
+7. **Read marks**: Mark read in the article header, the Mark as read button on the last
+   page, and Select → Mark read / Mark unread in the list. Read articles show a gray
+   title and a check mark.
+8. **Delete articles**: Select, tick two, Delete, confirm. Refresh, and check they don't
+   come back.
+9. **Manage sources**: tick two sources, delete them, and check their articles are gone.
+   Open a source, rename it, and check the list shows the new name.
+10. **Export**, then check `rssreader-sources-<date>.json` in the main folder over USB.
+11. **Add → Choose file → sources-sample.json**: new sources are added and duplicates
+    are skipped.
+12. **Add → Add link** twice: `file:///mnt/ext1/rssreader-sources-<date>.json` and an
+    online sources file. Tap each one's **Sync**: only that file's sources change, and
+    its line shows the count and time. Edit the file over USB, Refresh (nothing changes),
+    then Sync (the changes appear). Remove a link with X: its sources stay.
+13. **Refresh overlay**: each line goes from Waiting to Loading feed to "N of M" without
     the whole screen flashing. Tap **Cancel** during a refresh: it stops within a second
     or two, the rest shows Skipped, and the downloaded articles are in the list after
-    **Close**. Add a source with a wrong link (for example `https://example.com/nofeed`)
-    and check it fails with a reason while the others succeed. Refresh with Wi-Fi off and
-    check there is one "No internet connection" message.
-11. **Fonts**: Settings → Font lists the reader's fonts. Copy a `.ttf` into
+    **Close**. Add a source with a wrong link (for example `https://feed.invalid/rss`)
+    and check it fails with "Can't reach resource" while the others succeed. Refresh
+    with Wi-Fi off and check there is one "No internet connection" message.
+14. **Fonts**: Settings → Font lists the reader's fonts. Copy a `.ttf` into
     `system/fonts` over USB, open the list again (or tap Rescan), choose it, and check
     the whole app uses it. With an English-only font, Arabic text still shows joined
     letters (drawn with the built-in font).
-12. **Search**: search an English word in capitals, and an Arabic word without hamza
+15. **Search**: search an English word in capitals, and an Arabic word without hamza
     (ايران finds إيران). Open a result and go back.
-13. **Share**: open an article, tap Share, and scan the QR code with a phone camera.
+16. **Share**: open an article, tap Share, and scan the QR code with a phone camera.
+17. **Export PDF**: from Share, try each template and color and a different font; the
+    preview follows. Export, open the PDF from the reader's library (`Articles`
+    folder), and check Arabic is joined and right to left and the pictures are there.
+    Copy the file to a computer and check the text can be selected and searched.
 
 ## Debugging
 

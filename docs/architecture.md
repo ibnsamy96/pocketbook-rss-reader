@@ -7,29 +7,32 @@ and PC tools that render the same screens to PNG.
 
 | File | Purpose |
 | --- | --- |
-| `src/text.c` | text engine: FriBidi (bidi levels) + own L2 reordering + HarfBuzz shaping + FreeType rendering, line breaking, ellipsis, font fallback |
+| `src/text.c` | text engine: FriBidi (bidi levels) + own L2 reordering + HarfBuzz shaping + FreeType rendering, line breaking, ellipsis, font fallback; a sink that receives positioned glyphs instead (PDF) |
+| `src/pdf.c` | small PDF writer: embedded Type0 fonts, ToUnicode, ActualText, JPEG pictures, Flate (zlib) |
+| `src/export.c` | PDF page templates and colour themes, page layout drawn to a PDF or to the screen (preview) |
 | `src/fonts.c` | font registry: scans font folders, groups TTF/OTF files into families |
 | `src/search.c` | text folding (case, Arabic letter variants, tashkeel) and article search |
 | `src/gfx.c` | 8-bit canvas, shown via InkView `DrawBitmap` + partial/full updates (saved as PNG on the PC); anti-aliased lines, circles, triangles |
 | `src/icons.c` | icons drawn with gfx shapes (status icons, search, share) |
 | `src/feed.c` | RSS 2.0 / RDF / Atom parser (expat), dates, images (media:*, enclosure) |
-| `src/html.c` | HTML to text, main-article extraction, og:image discovery |
+| `src/html.c` | HTML to text, main-article extraction, og:image discovery, picture markers and their URLs |
 | `src/charset.c` | windows-1256, ISO-8859-6, windows-1252 to UTF-8 |
 | `src/net.c` | libcurl downloads (one reused handle, retry on timeout), failure reasons, abort flag, Wi-Fi connect |
-| `src/img.c` | picture decoding (stb_image), list thumbnails and article pictures |
-| `src/store.c` | settings, sources, article index, 50-per-source limit, export/merge |
-| `src/sync.c` | refresh: sources-file sync (http or file), feeds, full text, pictures; status table shared with the overlay |
+| `src/img.c` | picture decoding (stb_image), list thumbnails, article picture and pictures in the text |
+| `src/store.c` | settings, sources, sources files, article index and read marks, deleted-article tombstones, 50-per-source limit, export/merge |
+| `src/sync.c` | refresh: feeds, full text, pictures; sources-file sync (http or file, on demand); status table shared with the overlay |
 | `src/i18n.c` | English and Arabic string tables |
-| `src/ui.c` | screen stack, hit testing, dialogs, progress, header with icon button, shared article row, RTL mirroring helpers |
-| `src/ui_list.c`, `ui_article.c` | news list, paginated article |
+| `src/ui.c` | screen stack, Menu key (home), hit testing, dialogs, progress, header with icon buttons, shared article row, RTL mirroring helpers |
+| `src/ui_list.c`, `ui_article.c` | news list with select mode; paginated article with pictures, read toggle and end box |
 | `src/ui_search.c` | search results |
-| `src/ui_share.c` | share panel: QR code (`third_party/qrcodegen`) and link |
+| `src/ui_share.c` | share panel: QR code (`third_party/qrcodegen`), link, Export PDF |
+| `src/ui_export.c` | PDF export screen: templates, themes, font, preview |
 | `src/ui_refresh.c` | refresh overlay: worker thread, timer, per-line partial updates, cancel |
-| `src/ui_fonts.c` | font list with previews, "How to add a font" page |
+| `src/ui_fonts.c` | font list with previews (for the app, or for PDFs), "How to add a font" page |
 | `src/ui_sources.c` | manage sources: checkboxes, bulk delete, export |
-| `src/ui_form.c` | source details (add/edit/delete), Import screen |
+| `src/ui_form.c` | source details (add/edit/delete), Add sources page (three ways, sources-file links) |
 | `src/ui_files.c` | `.json` file picker |
-| `src/ui_settings.c` | language, font, sources file |
+| `src/ui_settings.c` | language, font, Manage sources |
 | `src/main_device.c` | InkView event loop, touch/keys, keyboard, platform hooks |
 | `src/platform.h` | services the UI needs from the device (or the PC test driver) |
 
@@ -40,12 +43,14 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 
 | Path | Contents |
 | --- | --- |
-| `settings.json` | language, font (`{"family","regular","bold"}` file paths, absent = default), sources-file URL, deleted imported sources ("ignored") |
-| `sources.json` | `{"sources":[{"name","url","imported"}]}` |
-| `articles/index.json` | article metadata, newest first |
-| `articles/<id>.txt` | article text, paragraphs separated by `\n` |
+| `settings.json` | language, font (`{"family","regular","bold"}` file paths, absent = default), `sync_files` (`[{"url","last_sync","count"}]`), `pdf` (`{"template","theme","font"}`, font absent = the app's font), deleted synced sources ("ignored") |
+| `sources.json` | `{"sources":[{"name","url","sync"}]}`, `sync` = the sources file a source came from |
+| `deleted.json` | tombstones of deleted articles `[{"id","source_url","time"}]`, kept 90 days or until the source is removed |
+| `articles/index.json` | article metadata (with `"read":true`), newest first |
+| `articles/<id>.txt` | article text, paragraphs separated by `\n`; a paragraph `\x1E<k>` stands for picture k |
 | `images/<id>.thumb` | 168×168 grayscale list thumbnail (raw, "PBT1" header) |
 | `images/<id>.jpg` | grayscale article picture, at most 960×640 |
+| `images/<id>_<k>.jpg` | grayscale picture k of the text, at most 960×1200 |
 | `log.txt` | stderr of the last run |
 
 - Article ids are the first 16 hex characters of FNV-1a 64 over
@@ -57,13 +62,40 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 
 ## Sources
 
-- **Manual** sources are added by the user (Add, or Import → Choose file, which merges once).
-- **Imported** sources come from the synced sources file (`import_url`: `https://…`,
-  `file:///…` or a plain absolute path). Each sync replaces the imported set.
-  - Imported sources the user deleted are remembered as ignored.
-  - Editing an imported source makes it manual. If its URL changed, the old URL is ignored.
-- Export writes all sources (no `imported` flag) to
+- **Manual** sources are added by the user (Add source, or Choose file, which merges once).
+- **Synced** sources come from one of the sources files (`https://…`, `file:///…` or a
+  plain absolute path); `source_t.sync_url` names it. A file is read only when its
+  Sync button is tapped (`sync_import_ex`); `store_sync_imported` then replaces only
+  that file's sources, skipping URLs another source already has.
+  - Synced sources the user deleted are remembered as ignored (by URL, for all files).
+  - Editing a synced source makes it manual. If its URL changed, the old URL is ignored.
+  - Removing a file's link turns its sources into manual ones.
+  - Migration: an old single `import_url` becomes the first sources file, and
+    `"imported":true` sources get its URL.
+- Export writes all sources (no `sync` field) to
   `/mnt/ext1/rssreader-sources-<date>.json`.
+
+## Read marks and deleting articles
+
+- `article_t.read` is saved in the index; the list, the article header and the
+  end-of-article box change it.
+- `store_delete_articles` deletes the text and every `images/<id>*` file, and records a
+  tombstone in `deleted.json` (in the data folder root, because `articles/` is cleaned
+  of unknown files). Refresh skips tombstoned ids, so deleted articles don't come back.
+
+## Pictures in the text
+
+- `html.c` keeps a marker paragraph `\x1E<n>` where an `<img>` sits in the extracted
+  content, and returns the picture URLs: the widest `srcset` entry up to 1280 w, else
+  `data-src`, `data-lazy-src`, `data-original`, `src`. Pictures under 100 px (by their
+  attributes), `data:` URIs and duplicates are skipped.
+- Refresh downloads up to 12 per article (`img_process_inline`). The first becomes the
+  article picture if there is none; a picture equal to the article picture is dropped;
+  a marker whose picture can't be used is removed. A failed download makes the source
+  partly done.
+- The article screen splits the text at markers into text and picture blocks and
+  paginates rows (text lines and pictures); a picture that doesn't fit moves to the
+  next page. Summaries and search ignore markers.
 
 ## UI
 
@@ -104,13 +136,12 @@ text file only when those don't match. It is a substring match.
 
 ## Refresh overlay
 
-- `sync_status_t` holds one line per source (plus the sources file), guarded by a
-  mutex, with a version counter. `sync_run` (worker thread, `platform_run_async`)
-  updates it; after the sources file is read the source lines are rebuilt.
+- `sync_status_t` holds one line per source, guarded by a mutex, with a version
+  counter. `sync_run` (worker thread, `platform_run_async`) updates it.
 - Per source: feed (state *loading*), then the count of new items (`0 of N`), then one
   step per article including its page and picture. Page or picture download failures
   make it *partly done*; feed failures become a reason via `net_error_t`
-  (resolve/connect → no internet, timeout, 404/410 → not found, 5xx → server error) or
+  (resolve/connect → can't reach resource, timeout, 404/410 → not found, 5xx → server error) or
   *invalid feed* when parsing finds no items.
 - The UI thread polls with a 300 ms InkView timer (`platform_timer`), redraws only the
   changed lines with a partial update each, and changes page to keep the busy line
@@ -121,6 +152,28 @@ text file only when those don't match. It is a substring match.
   downloaded articles stay. On app exit, `ui_shutdown` cancels and waits up to 5 s.
 - No connection at all is detected before the overlay opens (`platform_connect`), so it
   shows one message.
+
+## PDF export
+
+- `export.c` builds the same block list as the article screen (title, meta, link,
+  rule, article picture, text and pictures), paginates it and draws each page through
+  two backends: the gfx canvas (preview, scaled into a box) or `pdf.c`.
+- Layout for PDFs runs in 1/20 pt units. HarfBuzz positions are unhinted, so widths
+  are exact. While a `text_sink_t` is set, `text_draw` hands each glyph (face id, glyph
+  id, 26.6 position, size, the characters of its cluster) and each line's logical text
+  to the sink instead of rasterizing.
+- The PDF font is loaded in the text engine's preview role for the export
+  (`text_temp_font_begin`), so the fallback to the bundled font works as on screen. A
+  font file over 8 MB, or one that can't be loaded, is replaced by the bundled font.
+- `pdf.c` embeds each face used as a whole file: TrueType as CIDFontType2/FontFile2,
+  CFF OpenType as CIDFontType0/FontFile3 `/OpenType`, Identity-H, `/W` for the glyphs
+  used, and a ToUnicode CMap from HarfBuzz clusters. Each line is a `/Span` with
+  `/ActualText` (bidi controls removed), so copied Arabic comes out in logical order.
+  Synthetic bold uses text render mode 2 with a stroke of 4% of the size.
+- Pictures are the stored JPEG files, embedded as they are (DCTDecode); the colour
+  space comes from the file's SOF marker. Page streams are Flate-compressed.
+- Output: `<storage root>/Articles/<YYYY-MM-DD> <title>.pdf` (`/\:*?"<>|` and control
+  characters replaced, title cut to 80 bytes, ` (2)` etc. instead of overwriting).
 
 ## Share
 
