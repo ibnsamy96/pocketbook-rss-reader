@@ -4,9 +4,51 @@
 #include "ui_internal.h"
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 static int page;
 static int per_page = 4;
+
+/* Select mode: a tick per article (by index; the list cannot change while
+ * selecting, because Refresh is hidden). */
+static int selecting;
+static unsigned char *sel;
+static int sel_n;
+
+static int sel_count(void)
+{
+    int c = 0;
+    for (int i = 0; i < sel_n; i++)
+        c += sel[i];
+    return c;
+}
+
+static void select_begin(void)
+{
+    free(sel);
+    sel_n = store_article_count();
+    sel = calloc(sel_n ? (size_t)sel_n : 1, 1);
+    selecting = 1;
+}
+
+static void select_end(void)
+{
+    free(sel);
+    sel = NULL;
+    sel_n = 0;
+    selecting = 0;
+}
+
+int list_selecting(void) { return selecting; }
+
+void list_select_cancel(void)
+{
+    select_end();
+    ui_refresh_screen(1);
+}
+
+static int all_h(void) { return selecting && store_article_count() ? px(96) : 0; }
 
 static void layout(int *list_y, int *list_h, int *item_h, int *pager_y, int *pager_h, int *bar_y, int *bar_h)
 {
@@ -14,7 +56,7 @@ static void layout(int *list_y, int *list_h, int *item_h, int *pager_y, int *pag
     *pager_h = px(84);
     *bar_y = ui_H - *bar_h;
     *pager_y = *bar_y - *pager_h;
-    *list_y = px(116);
+    *list_y = px(116) + all_h();
     *list_h = *pager_y - *list_y;
     per_page = article_rows_per_page(*list_h);
     *item_h = *list_h / per_page;
@@ -41,12 +83,16 @@ static void enter(void)
 static void draw_toolbar(int y, int h)
 {
     gfx_hline(0, y, ui_W, px(4), GFX_BLACK);
-    static const str_id labels[4] = {S_REFRESH, S_MANAGE, S_IMPORT, S_SETTINGS};
-    static const action_t acts[4] = {ACT_REFRESH, ACT_SOURCES, ACT_IMPORT, ACT_SETTINGS};
-    int bw = ui_W / 4;
-    for (int i = 0; i < 4; i++) {
-        int lx = i * bw, w = i == 3 ? ui_W - lx : bw;
-        draw_button(lx, y + px(4), w, h - px(4), tr(labels[i]), BTN_PLAIN, acts[i], 0);
+    static const str_id labels[3] = {S_REFRESH, S_SELECT, S_SETTINGS};
+    static const action_t acts[3] = {ACT_REFRESH, ACT_SELECT_MODE, ACT_SETTINGS};
+    static const str_id sel_labels[4] = {S_MARK_READ, S_MARK_UNREAD, S_DELETE, S_DONE};
+    static const action_t sel_acts[4] = {ACT_MARK_READ, ACT_MARK_UNREAD, ACT_DELETE_SELECTED, ACT_SELECT_DONE};
+    int n = selecting ? 4 : 3;
+    int bw = ui_W / n;
+    for (int i = 0; i < n; i++) {
+        int lx = i * bw, w = i == n - 1 ? ui_W - lx : bw;
+        draw_button(lx, y + px(4), w, h - px(4), tr(selecting ? sel_labels[i] : labels[i]), BTN_PLAIN,
+                    selecting ? sel_acts[i] : acts[i], 0);
         if (i > 0)
             gfx_vline(mx(lx, 1), y + px(26), h - px(52), px(2), GFX_GRAY);
     }
@@ -59,12 +105,27 @@ static void draw(void)
     if (page >= pages())
         page = pages() - 1;
 
-    char count[64] = "";
-    if (store_article_count())
-        snprintf(count, sizeof(count), tr(S_ARTICLES_COUNT), store_article_count());
-    draw_header_button(tr(S_APP_TITLE), 0, count, ICON_SEARCH, NULL, ACT_SEARCH);
-
     int n = store_article_count();
+    char count[64] = "";
+    if (selecting) {
+        snprintf(count, sizeof(count), tr(S_SELECTED_N), sel_count());
+        draw_header(tr(S_SELECT_ARTICLES), 0, count);
+        if (n) {
+            /* "Select all" row, as in Manage sources. */
+            const int m = px(40), box = px(56), ay = px(116), ah = all_h();
+            draw_checkbox(mx(m, box), ay + (ah - box) / 2, box, sel_count() == n);
+            int lw = ui_W - 2 * m - box - px(28);
+            text_draw_simple(tr(S_SELECT_ALL), FS.label + px(2), TFONT_BOLD, mx(m + box + px(28), lw),
+                             ay + (ah - text_line_height(FS.label + px(2))) / 2, lw, 1, align_start(), GFX_BLACK);
+            hit_add(0, ay, ui_W, ah, ACT_SELECT_ALL, 0);
+            gfx_hline(m, list_y - px(2), ui_W - 2 * m, px(2), GFX_GRAY);
+        }
+    } else {
+        if (n)
+            snprintf(count, sizeof(count), tr(S_ARTICLES_COUNT), n);
+        draw_header_button(tr(S_APP_TITLE), 0, count, ICON_SEARCH, NULL, ACT_SEARCH);
+    }
+
     if (n == 0) {
         draw_centered_text(tr(S_EMPTY_LIST), list_y, list_h, FS.summary + px(4), GFX_DARK);
     } else {
@@ -74,7 +135,10 @@ static void draw(void)
             if (idx >= n)
                 break;
             int y = list_y + k * item_h;
-            draw_article_row(idx, y, item_h, ACT_OPEN_ARTICLE, idx);
+            if (selecting)
+                draw_article_row(idx, y, item_h, ACT_TOGGLE, idx, idx < sel_n && sel[idx]);
+            else
+                draw_article_row(idx, y, item_h, ACT_OPEN_ARTICLE, idx, -1);
             if (k < per_page - 1 && idx + 1 < n)
                 gfx_hline(m, y + item_h - 1, ui_W - 2 * m, px(2), GFX_LIGHT);
         }
@@ -82,6 +146,35 @@ static void draw(void)
     gfx_hline(px(40), pager_y, ui_W - px(80), px(2), GFX_GRAY);
     draw_pager(pager_y + px(2), pager_h - px(2), page, pages());
     draw_toolbar(bar_y, bar_h);
+}
+
+static void on_delete(int yes, void *ud)
+{
+    (void)ud;
+    if (!yes)
+        return;
+    int n = 0;
+    char **ids = malloc(sizeof(char *) * (size_t)(sel_n ? sel_n : 1));
+    for (int i = 0; ids && i < sel_n; i++)
+        if (sel[i] && store_article(i))
+            ids[n++] = strdup(store_article(i)->id);
+    store_delete_articles(ids, n);
+    for (int i = 0; i < n; i++)
+        free(ids[i]);
+    free(ids);
+    select_end();
+    if (page >= pages())
+        page = pages() - 1;
+}
+
+static void mark_selected(int read)
+{
+    for (int i = 0; i < sel_n; i++)
+        if (sel[i])
+            store_set_read(i, read);
+    store_save_index();
+    memset(sel, 0, (size_t)sel_n);
+    ui_refresh_screen(0);
 }
 
 static void action(action_t a, int param)
@@ -93,12 +186,44 @@ static void action(action_t a, int param)
     case ACT_REFRESH:
         ui_do_refresh();
         break;
-    case ACT_SOURCES:
-        ui_goto(SCR_SOURCES);
+    case ACT_SELECT_MODE:
+        if (store_article_count() == 0)
+            break;
+        select_begin();
+        ui_refresh_screen(1);
         break;
-    case ACT_IMPORT:
-        ui_goto(SCR_IMPORT);
+    case ACT_SELECT_DONE:
+        list_select_cancel();
         break;
+    case ACT_TOGGLE:
+        if (param >= 0 && param < sel_n) {
+            sel[param] = !sel[param];
+            ui_refresh_screen(0);
+        }
+        break;
+    case ACT_SELECT_ALL: {
+        int all = sel_count() == sel_n;
+        memset(sel, all ? 0 : 1, (size_t)sel_n);
+        ui_refresh_screen(0);
+        break;
+    }
+    case ACT_MARK_READ:
+    case ACT_MARK_UNREAD:
+        if (sel_count() == 0)
+            ui_message(tr(S_SELECT_ARTICLES_FIRST));
+        else
+            mark_selected(a == ACT_MARK_READ);
+        break;
+    case ACT_DELETE_SELECTED: {
+        if (sel_count() == 0) {
+            ui_message(tr(S_SELECT_ARTICLES_FIRST));
+            break;
+        }
+        char q[256];
+        snprintf(q, sizeof(q), tr(S_DELETE_ARTICLES_Q), sel_count());
+        ui_confirm(q, tr(S_DELETE), on_delete, NULL);
+        break;
+    }
     case ACT_SETTINGS:
         ui_goto(SCR_SETTINGS);
         break;

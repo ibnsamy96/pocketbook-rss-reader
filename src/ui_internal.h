@@ -58,6 +58,12 @@ typedef enum {
     ACT_SHARE,
     ACT_REFRESH_CANCEL,
     ACT_REFRESH_CLOSE,
+    ACT_SELECT_MODE,
+    ACT_SELECT_DONE,
+    ACT_MARK_READ,
+    ACT_MARK_UNREAD,
+    ACT_TOGGLE_READ,     /* article screen header */
+    ACT_FINISH_READ,     /* end-of-article box */
 } action_t;
 
 /* ---- layout: all sizes are for a 1072 px wide screen and scaled. */
@@ -86,11 +92,20 @@ void hit_add(int x, int y, int w, int h, action_t action, int param);
 int draw_header(const char *title, int with_back, const char *end_text);
 /* Same, with a button at the end side: an icon (icon_t, -1 for none) and an
  * optional label. The end text then sits just before it. */
+typedef struct {
+    int icon; /* icon_t, or -1 for none */
+    const char *label;
+    action_t action;
+    int param;
+} header_btn_t;
+/* Header with up to a few icon buttons at the end side (btns[0] outermost). */
+int draw_header_buttons(const char *title, int with_back, const char *end_text, const header_btn_t *btns, int nbtns);
 int draw_header_button(const char *title, int with_back, const char *end_text, int icon, const char *btn_label,
                        action_t btn_action);
 /* One article in the list style: thumbnail, title, source and date, summary.
  * Tapping it sends action with param. */
-void draw_article_row(int idx, int y, int h, action_t action, int param);
+/* checkbox: -1 none, 0 unticked, 1 ticked (select mode). */
+void draw_article_row(int idx, int y, int h, action_t action, int param, int checkbox);
 /* How many article rows fit in list_h pixels. */
 int article_rows_per_page(int list_h);
 /* Bottom pager "‹ 2 / 7 ›" at y; arrows follow the reading direction. */
@@ -115,6 +130,8 @@ void format_meta(const char *source, int64_t t, int rtl, char *buf, int n);
 void ui_goto(screen_id s);
 void ui_go_back(void);
 void ui_go_home(void);
+int list_selecting(void);
+void list_select_cancel(void);
 /* Goes back n screens with a single redraw. */
 void ui_go_back_n(int n);
 void ui_refresh_screen(int full);

@@ -337,6 +337,49 @@ static void test_search(const char *dir)
     store_shutdown();
 }
 
+/* Read flag and deleting articles (tombstones keep them from coming back). */
+static void test_read_delete(const char *dir)
+{
+    CHECK(store_init(dir) == 0);
+    CHECK(store_add_source("A", "https://a.com/rss", 0) == SRC_ADDED);
+    CHECK(store_add_source("B", "https://b.com/rss", 0) == SRC_ADDED);
+    article_t a1 = mk("r1", "https://a.com/rss", 100), a2 = mk("r2", "https://a.com/rss", 200),
+              b1 = mk("r3", "https://b.com/rss", 300);
+    store_add_article(&a1, "one");
+    store_add_article(&a2, "two");
+    store_add_article(&b1, "three");
+    char p[1024];
+    store_image_path(p, sizeof(p), a2.id, ".thumb");
+    file_write(p, "x", 1);
+    store_image_path(p, sizeof(p), a2.id, "_0.jpg");
+    file_write(p, "x", 1);
+    store_set_read(store_find_article(a1.id), 1);
+    CHECK(store_article(store_find_article(a1.id))->read == 1);
+    CHECK(store_article(store_find_article(a2.id))->read == 0);
+    char *ids[2] = {a2.id, b1.id};
+    store_delete_articles(ids, 2);
+    CHECK(store_article_count() == 1);
+    CHECK(store_is_deleted(a2.id) && store_is_deleted(b1.id) && !store_is_deleted(a1.id));
+    store_image_path(p, sizeof(p), a2.id, "_0.jpg");
+    CHECK(!file_exists(p));
+    store_image_path(p, sizeof(p), a2.id, ".thumb");
+    CHECK(!file_exists(p));
+    CHECK(store_load_body(a2.id) == NULL);
+    store_save_sources();
+    store_shutdown();
+
+    /* Reload: the read flag and the tombstones persist. */
+    CHECK(store_init(dir) == 0);
+    CHECK(store_article_count() == 1);
+    CHECK(store_article(0)->read == 1);
+    CHECK(store_is_deleted(a2.id) && store_is_deleted(b1.id));
+    /* Removing source B forgets its tombstones at the next prune. */
+    store_remove_source(1);
+    store_prune(STORE_MAX_PER_SOURCE);
+    CHECK(store_is_deleted(a2.id) && !store_is_deleted(b1.id));
+    store_shutdown();
+}
+
 int main(void)
 {
     char dir[] = "/tmp/pbrss-test-XXXXXX";
@@ -357,6 +400,14 @@ int main(void)
     if (!mkdtemp(dir4))
         return 1;
     test_search(dir4);
+    char cmd0[256];
+    char dir5[] = "/tmp/pbrss-test-XXXXXX";
+    if (!mkdtemp(dir5))
+        return 1;
+    test_read_delete(dir5);
+    snprintf(cmd0, sizeof(cmd0), "rm -rf '%s'", dir5);
+    if (system(cmd0)) {
+    }
     char cmd[256];
     snprintf(cmd, sizeof(cmd), "rm -rf '%s'", dir4);
     if (system(cmd)) {

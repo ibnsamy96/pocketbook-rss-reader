@@ -351,7 +351,7 @@ static int refresh_source(const source_t *src, sync_status_t *st, int row, sync_
     int total = 0;
     for (int i = 0; ids && i < order_n; i++) {
         item_id(&f.items[i], src->url, ids[i]);
-        int dup = store_find_article(ids[i]) >= 0; /* already stored */
+        int dup = store_find_article(ids[i]) >= 0 || store_is_deleted(ids[i]); /* stored, or deleted by the user */
         for (int j = 0; j < i && !dup; j++)
             dup = strcmp(ids[j], ids[i]) == 0; /* repeated in the feed */
         if (dup)

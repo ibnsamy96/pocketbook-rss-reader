@@ -156,6 +156,14 @@ static void run(lang_t lang)
     ui_go_back();
     ui_open_article(en);
     shot("article_en_p1");
+    /* Last page: the "Finished reading?" box, then marked as read. */
+    for (int i = 0; i < 40; i++)
+        screen_article.page(1);
+    shot("article_end");
+    screen_article.action(ACT_FINISH_READ, 0);
+    shot("article_end_read");
+    for (int i = 0; i < 40; i++)
+        screen_article.page(-1);
     screen_article.action(ACT_SHARE, 0);
     shot("share_en");
     ui_go_back();
@@ -165,6 +173,30 @@ static void run(lang_t lang)
     shot("share_ar");
     ui_go_back();
     ui_go_back();
+
+    /* Select mode: tick two, mark one read, ask to delete. */
+    ui_open_screen(SCR_LIST);
+    list_reset();
+    screen_list.action(ACT_SELECT_MODE, 0);
+    screen_list.action(ACT_TOGGLE, 1);
+    screen_list.action(ACT_TOGGLE, 2);
+    shot("select");
+    screen_list.action(ACT_MARK_READ, 0);
+    screen_list.action(ACT_DELETE_SELECTED, 0);
+    shot("select_none");
+    ui_key(UIK_BACK);
+    screen_list.action(ACT_TOGGLE, 3);
+    screen_list.action(ACT_DELETE_SELECTED, 0);
+    shot("select_delete");
+    ui_key(UIK_BACK);
+    ui_key(UIK_BACK); /* leaves select mode */
+    list_reset();
+    ui_refresh_screen(1);
+    shot("list_read");
+    store_set_read(1, 0);
+    store_set_read(2, 0);
+    store_set_read(find_article(0), 0);
+    store_save_index();
 
     ui_open_screen(SCR_SETTINGS);
     shot("settings");

@@ -50,8 +50,7 @@ void hit_add(int x, int y, int w, int h, action_t action, int param)
 
 /* ------------------------------------------------------------ drawing */
 
-int draw_header_button(const char *title, int with_back, const char *end_text, int icon, const char *btn_label,
-                       action_t btn_action)
+int draw_header_buttons(const char *title, int with_back, const char *end_text, const header_btn_t *btns, int nbtns)
 {
     const int h = px(116), m = px(40);
     gfx_fill(0, 0, ui_W, h, GFX_WHITE);
@@ -65,22 +64,30 @@ int draw_header_button(const char *title, int with_back, const char *end_text, i
                          start_w - 2 * m, 1, TALIGN_CENTER, GFX_BLACK);
         hit_add(bx, 0, start_w, h, ACT_BACK, 0);
     }
-    /* Optional button at the end side: an icon, with a label after it. */
+    /* Buttons at the end side, the first one outermost: an icon, with a
+     * label after it. Neighbouring buttons share their margin. */
     int btn_w = 0;
-    if (icon >= 0) {
-        int is = px(52), gap = px(14);
-        int lw = btn_label && *btn_label ? text_width(btn_label, FS.button, TFONT_BOLD) + gap : 0;
-        btn_w = is + lw + 2 * m;
-        int bx = mx(ui_W - btn_w, btn_w);
+    for (int b = 0; b < nbtns; b++) {
+        const header_btn_t *hb = &btns[b];
+        if (hb->icon < 0)
+            continue;
+        int is = px(52), gap = px(14), pad = b == 0 ? m : m / 2;
+        const char *lab = hb->label;
+        int lw = lab && *lab ? text_width(lab, FS.button, TFONT_BOLD) + gap : 0;
+        int w = is + lw + pad + m / 2;
+        int lx = ui_W - btn_w - w; /* logical x */
+        int bx = mx(lx, w);
         /* Logical order icon, label; in Arabic the icon sits on the right. */
-        int ix = i18n_rtl() ? bx + btn_w - m - is : bx + m;
-        icon_draw((icon_t)icon, ix, (h - is) / 2, is, GFX_BLACK);
+        int inner = bx + (i18n_rtl() ? pad : m / 2);
+        int ix = i18n_rtl() ? inner + lw : inner;
+        icon_draw((icon_t)hb->icon, ix, (h - is) / 2, is, GFX_BLACK);
         if (lw) {
-            int lx = i18n_rtl() ? bx + m : bx + m + is + gap;
-            text_draw_simple(btn_label, FS.button, TFONT_BOLD, lx, (h - text_line_height(FS.button)) / 2, lw - gap, 1,
+            int tx = i18n_rtl() ? inner : inner + is + gap;
+            text_draw_simple(lab, FS.button, TFONT_BOLD, tx, (h - text_line_height(FS.button)) / 2, lw - gap, 1,
                              TALIGN_CENTER, GFX_BLACK);
         }
-        hit_add(bx, 0, btn_w, h, btn_action, 0);
+        hit_add(bx, 0, w, h, hb->action, hb->param);
+        btn_w += w;
     }
     int end_w = btn_w;
     if (end_text && *end_text) {
@@ -92,10 +99,16 @@ int draw_header_button(const char *title, int with_back, const char *end_text, i
     }
     if (title && *title) {
         if (with_back) {
-            /* Centred between the back button and the end text. */
+            /* Centred between the back button and the end text, or just
+             * after the back button when the end side is wide. */
             int side = start_w > end_w ? start_w : end_w;
-            text_draw_simple(title, FS.header * 3 / 4, TFONT_BOLD, side, (h - text_line_height(FS.header * 3 / 4)) / 2,
-                             ui_W - 2 * side, 1, TALIGN_CENTER, GFX_BLACK);
+            int tw = ui_W - 2 * side, tx = side;
+            if (tw < ui_W / 4) {
+                tx = i18n_rtl() ? end_w : start_w;
+                tw = ui_W - start_w - end_w;
+            }
+            text_draw_simple(title, FS.header * 3 / 4, TFONT_BOLD, tx, (h - text_line_height(FS.header * 3 / 4)) / 2,
+                             tw, 1, tw == ui_W - 2 * side ? TALIGN_CENTER : align_start(), GFX_BLACK);
         } else {
             int tw = ui_W - 2 * m - end_w;
             text_draw_simple(title, FS.header, TFONT_BOLD, mx(m, tw), (h - text_line_height(FS.header)) / 2, tw, 1,
@@ -104,6 +117,13 @@ int draw_header_button(const char *title, int with_back, const char *end_text, i
     }
     gfx_hline(0, h - px(4), ui_W, px(4), GFX_BLACK);
     return h;
+}
+
+int draw_header_button(const char *title, int with_back, const char *end_text, int icon, const char *btn_label,
+                       action_t btn_action)
+{
+    header_btn_t b = {icon, btn_label, btn_action, 0};
+    return draw_header_buttons(title, with_back, end_text, &b, icon >= 0 ? 1 : 0);
 }
 
 int draw_header(const char *title, int with_back, const char *end_text)
@@ -208,20 +228,28 @@ int article_rows_per_page(int list_h)
     return n < 1 ? 1 : n;
 }
 
-void draw_article_row(int idx, int y, int h, action_t action, int param)
+void draw_article_row(int idx, int y, int h, action_t action, int param, int checkbox)
 {
     const article_t *art = store_article(idx);
     if (!art)
         return;
     const int m = px(40), gap = px(28);
     int tx = m, tw = ui_W - 2 * m;
+    int x0 = m; /* logical start of the row's content */
+    if (checkbox >= 0) {
+        int box = px(56);
+        draw_checkbox(mx(m, box), y + (h - box) / 2, box, checkbox);
+        x0 = m + box + px(28);
+        tx = x0;
+        tw = ui_W - m - tx;
+    }
 
     gray_t th = {0};
     if (art->has_image && img_load_thumb(art->id, &th) == 0) {
         int ts = th.w;
         int ty = y + (h - ts) / 2;
-        draw_gray(mx(m, ts), ty, th.w, th.h, th.px);
-        tx = m + ts + gap;
+        draw_gray(mx(x0, ts), ty, th.w, th.h, th.px);
+        tx = x0 + ts + gap;
         tw = ui_W - m - tx;
         img_free(&th);
     }
@@ -230,13 +258,24 @@ void draw_article_row(int idx, int y, int h, action_t action, int param)
     int rtl = text_is_rtl(art->title[0] ? art->title : art->summary);
     text_align_t al = rtl ? TALIGN_RIGHT : TALIGN_LEFT;
 
+    /* Read articles: gray regular title, and a check mark before the meta. */
     int cy = y + px(26);
-    cy += text_draw_simple(art->title, FS.title_list, TFONT_BOLD, mx(tx, tw), cy, tw, 2, al, GFX_BLACK);
+    cy += text_draw_simple(art->title, FS.title_list, art->read ? TFONT_REGULAR : TFONT_BOLD, mx(tx, tw), cy, tw, 2, al,
+                           art->read ? 0x70 : GFX_BLACK);
     cy += px(6);
 
     char meta[512];
     format_meta(art->source_name, art->date ? art->date : art->fetched, rtl, meta, sizeof(meta));
-    cy += text_draw_dir(meta, FS.meta, TFONT_REGULAR, mx(tx, tw), cy, tw, 1, al, GFX_DARK, rtl ? TDIR_RTL : TDIR_LTR);
+    int mtx = mx(tx, tw), mtw = tw;
+    if (art->read) {
+        int is = text_line_height(FS.meta) * 8 / 10, ig = px(12);
+        int ix = rtl ? mtx + mtw - is : mtx;
+        icon_draw(ICON_CHECK, ix, cy + (text_line_height(FS.meta) - is) / 2, is, GFX_DARK);
+        mtw -= is + ig;
+        if (!rtl)
+            mtx += is + ig;
+    }
+    cy += text_draw_dir(meta, FS.meta, TFONT_REGULAR, mtx, cy, mtw, 1, al, GFX_DARK, rtl ? TDIR_RTL : TDIR_LTR);
     cy += px(6);
 
     int remaining = y + h - px(18) - cy;
@@ -552,6 +591,10 @@ void ui_key(ui_key_t key)
     }
     if (refresh_overlay_active() && (key == UIK_BACK || key == UIK_MENU)) {
         refresh_overlay_back();
+        return;
+    }
+    if (ui_current() == SCR_LIST && list_selecting() && (key == UIK_BACK || key == UIK_MENU)) {
+        list_select_cancel(); /* leaves select mode, never the app */
         return;
     }
     switch (key) {

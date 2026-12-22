@@ -24,6 +24,16 @@ static int s_nsources;
 static article_t *s_articles;
 static int s_narticles, s_capart;
 
+/* Deleted articles ("tombstones"): kept 90 days, or until the source goes. */
+#define TOMBSTONE_DAYS 90
+typedef struct {
+    char id[17];
+    char *source_url;
+    int64_t when;
+} tomb_t;
+static tomb_t *s_tombs;
+static int s_ntombs;
+
 /* ------------------------------------------------------------ helpers */
 
 void store_path(char *buf, size_t n, const char *rel)
@@ -639,6 +649,7 @@ static int push_article(const article_t *a)
     d->date = a->date;
     d->fetched = a->fetched ? a->fetched : (int64_t)time(NULL);
     d->has_image = a->has_image;
+    d->read = a->read;
     return 0;
 }
 
@@ -662,6 +673,110 @@ void store_set_has_image(const char *id, int has_image)
     int i = store_find_article(id);
     if (i >= 0)
         s_articles[i].has_image = has_image;
+}
+
+void store_set_read(int i, int read)
+{
+    if (i >= 0 && i < s_narticles)
+        s_articles[i].read = read ? 1 : 0;
+}
+
+/* ---- tombstones */
+
+int store_is_deleted(const char *id)
+{
+    for (int i = 0; i < s_ntombs; i++)
+        if (strcmp(s_tombs[i].id, id) == 0)
+            return 1;
+    return 0;
+}
+
+static void clear_tombs(void)
+{
+    for (int i = 0; i < s_ntombs; i++)
+        free(s_tombs[i].source_url);
+    free(s_tombs);
+    s_tombs = NULL;
+    s_ntombs = 0;
+}
+
+static void add_tomb(const char *id, const char *source_url, int64_t when)
+{
+    if (strlen(id) != 16 || store_is_deleted(id))
+        return;
+    tomb_t *nt = realloc(s_tombs, sizeof(tomb_t) * (size_t)(s_ntombs + 1));
+    if (!nt)
+        return;
+    s_tombs = nt;
+    tomb_t *t = &s_tombs[s_ntombs++];
+    memcpy(t->id, id, 17);
+    t->source_url = xstrdup(source_url ? source_url : "");
+    t->when = when;
+}
+
+/* Drops tombstones that are too old or whose source was removed. */
+static void prune_tombs(void)
+{
+    int64_t limit = (int64_t)time(NULL) - (int64_t)TOMBSTONE_DAYS * 86400;
+    int j = 0;
+    for (int i = 0; i < s_ntombs; i++) {
+        if (s_tombs[i].when >= limit && find_source(s_tombs[i].source_url) >= 0)
+            s_tombs[j++] = s_tombs[i];
+        else
+            free(s_tombs[i].source_url);
+    }
+    s_ntombs = j;
+}
+
+static void load_tombs(void)
+{
+    clear_tombs();
+    cJSON *root = load_json("deleted.json");
+    if (!root)
+        return;
+    const cJSON *it;
+    cJSON_ArrayForEach(it, cJSON_GetObjectItemCaseSensitive(root, "deleted"))
+    {
+        const char *id = jstr(it, "id");
+        if (id)
+            add_tomb(id, jstr(it, "source_url"), jint(it, "time"));
+    }
+    cJSON_Delete(root);
+}
+
+static int save_tombs(void)
+{
+    cJSON *root = cJSON_CreateObject();
+    cJSON *arr = cJSON_AddArrayToObject(root, "deleted");
+    for (int i = 0; i < s_ntombs; i++) {
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddStringToObject(o, "id", s_tombs[i].id);
+        cJSON_AddStringToObject(o, "source_url", s_tombs[i].source_url);
+        cJSON_AddNumberToObject(o, "time", (double)s_tombs[i].when);
+        cJSON_AddItemToArray(arr, o);
+    }
+    int rc = save_json("deleted.json", root);
+    cJSON_Delete(root);
+    return rc;
+}
+
+static void delete_article_files(const char *id);
+
+void store_delete_articles(char *const *ids, int n)
+{
+    int64_t now = (int64_t)time(NULL);
+    for (int k = 0; k < n; k++) {
+        int i = store_find_article(ids[k]);
+        if (i < 0)
+            continue;
+        add_tomb(s_articles[i].id, s_articles[i].source_url, now);
+        delete_article_files(s_articles[i].id);
+        free_article(&s_articles[i]);
+        memmove(&s_articles[i], &s_articles[i + 1], sizeof(article_t) * (size_t)(s_narticles - i - 1));
+        s_narticles--;
+    }
+    save_tombs();
+    store_save_index();
 }
 
 char *store_load_body(const char *id)
@@ -695,6 +810,7 @@ static void load_index(void)
         a.date = jint(it, "date");
         a.fetched = jint(it, "fetched");
         a.has_image = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(it, "has_image"));
+        a.read = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(it, "read"));
         if (!a.source_url)
             continue;
         push_article(&a);
@@ -722,6 +838,8 @@ int store_save_index(void)
         cJSON_AddNumberToObject(o, "fetched", (double)a->fetched);
         if (a->has_image)
             cJSON_AddTrueToObject(o, "has_image");
+        if (a->read)
+            cJSON_AddTrueToObject(o, "read");
         cJSON_AddItemToArray(arr, o);
     }
     int rc = save_json("articles/index.json", root);
@@ -757,6 +875,27 @@ static void delete_orphans(const char *sub)
     closedir(d);
 }
 
+/* Deletes the body and every image file of one article. */
+static void delete_article_files(const char *id)
+{
+    char path[1280];
+    body_path(path, sizeof(path), id);
+    unlink(path);
+    char dir[1024];
+    store_path(dir, sizeof(dir), "images");
+    DIR *d = opendir(dir);
+    if (!d)
+        return;
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        if (strncmp(e->d_name, id, 16) == 0) {
+            snprintf(path, sizeof(path), "%s/%s", dir, e->d_name);
+            unlink(path);
+        }
+    }
+    closedir(d);
+}
+
 void store_prune(int max_per_source)
 {
     /* Articles are sorted newest first, so count per source while walking. */
@@ -778,6 +917,10 @@ void store_prune(int max_per_source)
     free(counts);
     delete_orphans("articles");
     delete_orphans("images");
+    int before = s_ntombs;
+    prune_tombs();
+    if (s_ntombs != before)
+        save_tombs();
 }
 
 const char *store_font_family(void) { return s_font_family; }
@@ -812,6 +955,8 @@ int store_init(const char *dir)
     load_settings();
     load_sources();
     load_index();
+    load_tombs();
+    prune_tombs();
     return 0;
 }
 
@@ -833,6 +978,7 @@ void store_shutdown(void)
     s_import_url = NULL;
     store_set_font(NULL, NULL, NULL);
     clear_ignored();
+    clear_tombs();
     s_lang = LANG_EN;
 }
 

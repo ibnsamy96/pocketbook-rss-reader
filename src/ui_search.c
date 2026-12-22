@@ -101,7 +101,7 @@ static void draw(void)
         if (i >= nresults)
             break;
         int y = list_y + k * item_h;
-        draw_article_row(results[i], y, item_h, ACT_OPEN_ARTICLE, results[i]);
+        draw_article_row(results[i], y, item_h, ACT_OPEN_ARTICLE, results[i], -1);
         if (k < per_page - 1 && i + 1 < nresults)
             gfx_hline(m, y + item_h - 1, ui_W - 2 * m, px(2), GFX_LIGHT);
     }

@@ -6,6 +6,7 @@
  *   articles/index.json    article metadata, newest first
  *   articles/<id>.txt      article body as plain text ('\n' between paragraphs)
  *   images/<id>.*          downloaded image and its cached thumbnails
+ *   deleted.json           ids of articles the user deleted (not downloaded again)
  */
 #ifndef STORE_H
 #define STORE_H
@@ -34,6 +35,7 @@ typedef struct {
     int64_t date;    /* publication time (UTC), 0 if unknown */
     int64_t fetched; /* when it was downloaded */
     int has_image;   /* image downloaded to images/<id> */
+    int read;        /* marked as read by the user */
 } article_t;
 
 typedef enum { SRC_ADDED = 0, SRC_DUPLICATE, SRC_INVALID } src_result;
@@ -100,6 +102,12 @@ int store_find_article(const char *id); /* index or -1 */
  * 1 if it already existed, -1 on error. */
 int store_add_article(const article_t *a, const char *body);
 void store_set_has_image(const char *id, int has_image);
+void store_set_read(int i, int read);
+/* Deletes articles (by id) with their files, and remembers the ids so a
+ * refresh does not download them again. Saves the index. */
+void store_delete_articles(char *const *ids, int n);
+/* 1 if the user deleted this article id. */
+int store_is_deleted(const char *id);
 char *store_load_body(const char *id); /* malloc'd or NULL */
 /* Keeps the newest max_per_source articles of each source, drops articles of
  * removed sources and deletes unreferenced body and image files. */

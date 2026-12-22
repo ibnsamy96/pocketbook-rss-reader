@@ -116,6 +116,16 @@ static const char *const strings_en[S_COUNT] = {
     [S_STOPPING] = "Stopping…",
     [S_SOURCES_SUMMARY] = "Done: %d  ·  Partly done: %d  ·  Failed: %d",
     [S_REFRESH_FINISHED] = "Refresh finished",
+    [S_SELECT] = "Select",
+    [S_SELECT_ARTICLES] = "Select articles",
+    [S_DONE] = "Done",
+    [S_MARK_READ] = "Mark read",
+    [S_MARK_UNREAD] = "Mark unread",
+    [S_MARK_AS_READ] = "Mark as read",
+    [S_MARKED_READ] = "Marked as read",
+    [S_FINISHED_Q] = "Finished reading?",
+    [S_DELETE_ARTICLES_Q] = "Delete the selected articles?\nThey will not be downloaded again.\nSelected: %d",
+    [S_SELECT_ARTICLES_FIRST] = "Tick the articles first.",
 };
 
 static const char *const strings_ar[S_COUNT] = {
@@ -166,7 +176,7 @@ static const char *const strings_ar[S_COUNT] = {
     [S_SOURCES_N] = "إدارة المصادر (%d)",
     [S_PAGE_OF] = "%d / %d",
     [S_MANAGE] = "إدارة",
-    [S_SELECT_ALL] = "تحديد الكل",
+    [S_SELECT_ALL] = "اختيار الكل",
     [S_SELECTED_N] = "المحدد: %d",
     [S_DELETE_N_Q] = "حذف المصادر المحددة ومقالاتها؟\nالمحدد: %d",
     [S_SELECT_FIRST] = "حدّد المصادر التي تريد حذفها أولاً.",
@@ -229,6 +239,16 @@ static const char *const strings_ar[S_COUNT] = {
     [S_STOPPING] = "جارٍ الإيقاف…",
     [S_SOURCES_SUMMARY] = "مكتملة: %d  ·  جزئياً: %d  ·  فشلت: %d",
     [S_REFRESH_FINISHED] = "انتهى التحديث",
+    [S_SELECT] = "اختيار",
+    [S_SELECT_ARTICLES] = "اختيار المقالات",
+    [S_DONE] = "تم",
+    [S_MARK_READ] = "مقروء",
+    [S_MARK_UNREAD] = "غير مقروء",
+    [S_MARK_AS_READ] = "تعليم كمقروء",
+    [S_MARKED_READ] = "تم تعليمه كمقروء",
+    [S_FINISHED_Q] = "هل انتهيت من القراءة؟",
+    [S_DELETE_ARTICLES_Q] = "حذف المقالات المحددة؟\nلن يتم تنزيلها مرة أخرى.\nالمحدد: %d",
+    [S_SELECT_ARTICLES_FIRST] = "حدّد المقالات أولاً.",
 };
 
 static const char *const months_en[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",

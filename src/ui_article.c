@@ -26,6 +26,10 @@ void article_set_index(int index) { index_ = index; }
 static int margin(void) { return px(56); }
 static int content_top(void) { return px(116) + px(36); }
 static int content_bottom(void) { return ui_H - px(56); }
+/* "Finished reading?" box at the end of the text. */
+static int finish_h(void) { return px(150); }
+static int finish_gap(void) { return px(40); }
+static int finish_page; /* page that shows the box */
 
 static void release(void)
 {
@@ -94,6 +98,22 @@ static void build(void)
     }
     if (npages == 0)
         npages = 1;
+
+    /* Room for the end box after the last line, or a page of its own. */
+    {
+        int last = npages - 1;
+        int used = (last == 0 ? header_block_h : 0);
+        if (body_l && page_count[last] > 0)
+            used += text_layout_height(body_l, page_first[last], page_count[last]);
+        int avail = content_bottom() - content_top();
+        if (used + finish_gap() + finish_h() <= avail || npages >= MAX_PAGES) {
+            finish_page = last;
+        } else {
+            page_first[npages] = nl;
+            page_count[npages] = 0;
+            finish_page = npages++;
+        }
+    }
     page = 0;
 }
 
@@ -102,14 +122,51 @@ static void enter(void)
     build();
 }
 
+/* Framed box: "Finished reading?" and a Mark as read button, or a check and
+ * "Marked as read" once done. Added after the tap zones, so it wins. */
+static void draw_finish_box(int y, int read)
+{
+    const int m = margin(), w = ui_W - 2 * m, h = finish_h();
+    gfx_frame(m, y, w, h, px(3), GFX_BLACK);
+    int pad = px(28), lh = text_line_height(FS.label + px(2));
+    if (read) {
+        const char *t = tr(S_MARKED_READ);
+        int is = px(48), gap = px(16), tw = text_width(t, FS.label + px(2), TFONT_BOLD);
+        int total = is + gap + tw, x0 = (ui_W - total) / 2;
+        int ix = i18n_rtl() ? x0 + total - is : x0;
+        int tx = i18n_rtl() ? x0 : x0 + is + gap;
+        icon_draw(ICON_CHECK, ix, y + (h - is) / 2, is, GFX_BLACK);
+        text_draw_simple(t, FS.label + px(2), TFONT_BOLD, tx, y + (h - lh) / 2, tw + px(4), 1, TALIGN_CENTER,
+                         GFX_BLACK);
+        return;
+    }
+    int bw = px(330), bh = h - 2 * px(26);
+    int tw = w - 2 * pad - bw - pad;
+    text_draw_simple(tr(S_FINISHED_Q), FS.label + px(2), TFONT_BOLD, mx(m + pad, tw), y + (h - lh) / 2, tw, 2,
+                     align_start(), GFX_BLACK);
+    draw_button(m + w - pad - bw, y + (h - bh) / 2, bw, bh, tr(S_MARK_AS_READ), BTN_FILLED, ACT_FINISH_READ, 0);
+}
+
+static void set_read(int read)
+{
+    store_set_read(index_, read);
+    store_save_index();
+    ui_refresh_screen(0);
+}
+
 static void draw(void)
 {
     const article_t *a = store_article(index_);
     char pg[32];
     snprintf(pg, sizeof(pg), tr(S_PAGE_OF), page + 1, npages);
-    draw_header_button(a ? a->source_name : "", 1, pg, a ? ICON_SHARE : -1, tr(S_SHARE), ACT_SHARE);
-    if (!a)
+    if (!a) {
+        draw_header(NULL, 1, pg);
         return;
+    }
+    header_btn_t btns[2] = {{ICON_SHARE, tr(S_SHARE), ACT_SHARE, 0},
+                            {a->read ? ICON_CIRCLE : ICON_CHECK, tr(a->read ? S_MARK_UNREAD : S_MARK_READ),
+                             ACT_TOGGLE_READ, 0}};
+    draw_header_buttons(a->source_name, 1, pg, btns, 2);
 
     const int m = margin(), cw = ui_W - 2 * m;
     int y = content_top();
@@ -128,13 +185,16 @@ static void draw(void)
         gfx_hline(m, y, cw, px(3), GFX_BLACK);
         y += px(3) + px(30);
     }
-    if (body_l && page < npages)
-        text_draw(body_l, page_first[page], page_count[page], m, y, cw, TALIGN_START, GFX_BLACK);
+    if (body_l && page < npages && page_count[page] > 0)
+        y = text_draw(body_l, page_first[page], page_count[page], m, y, cw, TALIGN_START, GFX_BLACK);
 
     /* Tap zones: the start third goes back a page, the end third forward. */
     int zone_y = px(116), zone_h = ui_H - zone_y, zw = ui_W / 3;
     hit_add(mx(0, zw), zone_y, zw, zone_h, ACT_PAGE_PREV, 0);
     hit_add(mx(ui_W - zw, zw), zone_y, zw, zone_h, ACT_PAGE_NEXT, 0);
+
+    if (page == finish_page)
+        draw_finish_box(y + finish_gap(), a->read);
 }
 
 static void page_turn(int delta)
@@ -149,8 +209,13 @@ static void page_turn(int delta)
 static void action(action_t a, int param)
 {
     (void)param;
+    const article_t *art = store_article(index_);
     if (a == ACT_SHARE)
         share_open(index_);
+    else if (a == ACT_TOGGLE_READ && art)
+        set_read(!art->read);
+    else if (a == ACT_FINISH_READ && art)
+        set_read(1);
 }
 
 const screen_t screen_article = {enter, draw, action, page_turn};
