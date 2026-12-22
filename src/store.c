@@ -13,7 +13,9 @@
 static char data_dir[768];
 
 static lang_t s_lang = LANG_EN;
-static char *s_import_url;
+static sync_file_t *s_files;
+static int s_nfiles;
+static char *s_legacy_import; /* import_url of older versions, for migration */
 static char *s_font_family, *s_font_regular, *s_font_bold;
 static char **s_ignored;
 static int s_nignored;
@@ -139,9 +141,21 @@ static void load_settings(void)
     if (!root)
         return;
     s_lang = i18n_from_code(jstr(root, "lang"));
+    const cJSON *f;
+    cJSON_ArrayForEach(f, cJSON_GetObjectItemCaseSensitive(root, "sync_files"))
+    {
+        const char *u = jstr(f, "url");
+        if (u && store_add_sync_file(u) == 0) {
+            s_files[s_nfiles - 1].last_sync = jint(f, "last_sync");
+            s_files[s_nfiles - 1].count = (int)jint(f, "count");
+        }
+    }
+    /* Older versions had one sources file, synced on every refresh. */
     const char *u = jstr(root, "import_url");
-    if (u && *u)
-        s_import_url = xstrdup(u);
+    if (u && *u) {
+        store_add_sync_file(u);
+        s_legacy_import = xstrdup(u);
+    }
     const cJSON *font = cJSON_GetObjectItemCaseSensitive(root, "font");
     if (cJSON_IsObject(font))
         store_set_font(jstr(font, "family"), jstr(font, "regular"), jstr(font, "bold"));
@@ -159,8 +173,14 @@ int store_save_settings(void)
 {
     cJSON *root = cJSON_CreateObject();
     cJSON_AddStringToObject(root, "lang", i18n_code(s_lang));
-    if (s_import_url)
-        cJSON_AddStringToObject(root, "import_url", s_import_url);
+    cJSON *files = cJSON_AddArrayToObject(root, "sync_files");
+    for (int i = 0; i < s_nfiles; i++) {
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddStringToObject(o, "url", s_files[i].url);
+        cJSON_AddNumberToObject(o, "last_sync", (double)s_files[i].last_sync);
+        cJSON_AddNumberToObject(o, "count", s_files[i].count);
+        cJSON_AddItemToArray(files, o);
+    }
     if (s_font_regular) {
         cJSON *font = cJSON_AddObjectToObject(root, "font");
         cJSON_AddStringToObject(font, "family", s_font_family ? s_font_family : "");
@@ -178,13 +198,72 @@ int store_save_settings(void)
 
 lang_t store_lang(void) { return s_lang; }
 void store_set_lang(lang_t lang) { s_lang = lang; }
-const char *store_import_url(void) { return s_import_url; }
+/* ------------------------------------------------------------ sources files */
 
-void store_set_import_url(const char *url)
+int store_sync_file_count(void) { return s_nfiles; }
+const sync_file_t *store_sync_file(int i) { return (i >= 0 && i < s_nfiles) ? &s_files[i] : NULL; }
+
+int store_find_sync_file(const char *url)
 {
-    free(s_import_url);
-    s_import_url = url && *url ? xstrdup(url) : NULL;
-    clear_ignored(); /* a new list starts fresh */
+    if (!url)
+        return -1;
+    char *n = url_normalize(url);
+    int found = -1;
+    for (int i = 0; i < s_nfiles && found < 0; i++) {
+        char *m = url_normalize(s_files[i].url);
+        if ((m && n) ? strcmp(m, n) == 0 : strcmp(s_files[i].url, url) == 0)
+            found = i;
+        free(m);
+    }
+    free(n);
+    return found;
+}
+
+int store_add_sync_file(const char *url)
+{
+    char *u = xstrdup(url ? url : "");
+    str_trim(u);
+    if (!import_url_is_valid(u)) {
+        free(u);
+        return -1;
+    }
+    if (store_find_sync_file(u) >= 0) {
+        free(u);
+        return 1;
+    }
+    sync_file_t *nf = realloc(s_files, sizeof(sync_file_t) * (size_t)(s_nfiles + 1));
+    if (!nf) {
+        free(u);
+        return -1;
+    }
+    s_files = nf;
+    s_files[s_nfiles++] = (sync_file_t){u, 0, 0};
+    return 0;
+}
+
+static int same_file(const char *a, const char *b)
+{
+    if (!a || !b)
+        return 0;
+    char *x = url_normalize(a), *y = url_normalize(b);
+    int same = (x && y) ? strcmp(x, y) == 0 : strcmp(a, b) == 0;
+    free(x);
+    free(y);
+    return same;
+}
+
+void store_remove_sync_file(int i)
+{
+    if (i < 0 || i >= s_nfiles)
+        return;
+    for (int k = 0; k < s_nsources; k++)
+        if (same_file(s_sources[k].sync_url, s_files[i].url)) {
+            free(s_sources[k].sync_url);
+            s_sources[k].sync_url = NULL;
+        }
+    free(s_files[i].url);
+    memmove(&s_files[i], &s_files[i + 1], sizeof(sync_file_t) * (size_t)(s_nfiles - i - 1));
+    s_nfiles--;
 }
 
 /* ------------------------------------------------------------ sources */
@@ -206,7 +285,7 @@ static int find_source(const char *url)
     return found;
 }
 
-src_result store_add_source(const char *name, const char *url, int imported)
+src_result store_add_source(const char *name, const char *url, const char *sync_url)
 {
     char *u = xstrdup(url ? url : "");
     char *nm = xstrdup(name ? name : "");
@@ -241,7 +320,7 @@ src_result store_add_source(const char *name, const char *url, int imported)
     s_sources = ns;
     s_sources[s_nsources].name = nm;
     s_sources[s_nsources].url = u;
-    s_sources[s_nsources].imported = imported;
+    s_sources[s_nsources].sync_url = sync_url ? xstrdup(sync_url) : NULL;
     s_nsources++;
     return SRC_ADDED;
 }
@@ -269,6 +348,7 @@ static void remove_source_at(int i)
     remove_articles_of(s_sources[i].url);
     free(s_sources[i].name);
     free(s_sources[i].url);
+    free(s_sources[i].sync_url);
     memmove(&s_sources[i], &s_sources[i + 1], sizeof(source_t) * (s_nsources - i - 1));
     s_nsources--;
 }
@@ -309,7 +389,7 @@ src_result store_update_source(int i, const char *name, const char *url)
         free(a);
         free(b);
         if (!same) {
-            if (s->imported)
+            if (s->sync_url)
                 add_ignored(s->url);
             remove_articles_of(s->url);
         } else {
@@ -330,7 +410,8 @@ src_result store_update_source(int i, const char *name, const char *url)
     free(s->url);
     s->name = nm;
     s->url = u;
-    s->imported = 0;
+    free(s->sync_url);
+    s->sync_url = NULL;
     return SRC_ADDED;
 }
 
@@ -362,7 +443,7 @@ int store_merge_sources_json(const char *json, size_t len, int *skipped)
     }
     int added = 0;
     for (int k = 0; k < n; k++)
-        added += store_add_source(names[k], urls[k], 0) == SRC_ADDED;
+        added += store_add_source(names[k], urls[k], NULL) == SRC_ADDED;
     sources_free(names, urls, n);
     /* Count entries in the document to report the skipped ones. */
     int total = 0;
@@ -398,7 +479,7 @@ void store_remove_source(int i)
 {
     if (i < 0 || i >= s_nsources)
         return;
-    if (s_sources[i].imported)
+    if (s_sources[i].sync_url)
         add_ignored(s_sources[i].url);
     remove_source_at(i);
 }
@@ -412,8 +493,10 @@ static void load_sources(void)
     const cJSON *it;
     cJSON_ArrayForEach(it, arr)
     {
-        const cJSON *imp = cJSON_GetObjectItemCaseSensitive(it, "imported");
-        store_add_source(jstr(it, "name"), jstr(it, "url"), cJSON_IsTrue(imp));
+        const char *sync = jstr(it, "sync");
+        if (!sync && cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(it, "imported")))
+            sync = s_legacy_import; /* older versions: the one sources file */
+        store_add_source(jstr(it, "name"), jstr(it, "url"), sync);
     }
     cJSON_Delete(root);
 }
@@ -435,15 +518,9 @@ int store_add_defaults_if_new(void)
         return 0;
     int added = 0;
     for (size_t i = 0; i < sizeof(default_sources) / sizeof(default_sources[0]); i++)
-        added += store_add_source(default_sources[i].name, default_sources[i].url, 0) == SRC_ADDED;
+        added += store_add_source(default_sources[i].name, default_sources[i].url, NULL) == SRC_ADDED;
     store_save_sources();
     return added;
-}
-
-void store_detach_imported(void)
-{
-    for (int i = 0; i < s_nsources; i++)
-        s_sources[i].imported = 0;
 }
 
 int store_save_sources(void)
@@ -454,8 +531,8 @@ int store_save_sources(void)
         cJSON *o = cJSON_CreateObject();
         cJSON_AddStringToObject(o, "name", s_sources[i].name);
         cJSON_AddStringToObject(o, "url", s_sources[i].url);
-        if (s_sources[i].imported)
-            cJSON_AddTrueToObject(o, "imported");
+        if (s_sources[i].sync_url)
+            cJSON_AddStringToObject(o, "sync", s_sources[i].sync_url);
         cJSON_AddItemToArray(arr, o);
     }
     int rc = save_json("sources.json", root);
@@ -546,16 +623,20 @@ int sources_parse_json(const char *json, size_t len, char ***out_names, char ***
     return n;
 }
 
-int store_sync_imported(const char *json, size_t len)
+int store_sync_imported(const char *file_url, const char *json, size_t len, int *added, int *removed)
 {
     char **names, **urls;
     int n = sources_parse_json(json, len, &names, &urls);
+    if (added)
+        *added = 0;
+    if (removed)
+        *removed = 0;
     if (n < 0)
         return -1;
 
-    /* Drop imported sources that are no longer in the file. */
+    /* Drop this file's sources that are no longer in it. */
     for (int i = s_nsources - 1; i >= 0; i--) {
-        if (!s_sources[i].imported)
+        if (!same_file(s_sources[i].sync_url, file_url))
             continue;
         char *a = url_normalize(s_sources[i].url);
         int keep = 0;
@@ -565,8 +646,11 @@ int store_sync_imported(const char *json, size_t len)
             free(b);
         }
         free(a);
-        if (!keep)
+        if (!keep) {
             remove_source_at(i);
+            if (removed)
+                (*removed)++;
+        }
     }
     /* Add new ones and update the names of existing ones. */
     for (int k = 0; k < n; k++) {
@@ -574,15 +658,21 @@ int store_sync_imported(const char *json, size_t len)
             continue;
         int idx = find_source(urls[k]);
         if (idx >= 0) {
-            if (s_sources[idx].imported && strcmp(s_sources[idx].name, names[k]) != 0) {
+            if (same_file(s_sources[idx].sync_url, file_url) && strcmp(s_sources[idx].name, names[k]) != 0) {
                 free(s_sources[idx].name);
                 s_sources[idx].name = xstrdup(names[k]);
             }
-            continue; /* a manual source with the same URL stays manual */
+            continue; /* the user's own source, or another file's, stays as it is */
         }
-        store_add_source(names[k], urls[k], 1);
+        if (store_add_source(names[k], urls[k], file_url) == SRC_ADDED && added)
+            (*added)++;
     }
     sources_free(names, urls, n);
+    int fi = store_find_sync_file(file_url);
+    if (fi >= 0) {
+        s_files[fi].last_sync = (int64_t)time(NULL);
+        s_files[fi].count = n;
+    }
     return n;
 }
 
@@ -954,6 +1044,13 @@ int store_init(const char *dir)
         return -1;
     load_settings();
     load_sources();
+    if (s_legacy_import) {
+        /* Migrated: save in the new format right away. */
+        free(s_legacy_import);
+        s_legacy_import = NULL;
+        store_save_settings();
+        store_save_sources();
+    }
     load_index();
     load_tombs();
     prune_tombs();
@@ -970,12 +1067,18 @@ void store_shutdown(void)
     for (int i = 0; i < s_nsources; i++) {
         free(s_sources[i].name);
         free(s_sources[i].url);
+        free(s_sources[i].sync_url);
     }
     free(s_sources);
     s_sources = NULL;
     s_nsources = 0;
-    free(s_import_url);
-    s_import_url = NULL;
+    for (int i = 0; i < s_nfiles; i++)
+        free(s_files[i].url);
+    free(s_files);
+    s_files = NULL;
+    s_nfiles = 0;
+    free(s_legacy_import);
+    s_legacy_import = NULL;
     store_set_font(NULL, NULL, NULL);
     clear_ignored();
     clear_tombs();

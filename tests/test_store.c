@@ -78,6 +78,8 @@ static void test_parse_json(void)
     CHECK(sources_parse_json(NULL, 0, &names, &urls) == -1);
 }
 
+#define SF "https://example.com/sources.json"
+
 static article_t mk(const char *id_seed, const char *src, int64_t date)
 {
     article_t a;
@@ -105,9 +107,9 @@ static void test_store(const char *dir)
     const char *list1 = "{\"sources\":[{\"name\":\"A\",\"url\":\"https://a.com/rss\"},"
                         "{\"name\":\"B\",\"url\":\"https://b.com/rss\"},"
                         "{\"name\":\"M dup\",\"url\":\"https://m.com/rss\"}]}";
-    CHECK(store_sync_imported(list1, strlen(list1)) == 3);
+    CHECK(store_sync_imported(SF, list1, strlen(list1), NULL, NULL) == 3);
     CHECK(store_source_count() == 4); /* m.com stays manual, not duplicated */
-    CHECK(!store_source(0)->imported);
+    CHECK(!store_source(0)->sync_url);
 
     /* Articles: 55 for a.com, 2 for b.com */
     for (int i = 0; i < 55; i++) {
@@ -153,17 +155,17 @@ static void test_store(const char *dir)
     CHECK(bi >= 0);
     store_remove_source(bi);
     CHECK(store_article_count() == 50);
-    CHECK(store_sync_imported(list1, strlen(list1)) == 3);
+    CHECK(store_sync_imported(SF, list1, strlen(list1), NULL, NULL) == 3);
     CHECK(store_source_count() == 3);
 
     /* A changed list drops A (imported) and adds C. */
     const char *list2 = "{\"sources\":[{\"name\":\"C\",\"url\":\"https://c.com/rss\"}]}";
-    CHECK(store_sync_imported(list2, strlen(list2)) == 1);
+    CHECK(store_sync_imported(SF, list2, strlen(list2), NULL, NULL) == 1);
     CHECK(store_source_count() == 3); /* Manual, noname, C */
     CHECK(store_article_count() == 0); /* A's articles removed */
 
     store_set_lang(LANG_AR);
-    store_set_import_url("https://example.com/sources.json");
+    CHECK(store_add_sync_file(SF) == 0);
     CHECK(store_save_settings() == 0);
     CHECK(store_save_sources() == 0);
     article_t c1 = mk("c1", "https://c.com/rss", 42);
@@ -176,9 +178,11 @@ static void test_store(const char *dir)
     /* Reload from disk. */
     CHECK(store_init(dir) == 0);
     CHECK(store_lang() == LANG_AR);
-    CHECK_STR(store_import_url(), "https://example.com/sources.json");
+    CHECK(store_sync_file_count() == 1);
+    CHECK_STR(store_sync_file(0)->url, SF);
+    CHECK_STR(store_source(2)->sync_url, SF);
     CHECK(store_source_count() == 3);
-    CHECK(store_source(2)->imported);
+    CHECK(store_source(2)->sync_url);
     CHECK(store_article_count() == 1);
     CHECK_STR(store_article(0)->image_url, "https://c.com/i.jpg");
     CHECK(store_article(0)->has_image);
@@ -196,7 +200,7 @@ static void test_defaults(const char *dir)
     CHECK(store_source_count() == 2);
     CHECK_STR(store_source(0)->name, "الجزيرة نت");
     CHECK_STR(store_source(1)->url, "https://feeds.bbci.co.uk/news/rss.xml");
-    CHECK(!store_source(0)->imported);
+    CHECK(!store_source(0)->sync_url);
     CHECK(store_add_defaults_if_new() == 0); /* already saved */
     store_remove_source(1);
     store_remove_source(0);
@@ -215,8 +219,8 @@ static void test_manage(const char *dir)
     CHECK(store_add_source("One", "https://one.com/rss", 0) == SRC_ADDED);
     CHECK(store_add_source("Two", "https://two.com/rss", 0) == SRC_ADDED);
     const char *imp = "{\"sources\":[{\"name\":\"Imp\",\"url\":\"https://imp.com/rss\"}]}";
-    CHECK(store_sync_imported(imp, strlen(imp)) == 1);
-    CHECK(store_source(2)->imported);
+    CHECK(store_sync_imported(SF, imp, strlen(imp), NULL, NULL) == 1);
+    CHECK(store_source(2)->sync_url);
 
     article_t a1 = mk("m1", "https://one.com/rss", 100);
     article_t a2 = mk("m2", "https://one.com/rss", 200);
@@ -240,8 +244,8 @@ static void test_manage(const char *dir)
     CHECK(store_article_count() == 0);
     /* Editing an imported source detaches it; a changed URL is ignored by sync. */
     CHECK(store_update_source(2, "Mine", "https://imp2.com/rss") == SRC_ADDED);
-    CHECK(!store_source(2)->imported);
-    CHECK(store_sync_imported(imp, strlen(imp)) == 1);
+    CHECK(!store_source(2)->sync_url);
+    CHECK(store_sync_imported(SF, imp, strlen(imp), NULL, NULL) == 1);
     CHECK(store_source_count() == 3); /* imp.com not re-added */
 
     /* Export, then merge the export into an empty store. */
@@ -258,7 +262,7 @@ static void test_manage(const char *dir)
         store_remove_source(0);
     CHECK(store_merge_sources_json(txt, len, &skipped) == 3);
     CHECK(skipped == 0);
-    CHECK(!store_source(0)->imported);
+    CHECK(!store_source(0)->sync_url);
     free(txt);
     const char *mixed = "{\"sources\":[{\"name\":\"N\",\"url\":\"https://new.com/rss\"},{\"url\":\"bad\"},{}]}";
     CHECK(store_merge_sources_json(mixed, strlen(mixed), &skipped) == 1);
@@ -380,6 +384,78 @@ static void test_read_delete(const char *dir)
     store_shutdown();
 }
 
+/* Several sources files, each synced on its own; and migration from the
+ * single import_url of older versions. */
+static void test_sync_files(const char *dir)
+{
+    CHECK(store_init(dir) == 0);
+    const char *f1 = "https://one.example/s.json", *f2 = "file:///mnt/ext1/two.json";
+    CHECK(store_add_sync_file(f1) == 0);
+    CHECK(store_add_sync_file(f2) == 0);
+    CHECK(store_add_sync_file("https://ONE.example/s.json") == 1); /* same link */
+    CHECK(store_add_sync_file("one.example/s.json") == -1);
+    CHECK(store_sync_file(0)->last_sync == 0);
+    CHECK(store_add_source("Mine", "https://mine.com/rss", NULL) == SRC_ADDED);
+
+    const char *j1 = "{\"sources\":[{\"name\":\"A\",\"url\":\"https://a.com/rss\"},"
+                     "{\"name\":\"Shared\",\"url\":\"https://shared.com/rss\"},"
+                     "{\"name\":\"Mine dup\",\"url\":\"https://mine.com/rss\"}]}";
+    const char *j2 = "{\"sources\":[{\"name\":\"B\",\"url\":\"https://b.com/rss\"},"
+                     "{\"name\":\"Shared 2\",\"url\":\"https://shared.com/rss\"}]}";
+    int added = -1, removed = -1;
+    CHECK(store_sync_imported(f1, j1, strlen(j1), &added, &removed) == 3);
+    CHECK(added == 2 && removed == 0); /* mine.com stays the user's own */
+    CHECK(store_sync_file(0)->count == 3 && store_sync_file(0)->last_sync > 0);
+    CHECK(store_sync_file(1)->last_sync == 0); /* the other file is untouched */
+    CHECK(store_sync_imported(f2, j2, strlen(j2), &added, &removed) == 2);
+    CHECK(added == 1 && removed == 0); /* shared.com already belongs to file 1 */
+    CHECK(store_source_count() == 4);
+
+    /* File 2 no longer lists B: only B goes, file 1's sources stay. */
+    const char *j2b = "{\"sources\":[]}";
+    CHECK(store_sync_imported(f2, j2b, strlen(j2b), &added, &removed) == 0);
+    CHECK(added == 0 && removed == 1);
+    CHECK(store_source_count() == 3);
+    /* A failed sync changes nothing. */
+    CHECK(store_sync_imported(f1, "oops", 4, &added, &removed) == -1);
+    CHECK(store_source_count() == 3);
+
+    /* Removing file 1 keeps its sources, as the user's own. */
+    store_remove_sync_file(0);
+    CHECK(store_sync_file_count() == 1);
+    CHECK_STR(store_sync_file(0)->url, f2);
+    for (int i = 0; i < store_source_count(); i++)
+        CHECK(store_source(i)->sync_url == NULL);
+    store_save_settings();
+    store_save_sources();
+    store_shutdown();
+
+    CHECK(store_init(dir) == 0);
+    CHECK(store_sync_file_count() == 1);
+    CHECK(store_source_count() == 3);
+    store_shutdown();
+
+    /* Files written by an older version: one import_url, "imported":true. */
+    char path[1200];
+    snprintf(path, sizeof(path), "%s/settings.json", dir);
+    const char *old_settings = "{\"lang\":\"en\",\"import_url\":\"https://old.example/s.json\",\"ignored\":[]}";
+    CHECK(file_write(path, old_settings, strlen(old_settings)) == 0);
+    snprintf(path, sizeof(path), "%s/sources.json", dir);
+    const char *old_sources = "{\"sources\":[{\"name\":\"Own\",\"url\":\"https://own.com/rss\"},"
+                              "{\"name\":\"Imp\",\"url\":\"https://imp.com/rss\",\"imported\":true}]}";
+    CHECK(file_write(path, old_sources, strlen(old_sources)) == 0);
+    CHECK(store_init(dir) == 0);
+    CHECK(store_sync_file_count() == 1);
+    CHECK_STR(store_sync_file(0)->url, "https://old.example/s.json");
+    CHECK(store_source(0)->sync_url == NULL);
+    CHECK_STR(store_source(1)->sync_url, "https://old.example/s.json");
+    store_shutdown();
+    /* Saved in the new format at once. */
+    char *txt = file_read(path, NULL);
+    CHECK(txt && strstr(txt, "\"sync\":\"https://old.example/s.json\"") && !strstr(txt, "imported"));
+    free(txt);
+}
+
 int main(void)
 {
     char dir[] = "/tmp/pbrss-test-XXXXXX";
@@ -405,6 +481,13 @@ int main(void)
     if (!mkdtemp(dir5))
         return 1;
     test_read_delete(dir5);
+    char dir6[] = "/tmp/pbrss-test-XXXXXX";
+    if (!mkdtemp(dir6))
+        return 1;
+    test_sync_files(dir6);
+    snprintf(cmd0, sizeof(cmd0), "rm -rf '%s'", dir6);
+    if (system(cmd0)) {
+    }
     snprintf(cmd0, sizeof(cmd0), "rm -rf '%s'", dir5);
     if (system(cmd0)) {
     }

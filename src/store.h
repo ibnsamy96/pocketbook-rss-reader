@@ -1,8 +1,8 @@
 /* store: settings, sources and downloaded articles, kept in the app folder.
  *
  * Layout inside the data directory:
- *   settings.json          language, import URL, ignored imported sources
- *   sources.json           {"sources":[{"name","url","imported"}]}
+ *   settings.json          language, font, sources files, ignored synced sources
+ *   sources.json           {"sources":[{"name","url","sync"}]}
  *   articles/index.json    article metadata, newest first
  *   articles/<id>.txt      article body as plain text ('\n' between paragraphs)
  *   images/<id>.*          downloaded image and its cached thumbnails
@@ -21,8 +21,15 @@
 typedef struct {
     char *name;
     char *url;
-    int imported; /* came from the import JSON file */
+    char *sync_url; /* the sources file it came from, NULL if added by the user */
 } source_t;
+
+/* A sources file the user syncs with (only when they tap its Sync). */
+typedef struct {
+    char *url;         /* http(s)://, file:// or an absolute path */
+    int64_t last_sync; /* 0: never synced */
+    int count;         /* sources in the file at the last sync */
+} sync_file_t;
 
 typedef struct {
     char id[17];
@@ -47,8 +54,14 @@ const char *store_dir(void);
 /* ---- settings */
 lang_t store_lang(void);
 void store_set_lang(lang_t lang);
-const char *store_import_url(void); /* NULL if not set */
-void store_set_import_url(const char *url);
+/* ---- sources files */
+int store_sync_file_count(void);
+const sync_file_t *store_sync_file(int i);
+int store_find_sync_file(const char *url); /* index or -1 */
+/* Adds a sources file link. Returns 0, 1 if already listed, -1 if invalid. */
+int store_add_sync_file(const char *url);
+/* Removes a sources file link; its sources become the user's own. */
+void store_remove_sync_file(int i);
 /* Chosen font: NULL family/regular means the bundled default. bold may be
  * NULL (the regular file is then drawn bolder). */
 const char *store_font_family(void);
@@ -60,8 +73,8 @@ int store_save_settings(void);
 /* ---- sources */
 int store_source_count(void);
 const source_t *store_source(int i);
-src_result store_add_source(const char *name, const char *url, int imported);
-/* Removes a source and its articles. An imported source is remembered as
+src_result store_add_source(const char *name, const char *url, const char *sync_url);
+/* Removes a source and its articles. A synced source is remembered as
  * ignored, so the next sync does not bring it back. */
 void store_remove_source(int i);
 int store_save_sources(void);
@@ -80,8 +93,6 @@ int store_export_sources(const char *path);
 /* First run only (no sources.json yet): adds the default feeds and saves
  * them. Returns how many were added. Deleted defaults never come back. */
 int store_add_defaults_if_new(void);
-/* Turns imported sources into manual ones (used when syncing is stopped). */
-void store_detach_imported(void);
 
 /* Parses a sources JSON document ({"sources":[{"name","url"}]}).
  * Invalid entries and duplicates are skipped. Returns the number of valid
@@ -90,9 +101,12 @@ void store_detach_imported(void);
 int sources_parse_json(const char *json, size_t len, char ***names, char ***urls);
 void sources_free(char **names, char **urls, int n);
 
-/* Replaces the imported sources with the ones in the JSON document. Manually
- * added sources are kept. Returns the number of sources in the document or -1. */
-int store_sync_imported(const char *json, size_t len);
+/* Replaces the sources that came from sources file file_url with the ones in
+ * the JSON document. Other sources are kept; a URL already used by another
+ * source is skipped. Records the sync time and count if the file is listed.
+ * Returns the number of sources in the document, or -1 (nothing changes).
+ * added/removed (may be NULL) receive how many sources were added/removed. */
+int store_sync_imported(const char *file_url, const char *json, size_t len, int *added, int *removed);
 
 /* ---- articles (sorted newest first) */
 int store_article_count(void);

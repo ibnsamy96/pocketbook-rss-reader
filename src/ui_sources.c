@@ -128,7 +128,7 @@ static void draw(void)
         cy += text_draw_dir(s->url, FS.small, TFONT_REGULAR, mx(tx, tw), cy, tw, 1, align_start(), GFX_DARK, TDIR_LTR);
         char info[256];
         int na = store_source_articles(s->url, NULL);
-        int k2 = snprintf(info, sizeof(info), "%s", s->imported ? tr(S_IMPORTED_TAG) : tr(S_TYPE_MANUAL));
+        int k2 = snprintf(info, sizeof(info), "%s", s->sync_url ? tr(S_IMPORTED_TAG) : tr(S_TYPE_MANUAL));
         snprintf(info + k2, sizeof(info) - k2, "  \xC2\xB7  ");
         k2 = (int)strlen(info);
         snprintf(info + k2, sizeof(info) - k2, tr(S_SAVED_ARTICLES), na);
@@ -145,11 +145,11 @@ static void draw(void)
     draw_pager(pager_y + px(2), pager_h - px(2), page, pages());
 
     gfx_hline(0, bar_y, ui_W, px(4), GFX_BLACK);
-    static const str_id labels[4] = {S_ADD, S_DELETE, S_IMPORT, S_EXPORT};
-    static const action_t acts[4] = {ACT_ADD_SOURCE, ACT_DELETE_SELECTED, ACT_IMPORT, ACT_EXPORT};
-    int w = ui_W / 4;
-    for (int b = 0; b < 4; b++) {
-        int lx = b * w, bw = b == 3 ? ui_W - lx : w;
+    static const str_id labels[3] = {S_ADD, S_DELETE, S_EXPORT};
+    static const action_t acts[3] = {ACT_ADD_SOURCE, ACT_DELETE_SELECTED, ACT_EXPORT};
+    int w = ui_W / 3;
+    for (int b = 0; b < 3; b++) {
+        int lx = b * w, bw = b == 2 ? ui_W - lx : w;
         draw_button(lx, bar_y + px(4), bw, bar_h - px(4), tr(labels[b]), BTN_PLAIN, acts[b], 0);
         if (b)
             gfx_vline(mx(lx, 0), bar_y + px(26), bar_h - px(52), px(2), GFX_GRAY);
@@ -200,7 +200,7 @@ static void action(action_t a, int param)
             source_edit_open(param);
         break;
     case ACT_ADD_SOURCE:
-        source_edit_open(-1);
+        ui_goto(SCR_ADD_SOURCES);
         break;
     case ACT_DELETE_SELECTED:
         if (!nsel) {
@@ -210,9 +210,6 @@ static void action(action_t a, int param)
             snprintf(msg, sizeof(msg), tr(S_DELETE_N_Q), nsel);
             ui_confirm(msg, tr(S_DELETE), on_delete, NULL);
         }
-        break;
-    case ACT_IMPORT:
-        ui_goto(SCR_IMPORT);
         break;
     case ACT_EXPORT:
         ui_do_export();

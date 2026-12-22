@@ -42,12 +42,12 @@ static void compute_per_page(void)
 }
 
 /* ---- text for a line */
-static const char *error_text(sync_error_t e, int is_import)
+static const char *error_text(sync_error_t e)
 {
     switch (e) {
     case SE_NO_INTERNET: return tr(S_ERR_NO_INTERNET);
     case SE_TIMEOUT: return tr(S_ERR_TIMEOUT);
-    case SE_NOT_FOUND: return tr(is_import ? S_ERR_FILE_NOT_FOUND : S_ERR_NOT_FOUND);
+    case SE_NOT_FOUND: return tr(S_ERR_NOT_FOUND);
     case SE_INVALID_FEED: return tr(S_ERR_INVALID_FEED);
     case SE_INVALID_SOURCES: return tr(S_ERR_INVALID_SOURCES);
     case SE_SERVER: return tr(S_ERR_SERVER);
@@ -59,17 +59,12 @@ static void status_text(const sync_row_t *r, char *buf, size_t n)
 {
     switch (r->state) {
     case SS_WAITING: snprintf(buf, n, "%s", tr(S_ST_WAITING)); break;
-    case SS_FEED: snprintf(buf, n, "%s", tr(r->is_import ? S_ST_LOADING_FILE : S_ST_LOADING_FEED)); break;
+    case SS_FEED: snprintf(buf, n, "%s", tr(S_ST_LOADING_FEED)); break;
     case SS_ARTICLES: snprintf(buf, n, tr(S_ST_N_OF_M), r->done, r->total); break;
-    case SS_DONE:
-        if (r->is_import)
-            snprintf(buf, n, tr(S_IMPORTED_COUNT), r->total);
-        else
-            snprintf(buf, n, tr(S_ST_N_OF_M), r->total, r->total);
-        break;
+    case SS_DONE: snprintf(buf, n, tr(S_ST_N_OF_M), r->total, r->total); break;
     case SS_NO_NEW: snprintf(buf, n, "%s", tr(S_ST_NO_NEW)); break;
     case SS_PARTIAL: snprintf(buf, n, tr(S_ST_N_OF_M), r->ok, r->total); break;
-    case SS_FAILED: snprintf(buf, n, "%s", error_text(r->error, r->is_import)); break;
+    case SS_FAILED: snprintf(buf, n, "%s", error_text(r->error)); break;
     case SS_SKIPPED:
         snprintf(buf, n, "%s", tr(S_ST_SKIPPED));
         if (r->done > 0) { /* cancelled half-way: say how far it got */
@@ -108,8 +103,7 @@ static void draw_row(int k, int i)
     int tx = m + is + gap, tw = ui_W - m - tx;
     int lh1 = text_line_height(FS.button), lh2 = text_line_height(FS.meta);
     int ty = y + (h - lh1 - lh2 - px(6)) / 2;
-    const char *name = r->is_import ? tr(S_IMPORT_URL) : r->name;
-    text_draw_simple(name, FS.button, TFONT_BOLD, mx(tx, tw), ty, tw, 1, align_start(), GFX_BLACK);
+    text_draw_simple(r->name, FS.button, TFONT_BOLD, mx(tx, tw), ty, tw, 1, align_start(), GFX_BLACK);
     char st_text[160];
     status_text(r, st_text, sizeof(st_text));
     text_draw_simple(st_text, FS.meta, busy ? TFONT_BOLD : TFONT_REGULAR, mx(tx, tw), ty + lh1 + px(6), tw, 1,

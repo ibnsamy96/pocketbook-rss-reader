@@ -33,17 +33,22 @@ static void *canceller(void *ud)
 int main(int argc, char **argv)
 {
     if (argc < 2) {
-        fprintf(stderr, "usage: %s <data_dir> [--import URL] [--add NAME URL]...\n", argv[0]);
+        fprintf(stderr, "usage: %s <data_dir> [--import URL] [--add NAME URL] [--cancel-after S]...\n", argv[0]);
         return 2;
     }
     if (store_init(argv[1]) || net_init("assets/cacert.pem"))
         return 1;
     for (int i = 2; i < argc; i++) {
         if (strcmp(argv[i], "--import") == 0 && i + 1 < argc) {
-            store_set_import_url(argv[++i]);
-            store_save_settings();
+            /* Lists the sources file and syncs it once, before the refresh. */
+            const char *u = argv[++i];
+            store_add_sync_file(u);
+            sync_error_t err;
+            int added, removed;
+            int n = sync_import_ex(u, &err, &added, &removed);
+            printf("sync %s: %d sources, added %d, removed %d, error %s\n", u, n, added, removed, error_names[err]);
         } else if (strcmp(argv[i], "--add") == 0 && i + 2 < argc) {
-            printf("add %s: %d\n", argv[i + 1], store_add_source(argv[i + 1], argv[i + 2], 0));
+            printf("add %s: %d\n", argv[i + 1], store_add_source(argv[i + 1], argv[i + 2], NULL));
             i += 2;
         } else if (strcmp(argv[i], "--cancel-after") == 0 && i + 1 < argc) {
             cancel_after = atoi(argv[++i]);
@@ -63,14 +68,12 @@ int main(int argc, char **argv)
     int nrows, finished;
     sync_status_get(st, &rows, &nrows, &finished, NULL);
     for (int i = 0; i < nrows; i++)
-        printf("line %d: %-28s %-12s %d/%d ok=%d %s\n", i, rows[i].is_import ? "(sources file)" : rows[i].name,
+        printf("line %d: %-28s %-12s %d/%d ok=%d %s\n", i, rows[i].name,
                state_names[rows[i].state], rows[i].done, rows[i].total, rows[i].ok, error_names[rows[i].error]);
     free(rows);
     sync_status_free(st);
-    printf("rc=%d new=%d ok=%d partial=%d failed=%d skipped=%d import=%d (%d) in %lds; total articles=%d "
-           "sources=%d\n",
-           rc, r.new_articles, r.ok_sources, r.partial_sources, r.failed_sources, r.skipped_sources, r.import_status,
-           r.import_count, (long)(time(NULL) - t0), store_article_count(), store_source_count());
+    printf("rc=%d new=%d ok=%d partial=%d failed=%d skipped=%d in %lds; total articles=%d sources=%d\n", rc,
+           r.new_articles, r.ok_sources, r.partial_sources, r.failed_sources, r.skipped_sources, (long)(time(NULL) - t0), store_article_count(), store_source_count());
     int with_img = 0;
     for (int i = 0; i < store_article_count(); i++)
         with_img += store_article(i)->has_image;

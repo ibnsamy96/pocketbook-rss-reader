@@ -89,9 +89,7 @@ static void overlay_shots(void)
     for (int i = 0; i < nextra; i++)
         store_add_source(extra[i][0], extra[i][1], 0);
     sync_status_t *st = sync_status_new();
-    int r = store_import_url() ? 1 : 0;
-    if (r)
-        sync_status_set(st, 0, SS_DONE, 6, 6, 6, SE_NONE);
+    const int r = 0;
     sync_status_set(st, r + 0, SS_DONE, 10, 10, 10, SE_NONE);
     sync_status_set(st, r + 1, SS_NO_NEW, 0, 0, 0, SE_NONE);
     sync_status_set(st, r + 2, SS_PARTIAL, 10, 8, 10, SE_NONE);
@@ -283,10 +281,32 @@ static void run(lang_t lang)
     shot("add_filled");
     ui_go_back();
 
-    /* Import: link, then a local file. */
-    ui_goto(SCR_IMPORT);
-    shot("import");
-    screen_import.action(ACT_CHOOSE_FILE, 0);
+    /* Add sources: two sources files (one synced), then a local file. */
+    ui_goto(SCR_ADD_SOURCES);
+    shot("add_sources_empty");
+    input_queue[0] = "https://example.com/my-feeds.json";
+    input_queue[1] = "file:///mnt/ext1/news-sources.json";
+    input_queue[2] = "https://EXAMPLE.com/my-feeds.json";
+    input_n = 3;
+    input_pos = 0;
+    screen_add_sources.action(ACT_IMPORT_URL, 0);
+    screen_add_sources.action(ACT_IMPORT_URL, 0);
+    screen_add_sources.action(ACT_IMPORT_URL, 0); /* duplicate: message */
+    shot("add_sources_dup");
+    ui_key(UIK_BACK);
+    {
+        const char *j = "{\"sources\":[{\"name\":\"Le Monde\",\"url\":\"https://example.com/lemonde.xml\"},"
+                        "{\"name\":\"France 24\",\"url\":\"https://example.com/f24.xml\"}]}";
+        store_sync_imported("file:///mnt/ext1/news-sources.json", j, strlen(j), NULL, NULL);
+        store_save_sources();
+        store_save_settings();
+    }
+    ui_refresh_screen(1);
+    shot("add_sources");
+    screen_add_sources.action(ACT_REMOVE_FILE, 0);
+    shot("remove_link");
+    ui_key(UIK_BACK);
+    screen_add_sources.action(ACT_CHOOSE_FILE, 0);
     shot("files");
     screen_files.action(ACT_PICK_FILE, 0);
     shot("file_imported");
@@ -304,8 +324,7 @@ static void run(lang_t lang)
     shot("progress");
     char msg[256];
     int k = snprintf(msg, sizeof(msg), tr(S_NEW_ARTICLES), 42);
-    k += snprintf(msg + k, sizeof(msg) - k, "\n");
-    snprintf(msg + k, sizeof(msg) - k, tr(S_FAILED_SOURCES), 1);
+    snprintf(msg + k, sizeof(msg) - k, "\n%s", tr(S_TAP_REFRESH));
     ui_message(msg);
     shot("message");
     ui_key(UIK_BACK);

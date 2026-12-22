@@ -40,7 +40,7 @@ static sync_error_t map_net_error(net_error_t e)
     }
 }
 
-int sync_import_ex(const char *url, sync_error_t *err)
+int sync_import_ex(const char *url, sync_error_t *err, int *added, int *removed)
 {
     sync_error_t e = SE_NONE;
     int n = -1;
@@ -50,7 +50,7 @@ int sync_import_ex(const char *url, sync_error_t *err)
         char *txt = file_read(path, &len);
         if (!txt)
             e = SE_NOT_FOUND;
-        else if (len > JSON_MAX_BYTES || (n = store_sync_imported(txt, len)) < 0)
+        else if (len > JSON_MAX_BYTES || (n = store_sync_imported(url, txt, len, added, removed)) < 0)
             e = SE_INVALID_SOURCES;
         free(txt);
     } else {
@@ -58,20 +58,22 @@ int sync_import_ex(const char *url, sync_error_t *err)
         if (net_get(url, JSON_MAX_BYTES, 30, 0, &r)) {
             e = map_net_error(r.error);
         } else {
-            n = store_sync_imported(r.data, r.len);
+            n = store_sync_imported(url, r.data, r.len, added, removed);
             if (n < 0)
                 e = SE_INVALID_SOURCES;
             http_resp_free(&r);
         }
     }
-    if (n >= 0)
+    if (n >= 0) {
         store_save_sources();
+        store_save_settings(); /* sync time and count */
+    }
     if (err)
         *err = e;
     return n;
 }
 
-int sync_import(const char *url) { return sync_import_ex(url, NULL); }
+int sync_import(const char *url) { return sync_import_ex(url, NULL, NULL, NULL); }
 
 /* Converts a downloaded HTML page to UTF-8, honouring header or <meta> charset. */
 static char *page_to_utf8(const http_resp_t *r, size_t *out_len)
@@ -215,7 +217,7 @@ static const char *keep_name(sync_status_t *st, const char *name)
     return st->names[st->nnames++];
 }
 
-static void add_row(sync_status_t *st, const char *name, int is_import)
+static void add_row(sync_status_t *st, const char *name)
 {
     sync_row_t *n = realloc(st->rows, sizeof(sync_row_t) * (st->nrows + 1));
     if (!n)
@@ -224,17 +226,14 @@ static void add_row(sync_status_t *st, const char *name, int is_import)
     sync_row_t *r = &st->rows[st->nrows++];
     memset(r, 0, sizeof(*r));
     r->name = keep_name(st, name);
-    r->is_import = is_import;
 }
 
-/* One line per source after the sources file line (the list may have
- * changed when the file was read). */
 static void build_source_rows(sync_status_t *st)
 {
     pthread_mutex_lock(&st->lock);
-    st->nrows = st->nrows && st->rows[0].is_import ? 1 : 0;
+    st->nrows = 0;
     for (int i = 0; i < store_source_count(); i++)
-        add_row(st, store_source(i)->name, 0);
+        add_row(st, store_source(i)->name);
     st->version++;
     pthread_mutex_unlock(&st->lock);
 }
@@ -245,8 +244,6 @@ sync_status_t *sync_status_new(void)
     if (!st)
         return NULL;
     pthread_mutex_init(&st->lock, NULL);
-    if (store_import_url())
-        add_row(st, NULL, 1);
     build_source_rows(st);
     return st;
 }
@@ -438,31 +435,7 @@ int sync_run(sync_status_t *st, sync_result_t *res)
 {
     memset(res, 0, sizeof(*res));
     net_set_abort_flag(st ? &st->cancel : NULL);
-    int row = 0;
-    const char *imp = store_import_url();
-    if (imp && st && st->nrows && st->rows[0].is_import) {
-        if (!cancelled(st)) {
-            sync_status_set(st, 0, SS_FEED, 0, 0, 0, SE_NONE);
-            sync_error_t err;
-            int n = sync_import_ex(imp, &err);
-            res->import_status = n >= 0 ? 1 : -1;
-            res->import_count = n;
-            if (n >= 0)
-                sync_status_set(st, 0, SS_DONE, n, n, n, SE_NONE);
-            else if (cancelled(st))
-                sync_status_set(st, 0, SS_SKIPPED, 0, 0, 0, SE_NONE);
-            else
-                sync_status_set(st, 0, SS_FAILED, 0, 0, 0, err);
-            if (n >= 0)
-                build_source_rows(st); /* the file may have added or removed sources */
-        }
-        row = 1;
-    } else if (imp && !st) {
-        int n = sync_import(imp);
-        res->import_status = n >= 0 ? 1 : -1;
-        res->import_count = n;
-    }
-
+    const int row = 0;
     int total = store_source_count(), ok_any = 0;
     for (int i = 0; i < total; i++) {
         if (cancelled(st)) {
@@ -483,13 +456,11 @@ int sync_run(sync_status_t *st, sync_result_t *res)
         /* Save as we go, so an interrupted refresh keeps what it fetched. */
         store_save_index();
     }
-    if (imp && st && row == 1 && cancelled(st) && res->import_status == 0)
-        sync_status_set(st, 0, SS_SKIPPED, 0, 0, 0, SE_NONE);
     store_prune(STORE_MAX_PER_SOURCE);
     store_save_index();
     res->cancelled = cancelled(st);
     net_set_abort_flag(NULL);
     if (st)
         sync_status_finish(st, res);
-    return (total == 0 || ok_any || res->import_status == 1) ? 0 : -1;
+    return (total == 0 || ok_any) ? 0 : -1;
 }

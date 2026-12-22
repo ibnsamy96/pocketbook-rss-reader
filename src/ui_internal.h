@@ -15,7 +15,7 @@ typedef enum {
     SCR_SOURCES,  /* manage sources: list with checkboxes */
     SCR_SETTINGS,
     SCR_EDIT,     /* source details: add, edit, delete */
-    SCR_IMPORT,
+    SCR_ADD_SOURCES,
     SCR_FILES,    /* pick a sources file on the reader */
     SCR_FONTS,
     SCR_FONT_HELP,
@@ -39,7 +39,6 @@ typedef enum {
     ACT_LANG,
     ACT_EDIT_FIELD,
     ACT_FORM_OK,
-    ACT_STOP_SYNC,
     ACT_DIALOG_OK,
     ACT_DIALOG_CANCEL,
     ACT_TOGGLE,          /* param: source index */
@@ -58,6 +57,8 @@ typedef enum {
     ACT_SHARE,
     ACT_REFRESH_CANCEL,
     ACT_REFRESH_CLOSE,
+    ACT_SYNC_FILE,       /* param: sources file index */
+    ACT_REMOVE_FILE,     /* param: sources file index */
     ACT_SELECT_MODE,
     ACT_SELECT_DONE,
     ACT_MARK_READ,
@@ -148,7 +149,7 @@ void ui_progress(const char *title, const char *line, int done, int total);
 /* ---- actions shared between screens */
 void ui_do_refresh(void);
 /* Downloads and applies an import URL; shows the outcome. */
-void ui_do_import(const char *url);
+void ui_sync_file(int i);
 /* Saves all sources to a JSON file in the reader's main folder; shows where. */
 void ui_do_export(void);
 
@@ -160,7 +161,7 @@ typedef struct {
     void (*page)(int delta);              /* page turn: +1 next, -1 previous */
 } screen_t;
 
-extern const screen_t screen_list, screen_article, screen_sources, screen_settings, screen_edit, screen_import,
+extern const screen_t screen_list, screen_article, screen_sources, screen_settings, screen_edit, screen_add_sources,
     screen_files, screen_fonts, screen_font_help, screen_search, screen_share;
 
 /* Screen-specific entry points. */

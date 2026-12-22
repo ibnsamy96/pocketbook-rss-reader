@@ -412,7 +412,7 @@ void ui_progress(const char *title, const char *line, int done, int total)
 /* ------------------------------------------------------------ navigation */
 
 static const screen_t *screens[SCR_COUNT] = {&screen_list, &screen_article, &screen_sources, &screen_settings,
-                                             &screen_edit, &screen_import,  &screen_files, &screen_fonts,
+                                             &screen_edit, &screen_add_sources,  &screen_files, &screen_fonts,
                                              &screen_font_help, &screen_search, &screen_share};
 static screen_id stack[8];
 static int depth = 1; /* stack[0] = SCR_LIST */
@@ -617,7 +617,7 @@ void ui_key(ui_key_t key)
 
 void ui_do_refresh(void)
 {
-    if (store_source_count() == 0 && !store_import_url()) {
+    if (store_source_count() == 0) {
         ui_message(tr(S_EMPTY_LIST));
         return;
     }
@@ -650,40 +650,48 @@ void ui_do_export(void)
     ui_message(msg);
 }
 
-void ui_do_import(const char *url)
+static const char *sync_error_text(sync_error_t e)
 {
-    char *u = xstrdup(url ? url : "");
-    str_trim(u);
-    if (!import_url_is_valid(u)) {
-        ui_message(tr(S_INVALID_IMPORT_URL));
-        free(u);
-        return;
+    switch (e) {
+    case SE_NO_INTERNET: return tr(S_ERR_NO_INTERNET);
+    case SE_TIMEOUT: return tr(S_ERR_TIMEOUT);
+    case SE_NOT_FOUND: return tr(S_ERR_FILE_NOT_FOUND);
+    case SE_INVALID_SOURCES: return tr(S_ERR_INVALID_SOURCES);
+    case SE_SERVER: return tr(S_ERR_SERVER);
+    default: return tr(S_ERR_UNKNOWN);
     }
-    ui_progress(tr(S_IMPORT), tr(S_CONNECTING), 0, 0);
+}
+
+void ui_sync_file(int i)
+{
+    const sync_file_t *f = store_sync_file(i);
+    if (!f)
+        return;
+    char *u = xstrdup(f->url);
+    ui_progress(tr(S_SYNC), tr(S_CONNECTING), 0, 0);
     if (!url_is_file(u) && platform_connect()) {
         ui_message(tr(S_NO_CONNECTION));
         free(u);
         return;
     }
-    ui_progress(tr(S_IMPORT), tr(S_IMPORTING), 0, 0);
-    char *old = xstrdup(store_import_url());
-    store_set_import_url(u);
-    int n = sync_import(u);
+    ui_progress(tr(S_SYNC), tr(S_IMPORTING), 0, 0);
+    sync_error_t err = SE_NONE;
+    int added = 0, removed = 0;
+    int n = sync_import_ex(u, &err, &added, &removed);
+    char msg[512];
     if (n < 0) {
-        store_set_import_url(old); /* keep the previous, working file */
-        ui_go_back();
-        ui_message(tr(S_IMPORT_FAILED));
+        snprintf(msg, sizeof(msg), "%s\n%s", tr(S_IMPORT_FAILED), sync_error_text(err));
     } else {
-        store_save_settings();
-        store_prune(STORE_MAX_PER_SOURCE);
+        store_prune(STORE_MAX_PER_SOURCE); /* articles of removed sources */
         store_save_index();
         list_reset();
-        ui_go_back();
-        char msg[256];
-        int k = snprintf(msg, sizeof(msg), tr(S_IMPORTED_COUNT), n);
-        snprintf(msg + k, sizeof(msg) - k, "\n%s", tr(S_TAP_REFRESH));
-        ui_message(msg);
+        snprintf(msg, sizeof(msg), tr(S_SYNC_RESULT), n, added, removed);
+        if (added) {
+            size_t k = strlen(msg);
+            snprintf(msg + k, sizeof(msg) - k, "\n%s", tr(S_TAP_REFRESH));
+        }
     }
-    free(old);
+    ui_refresh_screen(1);
+    ui_message(msg);
     free(u);
 }

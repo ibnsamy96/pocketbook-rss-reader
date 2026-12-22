@@ -1,5 +1,6 @@
-/* sync: the Refresh action. Re-syncs the imported sources file, then
- * downloads every feed (one failing feed never stops the others), saves new
+/* sync: the Refresh action, and syncing a sources file.
+ *
+ * Refresh downloads every feed (one failing feed never stops the others), saves new
  * articles with their full text and image, and prunes old ones.
  *
  * The refresh runs in a worker thread; its progress is published in a
@@ -15,17 +16,15 @@ typedef struct {
     int partial_sources; /* some articles or images failed */
     int failed_sources;
     int skipped_sources; /* not finished because the refresh was cancelled */
-    int import_status;   /* 0 = no import URL, 1 = synced, -1 = failed */
-    int import_count;
     int cancelled;
 } sync_result_t;
 
 /* State of one line of the refresh overlay. */
 typedef enum {
     SS_WAITING = 0,
-    SS_FEED,     /* downloading the feed (or the sources file) */
+    SS_FEED,     /* downloading the feed */
     SS_ARTICLES, /* downloading articles: done of total */
-    SS_DONE,     /* all total articles downloaded (or the sources file read) */
+    SS_DONE,     /* all total articles downloaded */
     SS_NO_NEW,   /* done, no new articles */
     SS_PARTIAL,  /* done, but some articles or images failed: ok of total */
     SS_FAILED,   /* error says why */
@@ -45,7 +44,6 @@ typedef enum {
 
 typedef struct {
     const char *name; /* valid until sync_status_free */
-    int is_import;    /* the sources file line */
     sync_state_t state;
     int done, ok, total; /* articles processed, fully downloaded, to download */
     sync_error_t error;
@@ -54,7 +52,7 @@ typedef struct {
 /* Shared between the refresh (worker thread) and the screen (main thread). */
 typedef struct sync_status sync_status_t;
 
-/* One line for the sources file (if one is set) and one per source. */
+/* One line per source. */
 sync_status_t *sync_status_new(void);
 /* Only after the refresh has finished. */
 void sync_status_free(sync_status_t *st);
@@ -69,13 +67,13 @@ void sync_status_set(sync_status_t *st, int row, sync_state_t state, int done, i
                      sync_error_t error);
 void sync_status_finish(sync_status_t *st, const sync_result_t *res);
 
-/* Downloads the import JSON (http(s) or a file) and replaces the imported
- * sources. Returns the number of sources in the file, or -1 (*err says why;
- * err may be NULL). */
+/* Reads the sources file url (http(s), file:// or a path) and replaces the
+ * sources that came from it. Returns the number of sources in the file, or
+ * -1 (*err says why). err, added and removed may be NULL. */
 int sync_import(const char *url);
-int sync_import_ex(const char *url, sync_error_t *err);
+int sync_import_ex(const char *url, sync_error_t *err, int *added, int *removed);
 
-/* Runs a full refresh: the sources file first, then every source (one
+/* Runs a full refresh: every source (one
  * failing source never stops the others), saving as it goes. Progress and
  * the outcome are published in st. Returns 0, or -1 if nothing could be
  * downloaded. */
