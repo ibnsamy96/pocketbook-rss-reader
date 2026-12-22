@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 - 2026-12-22
+
+- Updates now show a progress bar while downloading (in MB) and while installing.
+- While installing, the app asks you not to close it; it closes by itself when done.
+- After an update, open the app again yourself to use the new version.
+
 ## 1.0.0 - 2026-12-22
 
 - First release: RSS and Atom reader with full Arabic support, offline reading with pictures, search, read marks, bulk delete, fonts, QR sharing.
