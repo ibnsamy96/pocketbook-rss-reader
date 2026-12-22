@@ -255,9 +255,11 @@ The **Add sources** page offers two ways to use a sources file:
 
 **Check for updates** connects to Wi-Fi and looks for a newer release on GitHub. If
 there is one, it shows what's new. **Update** downloads only the files that changed,
-checks each of them, and replaces the app. If anything goes wrong, nothing is changed.
-The app then closes: open it again from Applications. Your settings, sources and
-articles are kept.
+with a progress bar showing how many megabytes have arrived, and checks each file.
+Then it installs them, with a second progress bar. While it installs, don't close
+the app: it closes by itself when it is done (or when you tap OK). Open it again
+yourself from Applications. If anything goes wrong, nothing is changed. Your
+settings, sources and articles are kept.
 
 ## Fonts
 

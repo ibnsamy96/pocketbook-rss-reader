@@ -81,7 +81,11 @@ The script copies the files under their asset names into `build-release/assets/`
 3. **Only when all files are good**, it renames each `.new` file over the installed
    one. `rssreader.app` goes last, and `.app` files get mode 0755. Then it runs `sync()`.
 4. On any failure the `.new` files are deleted. The installed app is unchanged.
-5. The app says it will close; the user opens it again. The running process keeps
+5. The screen shows a progress bar for each phase: downloading (megabytes, redrawn
+   every 2%, from `net_set_progress`) and installing (one step per file, then the
+   sync), with a note not to close the app.
+6. The app says it will close, and closes after 8 seconds or on OK; the user opens it
+   again. The running process keeps
    the old binary until it exits, which is normal on Linux.
 
 **Safety:**

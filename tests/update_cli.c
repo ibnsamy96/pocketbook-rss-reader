@@ -23,10 +23,15 @@ static const char *name(update_result_t r)
     return "?";
 }
 
-static void progress(int done, int total, void *ud)
+static void progress(update_phase_t phase, long done, long total, int file, int files, void *ud)
 {
     (void)ud;
-    printf("progress: %d/%d\n", done, total);
+    static long last = -1;
+    if (phase == UPD_PHASE_DOWNLOAD && done != total && done != 0 && done - last < 65536)
+        return; /* keep the output short */
+    last = done;
+    printf("%s: %ld/%ld (file %d of %d)\n", phase == UPD_PHASE_DOWNLOAD ? "download" : "install", done, total,
+           file, files);
 }
 
 int main(int argc, char **argv)

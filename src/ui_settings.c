@@ -98,6 +98,8 @@ static void close_app(int yes, void *ud)
     platform_exit();
 }
 
+static void close_app_timer(void) { platform_exit(); }
+
 void settings_update_installed(int result, const char *version)
 {
     if (result != UPD_OK) {
@@ -106,15 +108,36 @@ void settings_update_installed(int result, const char *version)
     }
     char msg[512];
     snprintf(msg, sizeof(msg), tr(S_UPDATE_DONE), version);
-    ui_message_then(msg, close_app, NULL);
+    ui_message_then(msg, close_app, NULL); /* OK closes at once */
+    platform_timer(8000, close_app_timer); /* otherwise it closes by itself */
 }
 
-static void progress(int done, int total, void *ud)
+/* Shows how far the update is. Downloads report every few KB, and each
+ * e-ink redraw is slow, so the bar is redrawn only every 2%. */
+void settings_update_progress(update_phase_t phase, long done, long total, int file, int files, void *ud)
 {
+    (void)file;
+    (void)files;
     (void)ud;
-    char line[96];
-    snprintf(line, sizeof(line), tr(S_DOWNLOADING_N), done < total ? done + 1 : total, total);
-    ui_progress(tr(S_UPDATING), line, done, total);
+    static int last_phase = -1, last_pct = -1;
+    int pct = total > 0 ? (int)(done * 100 / total) : 0;
+    if (pct > 100)
+        pct = 100;
+    if ((int)phase == last_phase && pct < 100 && pct - last_pct < 2 && pct >= last_pct)
+        return;
+    last_phase = (int)phase;
+    last_pct = pct;
+    char line[128];
+    if (phase == UPD_PHASE_DOWNLOAD) {
+        char a[16], b[16];
+        snprintf(a, sizeof(a), "%.1f", done / 1048576.0);
+        snprintf(b, sizeof(b), "%.1f", total / 1048576.0);
+        snprintf(line, sizeof(line), tr(S_UPDATE_DOWNLOADING), a, b, pct);
+        ui_progress_note(tr(S_UPDATING), line, tr(S_UPDATE_REOPEN), pct, 100);
+    } else {
+        snprintf(line, sizeof(line), tr(S_UPDATE_INSTALLING), pct);
+        ui_progress_note(tr(S_UPDATING), line, tr(S_UPDATE_DONT_CLOSE), pct, 100);
+    }
 }
 
 static void install(int yes, void *ud)
@@ -129,7 +152,7 @@ static void install(int yes, void *ud)
     if (platform_connect() == 0) {
         char dir[1024];
         apps_dir(dir, sizeof(dir));
-        r = update_install(&pending, dir, progress, NULL);
+        r = update_install(&pending, dir, settings_update_progress, NULL);
     }
     char version[32];
     snprintf(version, sizeof(version), "%s", pending.version);

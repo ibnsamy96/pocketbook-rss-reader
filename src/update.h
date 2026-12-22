@@ -52,9 +52,18 @@ void update_set_base_url(const char *url);
  * not NULL). On UPD_OK, out holds the release; free it with update_info_free. */
 update_result_t update_check(const char *current, update_info_t *out);
 
+/* What update_install is doing when it reports progress. */
+typedef enum {
+    UPD_PHASE_DOWNLOAD, /* done and total are bytes; file is 1..files */
+    UPD_PHASE_INSTALL,  /* done and total are steps (one per file, then the final write to storage) */
+} update_phase_t;
+
+typedef void (*update_progress_fn)(update_phase_t phase, long done, long total, int file, int files, void *ud);
+
 /* Installs u into apps_dir (the folder that holds rssreader.app). progress,
- * when not NULL, is called before each download with (done, total). */
-update_result_t update_install(const update_info_t *u, const char *apps_dir,
-                               void (*progress)(int done, int total, void *ud), void *ud);
+ * when not NULL, is called during downloads (often: throttle drawing) and
+ * once per install step. The install phase starts only after every file
+ * was downloaded and checked. */
+update_result_t update_install(const update_info_t *u, const char *apps_dir, update_progress_fn progress, void *ud);
 
 #endif

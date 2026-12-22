@@ -404,8 +404,21 @@ static void dialog_close(int yes)
 
 void ui_progress(const char *title, const char *line, int done, int total)
 {
+    ui_progress_note(title, line, NULL, done, total);
+}
+
+void ui_progress_note(const char *title, const char *line, const char *note, int done, int total)
+{
     int m = px(90), pad = px(44), w = ui_W - 2 * m;
-    int h = px(330), y = (ui_H - h) / 2;
+    text_layout_t *nl = NULL;
+    int h = px(330);
+    if (note && *note) {
+        nl = text_layout(note, FS.summary, TFONT_BOLD, w - 2 * pad, 6, TDIR_AUTO, 110);
+        if (nl) /* title, line and bar as below, then the note */
+            h = pad + text_line_height(FS.button + px(4)) + px(16) + text_line_height(FS.summary) + px(28) + px(34) +
+                px(32) + text_layout_height(nl, 0, text_layout_lines(nl)) + pad;
+    }
+    int y = (ui_H - h) / 2;
     gfx_fill(m - px(8), y - px(8), w + px(16), h + px(16), GFX_WHITE);
     gfx_frame(m, y, w, h, px(5), GFX_BLACK);
     int ty = y + pad;
@@ -420,6 +433,10 @@ void ui_progress(const char *title, const char *line, int done, int total)
     if (total > 0) {
         int fw = (bw - px(12)) * (done > total ? total : done) / total;
         gfx_fill(i18n_rtl() ? bx + bw - px(6) - fw : bx + px(6), ty + px(6), fw, bh - px(12), GFX_BLACK);
+    }
+    if (nl) {
+        text_draw(nl, 0, text_layout_lines(nl), m + pad, ty + bh + px(32), w - 2 * pad, TALIGN_CENTER, GFX_BLACK);
+        text_layout_free(nl);
     }
     gfx_update(m - px(8), y - px(8), w + px(16), h + px(16), 0);
 }

@@ -304,6 +304,10 @@ static void run(lang_t lang)
     settings_update_checked(UPD_NO_SERVER, NULL, NULL);
     shot("update_no_server");
     ui_key(UIK_BACK);
+    settings_update_progress(UPD_PHASE_DOWNLOAD, 1300000, 3145728, 1, 3, NULL);
+    shot("update_downloading");
+    settings_update_progress(UPD_PHASE_INSTALL, 2, 4, 2, 3, NULL);
+    shot("update_installing");
     settings_update_installed(UPD_OK, "1.1.0");
     shot("update_done");
     ui_key(UIK_BACK); /* closes the app in the real one */

@@ -6,6 +6,7 @@
 #include "i18n.h"
 #include "text.h"
 #include "ui.h"
+#include "update.h"
 
 #include <stdint.h>
 
@@ -156,6 +157,8 @@ void ui_choice(const char *text, const char *no_label, const char *yes_label, co
 int ui_dialog_active(void);
 /* Modal progress box, refreshed partially. */
 void ui_progress(const char *title, const char *line, int done, int total);
+/* The same, with a bold note under the bar (up to six lines; NULL for none). */
+void ui_progress_note(const char *title, const char *line, const char *note, int done, int total);
 
 /* ---- actions shared between screens */
 void ui_do_refresh(void);
@@ -193,6 +196,8 @@ void fonts_open(int for_pdf);
  * result is an update_result_t. */
 void settings_update_checked(int result, const char *version, const char *notes);
 void settings_update_installed(int result, const char *version);
+/* Draws the update's progress: the update_install callback. */
+void settings_update_progress(update_phase_t phase, long done, long total, int file, int files, void *ud);
 
 /* ---- refresh overlay (ui_refresh.c): drawn instead of the current screen
  * while a refresh runs and until it is closed. */

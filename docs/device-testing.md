@@ -47,7 +47,9 @@
     Copy the file to a computer and check the text can be selected and searched.
 18. **Updates** (needs a newer release, and the repository public): Settings shows the
     version. **Check for updates** shows what's new; **Later** closes it. **Update**
-    shows "Downloading n of N", then the app closes. Open it again: Settings shows the
+    shows a bar with the megabytes downloaded, then an installing bar with the "don't
+    close the app" note, then "Version X is installed"; the app closes by itself after
+    about 8 seconds, or at once on OK. Open it again: Settings shows the
     new version, and your sources, articles and settings are still there. With Wi-Fi
     off, or while the repository is private, the check says it can't reach the update
     server, and nothing changes.

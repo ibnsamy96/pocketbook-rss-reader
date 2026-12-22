@@ -215,30 +215,49 @@ static int is_program(const char *rel)
     return n > 4 && !strcmp(rel + n - 4, ".app");
 }
 
-update_result_t update_install(const update_info_t *u, const char *apps_dir,
-                               void (*progress)(int done, int total, void *ud), void *ud)
+typedef struct {
+    update_progress_fn fn;
+    void *ud;
+    long before; /* bytes of the files already downloaded */
+    long total;
+    int file, files;
+} dl_progress_t;
+
+static void on_bytes(size_t got, void *ud)
+{
+    dl_progress_t *d = ud;
+    d->fn(UPD_PHASE_DOWNLOAD, d->before + (long)got, d->total, d->file, d->files, d->ud);
+}
+
+update_result_t update_install(const update_info_t *u, const char *apps_dir, update_progress_fn progress, void *ud)
 {
     if (!u || u->nfiles <= 0 || !apps_dir)
         return UPD_BAD_RELEASE;
     char *need = calloc((size_t)u->nfiles, 1);
     if (!need)
         return UPD_WRITE_FAILED;
-    int total = 0;
+    int count = 0;
+    long bytes = 0;
     for (int i = 0; i < u->nfiles; i++) {
         char p[1200], have[65];
         target_path(apps_dir, u->files[i].path, "", p, sizeof(p));
         need[i] = sha256_file_hex(p, have) != 0 || strcmp(have, u->files[i].sha256) != 0;
-        total += need[i];
+        count += need[i];
+        if (need[i])
+            bytes += u->files[i].size;
     }
 
     update_result_t rc = UPD_OK;
-    int done = 0;
+    dl_progress_t d = {progress, ud, 0, bytes, 0, count};
+    if (progress) {
+        progress(UPD_PHASE_DOWNLOAD, 0, bytes, count ? 1 : 0, count, ud);
+        net_set_progress(on_bytes, &d);
+    }
     for (int i = 0; i < u->nfiles && rc == UPD_OK; i++) {
         if (!need[i])
             continue;
-        if (progress)
-            progress(done, total, ud);
         const update_file_t *f = &u->files[i];
+        d.file++;
         char url[1400], np[1200];
         snprintf(url, sizeof(url), "%s/download/v%s/%s", base_url(), u->version, f->asset);
         target_path(apps_dir, f->path, ".new", np, sizeof(np));
@@ -254,12 +273,17 @@ update_result_t update_install(const update_info_t *u, const char *apps_dir,
                 rc = UPD_WRITE_FAILED;
         }
         http_resp_free(&r);
-        done++;
+        d.before += f->size;
     }
-    if (progress && rc == UPD_OK && total > 0)
-        progress(total, total, ud);
+    net_set_progress(NULL, NULL);
+    if (progress && rc == UPD_OK)
+        progress(UPD_PHASE_DOWNLOAD, bytes, bytes, count, count, ud);
 
-    /* Put the new files in place: everything else first, the app last. */
+    /* Put the new files in place: everything else first, the app last.
+     * Steps: one per file, then the final sync. */
+    int step = 0, steps = count + 1;
+    if (progress && rc == UPD_OK)
+        progress(UPD_PHASE_INSTALL, 0, steps, 0, count, ud);
     for (int pass = 0; pass < 2 && rc == UPD_OK; pass++) {
         for (int i = 0; i < u->nfiles && rc == UPD_OK; i++) {
             const char *rel = u->files[i].path;
@@ -272,6 +296,10 @@ update_result_t update_install(const update_info_t *u, const char *apps_dir,
                 chmod(np, 0755);
             if (rename(np, p))
                 rc = UPD_WRITE_FAILED;
+            else if (progress) {
+                step++;
+                progress(UPD_PHASE_INSTALL, step, steps, step, count, ud);
+            }
         }
     }
     /* On failure, remove what was downloaded. */
@@ -284,5 +312,7 @@ update_result_t update_install(const update_info_t *u, const char *apps_dir,
     }
     free(need);
     sync();
+    if (progress && rc == UPD_OK)
+        progress(UPD_PHASE_INSTALL, steps, steps, count, count, ud);
     return rc;
 }

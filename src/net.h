@@ -43,6 +43,11 @@ void http_resp_free(http_resp_t *r);
  * thread may set it (with __atomic_store_n). NULL turns this off. */
 void net_set_abort_flag(const int *flag);
 
+/* While set, fn is called as body bytes arrive with the bytes received so
+ * far in the current download (it restarts at 0 if the download is retried).
+ * NULL turns this off. */
+void net_set_progress(void (*fn)(size_t got, void *ud), void *ud);
+
 /* Percent-encodes spaces and non-ASCII bytes (IRIs) so curl accepts the URL. */
 char *net_escape_url(const char *url);
 

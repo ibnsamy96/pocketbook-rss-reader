@@ -50,8 +50,14 @@ static const char *const strings_en[S_COUNT] = {
     [S_UPDATE_BTN] = "Update",
     [S_LATER] = "Later",
     [S_UPDATING] = "Updating",
-    [S_DOWNLOADING_N] = "Downloading %d of %d",
-    [S_UPDATE_DONE] = "Updated to version %s.\nThe app will close now. Open it again to use the new version.",
+    [S_UPDATE_DOWNLOADING] = "Downloading: %s of %s MB (%d%%)",
+    [S_UPDATE_INSTALLING] = "Installing: %d%%",
+    [S_UPDATE_DONT_CLOSE] = "Download complete. Please don't close the app. It will close by itself when the "
+                            "installation finishes. Then open it again yourself.",
+    [S_UPDATE_REOPEN] = "Downloading the update. When it finishes, it will be installed and the app will close. "
+                        "Then open it again yourself.",
+    [S_UPDATE_DONE] = "Version %s is installed.\nThe app will close now. Open it again yourself to use the new "
+                      "version.",
     [S_UPDATE_NO_SERVER] = "Could not reach the update server. Check the Wi-Fi connection and try again.",
     [S_UPDATE_BAD] = "The update could not be checked, so nothing was changed. Try again later.",
     [S_UPDATE_WRITE] = "The update could not be saved, so nothing was changed. Is the reader's memory full?",
@@ -211,8 +217,12 @@ static const char *const strings_ar[S_COUNT] = {
     [S_UPDATE_BTN] = "تحديث",
     [S_LATER] = "لاحقًا",
     [S_UPDATING] = "جارٍ التحديث",
-    [S_DOWNLOADING_N] = "تنزيل %d من %d",
-    [S_UPDATE_DONE] = "تم التحديث إلى الإصدار %s.\nسيُغلق التطبيق الآن. افتحه مرة أخرى لاستخدام الإصدار الجديد.",
+    [S_UPDATE_DOWNLOADING] = "التنزيل: %s من %s ميغابايت (%d%%)",
+    [S_UPDATE_INSTALLING] = "التثبيت: %d%%",
+    [S_UPDATE_DONT_CLOSE] = "اكتمل التنزيل. من فضلك لا تغلق التطبيق، فسيُغلق تلقائيًا عند انتهاء التثبيت. "
+                            "بعدها افتحه بنفسك مرة أخرى.",
+    [S_UPDATE_REOPEN] = "جارٍ تنزيل التحديث. عند انتهائه سيُثبَّت ويُغلق التطبيق، ثم افتحه بنفسك مرة أخرى.",
+    [S_UPDATE_DONE] = "تم تثبيت الإصدار %s.\nسيُغلق التطبيق الآن. افتحه بنفسك مرة أخرى لاستخدام الإصدار الجديد.",
     [S_UPDATE_NO_SERVER] = "تعذّر الوصول إلى خادم التحديثات. تحقق من اتصال Wi-Fi وحاول مرة أخرى.",
     [S_UPDATE_BAD] = "تعذّر التحقق من التحديث، فلم يتغير شيء. حاول لاحقًا.",
     [S_UPDATE_WRITE] = "تعذّر حفظ التحديث، فلم يتغير شيء. هل ذاكرة القارئ ممتلئة؟",

@@ -21,6 +21,15 @@ static const int *abort_flag;
 
 void net_set_abort_flag(const int *flag) { abort_flag = flag; }
 
+static void (*progress_fn)(size_t got, void *ud);
+static void *progress_ud;
+
+void net_set_progress(void (*fn)(size_t got, void *ud), void *ud)
+{
+    progress_fn = fn;
+    progress_ud = ud;
+}
+
 static int aborted(void) { return abort_flag && __atomic_load_n(abort_flag, __ATOMIC_RELAXED); }
 
 static int on_progress(void *ud, curl_off_t dt, curl_off_t dn, curl_off_t ut, curl_off_t un)
@@ -117,6 +126,8 @@ static size_t on_data(char *ptr, size_t size, size_t nmemb, void *ud)
         return 0; /* aborts the transfer */
     }
     sb_append(&x->body, ptr, n);
+    if (progress_fn)
+        progress_fn(x->body.len, progress_ud);
     return n;
 }
 
@@ -204,6 +215,8 @@ int net_get(const char *url, size_t max_bytes, int timeout_s, int kind_image, ht
         /* A stale reused connection is the usual cause: retry once, fresh. */
         sb_free(&x.body);
         x.charset[0] = 0;
+        if (progress_fn)
+            progress_fn(0, progress_ud);
         curl_easy_setopt(curl, CURLOPT_FRESH_CONNECT, 1L);
         curl_easy_setopt(curl, CURLOPT_TIMEOUT, (long)(timeout_s / 2 > 10 ? timeout_s / 2 : 10));
         rc = curl_easy_perform(curl);
