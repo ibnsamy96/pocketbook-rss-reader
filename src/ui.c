@@ -69,12 +69,18 @@ int draw_header_buttons(const char *title, int with_back, const char *end_text, 
     gfx_fill(0, 0, ui_W, h, GFX_WHITE);
     int start_w = 0;
     if (with_back) {
-        char label[64];
-        snprintf(label, sizeof(label), "%s %s", i18n_rtl() ? "\xE2\x80\xBA" : "\xE2\x80\xB9", tr(S_BACK));
-        start_w = text_width(label, FS.button, TFONT_BOLD) + 2 * m;
+        /* A drawn chevron pointing to the start edge, then the word: text
+         * arrows would be reordered by the bidi algorithm in Arabic. */
+        const char *label = tr(S_BACK);
+        int is = px(30), gap = px(10);
+        start_w = is + gap + text_width(label, FS.button, TFONT_BOLD) + 2 * m;
         int bx = mx(0, start_w);
-        text_draw_simple(label, FS.button, TFONT_BOLD, bx + m, (h - text_line_height(FS.button)) / 2,
-                         start_w - 2 * m, 1, TALIGN_CENTER, GFX_BLACK);
+        int lh = text_line_height(FS.button);
+        int ix = mx(m, is), iy = (h - is) / 2;
+        icon_draw(i18n_rtl() ? ICON_CHEVRON_RIGHT : ICON_CHEVRON_LEFT, ix, iy, is, GFX_BLACK);
+        int tw = start_w - 2 * m - is - gap;
+        text_draw_simple(label, FS.button, TFONT_BOLD, mx(m + is + gap, tw), (h - lh) / 2, tw + px(4), 1,
+                         align_start(), GFX_BLACK);
         hit_add(bx, 0, start_w, h, ACT_BACK, 0);
     }
     /* Buttons at the end side, the first one outermost: an icon, with a

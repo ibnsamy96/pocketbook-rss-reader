@@ -52,6 +52,29 @@ void icon_draw(icon_t icon, int x, int y, int s, uint8_t c)
         gfx_circle(x + s * 26 / 100, y + s * 50 / 100, s * 14 / 100, 0, c);
         gfx_circle(x + s * 74 / 100, y + s * 80 / 100, s * 14 / 100, 0, c);
         break;
+    case ICON_CHEVRON_LEFT:
+        gfx_line(P(66, 14), P(30, 50), t + t / 2, c);
+        gfx_line(P(30, 50), P(66, 86), t + t / 2, c);
+        break;
+    case ICON_CHEVRON_RIGHT:
+        gfx_line(P(34, 14), P(70, 50), t + t / 2, c);
+        gfx_line(P(70, 50), P(34, 86), t + t / 2, c);
+        break;
+    case ICON_FILTER:
+    case ICON_FILTER_ON:
+        /* A funnel: wide top, narrowing to a short stem. */
+        if (icon == ICON_FILTER_ON) {
+            gfx_triangle(P(8, 14), P(92, 14), P(50, 58), c);
+            gfx_fill(x + s * 41 / 100, y + s * 50 / 100, s * 18 / 100 + 1, s * 38 / 100, c);
+        } else {
+            gfx_line(P(8, 14), P(92, 14), t, c);
+            gfx_line(P(8, 14), P(41, 52), t, c);
+            gfx_line(P(92, 14), P(59, 52), t, c);
+            gfx_line(P(41, 52), P(41, 88), t, c);
+            gfx_line(P(59, 52), P(59, 76), t, c);
+            gfx_line(P(41, 88), P(59, 76), t, c);
+        }
+        break;
     }
 #undef P
 }

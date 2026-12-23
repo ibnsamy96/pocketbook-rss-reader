@@ -14,6 +14,10 @@ typedef enum {
     ICON_DASH,      /* skipped */
     ICON_SEARCH,
     ICON_SHARE,
+    ICON_CHEVRON_LEFT,  /* points left: Back in English */
+    ICON_CHEVRON_RIGHT, /* points right: Back in Arabic */
+    ICON_FILTER,        /* funnel outline */
+    ICON_FILTER_ON,     /* filled funnel: filters are active */
 } icon_t;
 
 /* Draws icon inside the square at x, y with side s. */
