@@ -124,6 +124,8 @@ typedef struct {
 } header_btn_t;
 /* Header with up to a few icon buttons at the end side (btns[0] outermost). */
 int draw_header_buttons(const char *title, int with_back, const char *end_text, const header_btn_t *btns, int nbtns);
+/* A drawn "go on" chevron (points to the end side), at logical x lx. */
+void draw_chevron_forward(int lx, int y, int size, uint8_t color);
 int draw_header_button(const char *title, int with_back, const char *end_text, int icon, const char *btn_label,
                        action_t btn_action);
 /* One article in the list style: thumbnail, title, source and date, summary.

@@ -118,7 +118,6 @@ static void draw(void)
         draw_centered_text(tr(S_NO_SOURCES), list_y, list_h, FS.summary + px(4), GFX_DARK);
     }
 
-    const char *chev = i18n_rtl() ? "\xE2\x80\xB9" : "\xE2\x80\xBA";
     int chev_w = px(40);
     for (int k = 0; k < per_page; k++) {
         int i = page * per_page + k;
@@ -151,9 +150,8 @@ static void draw(void)
                       i18n_rtl() ? TDIR_RTL : TDIR_LTR);
 
         if (!deleting) {
-            int ch = text_line_height(FS.title_list);
-            text_draw_simple(chev, FS.title_list, TFONT_BOLD, mx(ui_W - m - chev_w, chev_w), y + (row_h - ch) / 2,
-                             chev_w, 1, align_end(), GFX_GRAY);
+            int cs = px(26);
+            draw_chevron_forward(ui_W - m - cs, y + (row_h - cs) / 2, cs, GFX_GRAY);
         }
         if (k < per_page - 1 && i + 1 < n)
             gfx_hline(m, y + row_h - 1, ui_W - 2 * m, px(2), GFX_LIGHT);

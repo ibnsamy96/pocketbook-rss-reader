@@ -136,10 +136,11 @@ static void draw(void)
     int lw = text_width(tr(S_PDF_FONT), FS.button, TFONT_BOLD);
     text_draw_simple(tr(S_PDF_FONT), FS.button, TFONT_BOLD, mx(m + px(28), lw), y + (fh - lh) / 2, lw, 1,
                      align_start(), GFX_BLACK);
-    int vx = m + px(28) + lw + px(30), vw = m + fw - px(28) - vx;
-    char val[256];
-    snprintf(val, sizeof(val), i18n_rtl() ? "\xE2\x80\xB9  %s" : "%s  \xE2\x80\xBA", font_name());
-    text_draw_simple(val, FS.button, TFONT_REGULAR, mx(vx, vw), y + (fh - lh) / 2, vw, 1, align_end(), GFX_BLACK);
+    int cs = px(26);
+    int vx = m + px(28) + lw + px(30), vw = m + fw - px(28) - cs - px(18) - vx;
+    text_draw_simple(font_name(), FS.button, TFONT_REGULAR, mx(vx, vw), y + (fh - lh) / 2, vw, 1, align_end(),
+                     GFX_BLACK);
+    draw_chevron_forward(m + fw - px(28) - cs, y + (fh - cs) / 2, cs, GFX_BLACK);
     hit_add(m, y, fw, fh, ACT_PDF_FONT, 0);
     y += fh + px(26);
 

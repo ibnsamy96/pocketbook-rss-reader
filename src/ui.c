@@ -138,6 +138,11 @@ int draw_header_buttons(const char *title, int with_back, const char *end_text, 
     return h;
 }
 
+void draw_chevron_forward(int lx, int y, int size, uint8_t color)
+{
+    icon_draw(i18n_rtl() ? ICON_CHEVRON_LEFT : ICON_CHEVRON_RIGHT, mx(lx, size), y, size, color);
+}
+
 int draw_header_button(const char *title, int with_back, const char *end_text, int icon, const char *btn_label,
                        action_t btn_action)
 {

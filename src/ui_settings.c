@@ -39,10 +39,8 @@ static void draw(void)
         int fx = mx(m, w);
         gfx_frame(fx, y, w, bh, px(3), GFX_BLACK);
         int lh2 = text_line_height(FS.button);
-        const char *chev = i18n_rtl() ? "\xE2\x80\xB9" : "\xE2\x80\xBA";
-        int cw = px(60);
-        text_draw_simple(chev, FS.header, TFONT_BOLD, mx(m + w - cw - px(16), cw),
-                         y + (bh - text_line_height(FS.header)) / 2, cw, 1, TALIGN_CENTER, GFX_BLACK);
+        int cw = px(60), cs = px(30);
+        draw_chevron_forward(m + w - px(16) - (cw + cs) / 2, y + (bh - cs) / 2, cs, GFX_BLACK);
         text_draw_simple(fam, FS.button, TFONT_REGULAR, mx(m + px(24), w - cw - px(64)), y + (bh - lh2) / 2,
                          w - cw - px(64), 1, align_start(), GFX_BLACK);
         hit_add(fx, y, w, bh, ACT_FONTS, 0);
