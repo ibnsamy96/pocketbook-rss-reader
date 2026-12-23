@@ -228,17 +228,36 @@ void format_date(int64_t t, char *buf, int n)
         snprintf(buf, (size_t)n, "%d %s %d", tm.tm_mday, tr_month(tm.tm_mon), tm.tm_year + 1900);
 }
 
-void format_meta(const char *source, int64_t t, int rtl, char *buf, int n)
+/* "4 min", with the Arabic number forms. */
+void format_minutes(int minutes, char *buf, int n)
+{
+    if (i18n_rtl() && minutes == 1)
+        snprintf(buf, (size_t)n, "%s", tr(S_MIN_ONE));
+    else if (i18n_rtl() && minutes == 2)
+        snprintf(buf, (size_t)n, "%s", tr(S_MIN_TWO));
+    else
+        snprintf(buf, (size_t)n, tr(i18n_rtl() && minutes <= 10 ? S_MIN_FEW : S_MIN_SHORT), minutes);
+}
+
+void format_words(int words, char *buf, int n)
+{
+    int few = i18n_rtl() && words % 100 >= 3 && words % 100 <= 10;
+    snprintf(buf, (size_t)n, tr(few ? S_WORDS_FEW : S_WORDS_N), words);
+}
+
+void format_meta(const char *source, int64_t t, int rtl, const char *extra, char *buf, int n)
 {
     char date[64];
     format_date(t, date, sizeof(date));
-    if (!date[0]) {
-        snprintf(buf, (size_t)n, "%s", source);
-        return;
-    }
-    /* RLM/LRM closes the source name; RLE/LRE ... PDF keeps the date whole. */
-    snprintf(buf, (size_t)n, "%s%s  \xC2\xB7  %s%s\xE2\x80\xAC", source, rtl ? "\xE2\x80\x8F" : "\xE2\x80\x8E",
-             i18n_rtl() ? "\xE2\x80\xAB" : "\xE2\x80\xAA", date);
+    /* RLM/LRM closes the source name; RLE/LRE ... PDF keeps each part in the
+     * interface's direction. */
+    const char *close = rtl ? "\xE2\x80\x8F" : "\xE2\x80\x8E";
+    const char *embed = i18n_rtl() ? "\xE2\x80\xAB" : "\xE2\x80\xAA";
+    int k = snprintf(buf, (size_t)n, "%s%s", source, close);
+    if (date[0] && k < n)
+        k += snprintf(buf + k, (size_t)(n - k), "  \xC2\xB7  %s%s\xE2\x80\xAC%s", embed, date, close);
+    if (extra && *extra && k < n)
+        snprintf(buf + k, (size_t)(n - k), "  \xC2\xB7  %s%s\xE2\x80\xAC", embed, extra);
 }
 
 int article_rows_per_page(int list_h)
@@ -284,7 +303,9 @@ void draw_article_row(int idx, int y, int h, action_t action, int param, int che
     cy += px(6);
 
     char meta[512];
-    format_meta(art->source_name, art->date ? art->date : art->fetched, rtl, meta, sizeof(meta));
+    char mins[32];
+    format_minutes(reading_minutes(store_article_words(idx)), mins, sizeof(mins));
+    format_meta(art->source_name, art->date ? art->date : art->fetched, rtl, mins, meta, sizeof(meta));
     int mtx = mx(tx, tw), mtw = tw;
     if (art->read) {
         int is = text_line_height(FS.meta) * 8 / 10, ig = px(12);

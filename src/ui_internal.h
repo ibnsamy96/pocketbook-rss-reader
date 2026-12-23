@@ -141,7 +141,11 @@ void format_date(int64_t t, char *buf, int n);
 /* "Source · date" for an article whose text is rtl or not. The date (in the
  * interface language) is embedded so it never splits inside the other
  * direction. */
-void format_meta(const char *source, int64_t t, int rtl, char *buf, int n);
+/* "source · date · extra": extra (may be NULL) is in the interface language. */
+void format_meta(const char *source, int64_t t, int rtl, const char *extra, char *buf, int n);
+/* "4 min" and "850 words", with the Arabic number forms. */
+void format_minutes(int minutes, char *buf, int n);
+void format_words(int words, char *buf, int n);
 
 /* ---- navigation */
 void ui_goto(screen_id s);

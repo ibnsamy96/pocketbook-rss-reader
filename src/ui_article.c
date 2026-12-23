@@ -4,6 +4,7 @@
 #include "img.h"
 #include "store.h"
 #include "ui_internal.h"
+#include "util.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -151,7 +152,14 @@ static void build(void)
 
     title_l = text_layout(a->title, FS.article_title, TFONT_BOLD, cw, 0, TDIR_AUTO, 100);
     meta_rtl = text_is_rtl(a->title[0] ? a->title : a->source_name);
-    format_meta(a->source_name, a->date ? a->date : a->fetched, meta_rtl, meta, sizeof(meta));
+    char words[48], mins[32], extra[128];
+    int nw = store_article_words(index_);
+    format_words(nw, words, sizeof(words));
+    format_minutes(reading_minutes(nw), mins, sizeof(mins));
+    snprintf(extra, sizeof(extra), "%s  \xC2\xB7  ", words);
+    size_t el = strlen(extra);
+    snprintf(extra + el, sizeof(extra) - el, tr(S_READ_TIME), mins);
+    format_meta(a->source_name, a->date ? a->date : a->fetched, meta_rtl, extra, meta, sizeof(meta));
 
     char *body = store_load_body(a->id);
     if (body)

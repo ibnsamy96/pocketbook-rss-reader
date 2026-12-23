@@ -203,6 +203,13 @@ typedef enum {
     S_DEL_WITH,
     S_DEL_KEEP,
     S_DEL_KEEP_Q,
+    S_WORDS_N,
+    S_WORDS_FEW,
+    S_MIN_SHORT,
+    S_MIN_ONE,
+    S_MIN_TWO,
+    S_MIN_FEW,
+    S_READ_TIME,
     S_COUNT
 } str_id;
 
