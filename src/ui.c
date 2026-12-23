@@ -90,7 +90,7 @@ int draw_header_buttons(const char *title, int with_back, const char *end_text, 
         const header_btn_t *hb = &btns[b];
         if (hb->icon < 0)
             continue;
-        int is = px(52), gap = px(14), pad = b == 0 ? m : m / 2;
+        int is = hb->icon == ICON_CROSS ? px(34) : px(52), gap = px(14), pad = b == 0 ? m : m / 2;
         const char *lab = hb->label;
         int lw = lab && *lab ? text_width(lab, FS.button, TFONT_BOLD) + gap : 0;
         int w = is + lw + pad + m / 2;
@@ -501,6 +501,8 @@ void ui_refresh_screen(int full)
         refresh_overlay_draw(); /* the screen below may be changing: not drawn */
     else if (guide_active())
         guide_draw();
+    else if (filters_active())
+        filters_draw();
     else
         screens[ui_current()]->draw();
     if (dlg.type != DLG_NONE)
@@ -615,6 +617,10 @@ static void dispatch(action_t a, int param)
         refresh_overlay_action(a);
         return;
     }
+    if (filters_active() && a != ACT_DIALOG_OK && a != ACT_DIALOG_CANCEL) {
+        filters_action(a, param);
+        return;
+    }
     switch (a) {
     case ACT_DIALOG_OK:
         dialog_close(1);
@@ -686,6 +692,10 @@ void ui_key(ui_key_t key)
     }
     if (refresh_overlay_active() && (key == UIK_BACK || key == UIK_MENU)) {
         refresh_overlay_back();
+        return;
+    }
+    if (filters_active() && (key == UIK_BACK || key == UIK_MENU)) {
+        filters_close(); /* drops the choices not applied */
         return;
     }
     if (ui_current() == SCR_SOURCES && sources_deleting() && (key == UIK_BACK || key == UIK_MENU)) {

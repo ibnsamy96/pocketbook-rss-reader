@@ -215,6 +215,90 @@ static void clear_ignored(void)
     s_nignored = 0;
 }
 
+/* ------------------------------------------------------------ filters */
+
+static int s_filter_read;
+static char **s_filter_src;
+static int s_nfilter_src;
+
+static void filter_clear_sources(void)
+{
+    for (int i = 0; i < s_nfilter_src; i++)
+        free(s_filter_src[i]);
+    free(s_filter_src);
+    s_filter_src = NULL;
+    s_nfilter_src = 0;
+}
+
+int store_filter_read(void) { return s_filter_read; }
+int store_filter_source_count(void) { return s_nfilter_src; }
+const char *store_filter_source(int i) { return i >= 0 && i < s_nfilter_src ? s_filter_src[i] : NULL; }
+int store_filter_active(void) { return s_filter_read != FILTER_READ_ALL || s_nfilter_src > 0; }
+
+int store_filter_has_source(const char *url)
+{
+    for (int i = 0; url && i < s_nfilter_src; i++)
+        if (strcmp(s_filter_src[i], url) == 0)
+            return 1;
+    return 0;
+}
+
+void store_set_filter(int read, const char *const *urls, int n)
+{
+    s_filter_read = read >= FILTER_READ_ALL && read <= FILTER_READ_READ ? read : FILTER_READ_ALL;
+    char **copy = n > 0 ? calloc((size_t)n, sizeof(char *)) : NULL;
+    int k = 0;
+    for (int i = 0; copy && i < n; i++) {
+        if (!urls[i] || !*urls[i])
+            continue;
+        int dup = 0;
+        for (int j = 0; j < k && !dup; j++)
+            dup = strcmp(copy[j], urls[i]) == 0;
+        if (!dup)
+            copy[k++] = xstrdup(urls[i]);
+    }
+    filter_clear_sources();
+    s_filter_src = copy;
+    s_nfilter_src = k;
+    if (!k) {
+        free(copy);
+        s_filter_src = NULL;
+    }
+}
+
+static int find_source(const char *url);
+
+int store_filter_prune(void)
+{
+    int changed = 0, j = 0;
+    for (int i = 0; i < s_nfilter_src; i++) {
+        const char *u = s_filter_src[i];
+        int used = find_source(u) >= 0;
+        for (int k = 0; !used && k < s_narticles; k++)
+            used = strcmp(s_articles[k].source_url, u) == 0;
+        if (used) {
+            s_filter_src[j++] = s_filter_src[i];
+        } else {
+            free(s_filter_src[i]);
+            changed = 1;
+        }
+    }
+    s_nfilter_src = j;
+    return changed;
+}
+
+int store_article_matches(int i)
+{
+    if (i < 0 || i >= s_narticles)
+        return 0;
+    const article_t *a = &s_articles[i];
+    if (s_filter_read == FILTER_READ_UNREAD && a->read)
+        return 0;
+    if (s_filter_read == FILTER_READ_READ && !a->read)
+        return 0;
+    return s_nfilter_src == 0 || store_filter_has_source(a->source_url);
+}
+
 static void load_settings(void)
 {
     cJSON *root = load_json("settings.json");
@@ -248,6 +332,18 @@ static void load_settings(void)
         const cJSON *pf = cJSON_GetObjectItemCaseSensitive(pdf, "font");
         if (cJSON_IsObject(pf))
             store_set_pdf_font(jstr(pf, "family"), jstr(pf, "regular"), jstr(pf, "bold"));
+    }
+    const cJSON *flt = cJSON_GetObjectItemCaseSensitive(root, "filter");
+    if (cJSON_IsObject(flt)) {
+        const char *urls[256];
+        int n = 0;
+        const cJSON *fu;
+        cJSON_ArrayForEach(fu, cJSON_GetObjectItemCaseSensitive(flt, "sources"))
+        {
+            if (cJSON_IsString(fu) && n < 256)
+                urls[n++] = fu->valuestring;
+        }
+        store_set_filter((int)jint(flt, "read"), urls, n);
     }
     const cJSON *ign = cJSON_GetObjectItemCaseSensitive(root, "ignored");
     const cJSON *it;
@@ -290,6 +386,13 @@ int store_save_settings(void)
         cJSON_AddStringToObject(pf, "regular", s_pdf_regular ? s_pdf_regular : "");
         if (s_pdf_bold)
             cJSON_AddStringToObject(pf, "bold", s_pdf_bold);
+    }
+    if (store_filter_active()) {
+        cJSON *flt = cJSON_AddObjectToObject(root, "filter");
+        cJSON_AddNumberToObject(flt, "read", s_filter_read);
+        cJSON *fs = cJSON_AddArrayToObject(flt, "sources");
+        for (int i = 0; i < s_nfilter_src; i++)
+            cJSON_AddItemToArray(fs, cJSON_CreateString(s_filter_src[i]));
     }
     cJSON *ign = cJSON_AddArrayToObject(root, "ignored");
     for (int i = 0; i < s_nignored; i++)
@@ -1220,6 +1323,8 @@ int store_init(const char *dir)
     load_index();
     load_tombs();
     prune_tombs();
+    if (store_filter_prune())
+        store_save_settings();
     store_apply_library_visibility(); /* also moves files of older versions */
     return 0;
 }
@@ -1255,6 +1360,8 @@ void store_shutdown(void)
     s_lang = LANG_EN;
     s_library_visible = 0;
     s_last_version[0] = 0;
+    s_filter_read = FILTER_READ_ALL;
+    filter_clear_sources();
 }
 
 const char *store_dir(void) { return data_dir; }

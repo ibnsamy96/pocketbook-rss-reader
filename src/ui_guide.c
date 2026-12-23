@@ -26,7 +26,7 @@ typedef struct {
     str_id text;
 } callout_t;
 
-#define MAX_CALLOUTS 4
+#define MAX_CALLOUTS 5
 #define FADE_KEEP 80 /* contrast left on the faded screen, of 256 */
 
 typedef struct {
@@ -45,10 +45,11 @@ static const step_t step_list = {SCR_LIST, S_GUIDE_T_LIST,
                                  2, 58, 0, S_GUIDE_ROW};
 static const step_t step_tools = {SCR_LIST, S_GUIDE_T_TOOLS,
                                   {{ACT_SEARCH, ACT_NONE, BAND_BELOW, S_GUIDE_SEARCH},
+                                   {ACT_FILTERS, ACT_NONE, BAND_BELOW, S_GUIDE_FILTER},
                                    {ACT_REFRESH, ACT_NONE, BAND_ABOVE, S_GUIDE_REFRESH},
                                    {ACT_SELECT_MODE, ACT_NONE, BAND_ABOVE, S_GUIDE_SELECT},
                                    {ACT_SETTINGS, ACT_NONE, BAND_ABOVE, S_GUIDE_SETTINGS}},
-                                  4, 46, 0, S_GUIDE_ROW};
+                                  5, 46, 0, S_GUIDE_ROW};
 static const step_t step_article = {SCR_ARTICLE, S_GUIDE_T_ARTICLE,
                                     {{ACT_BACK, ACT_NONE, BAND_BELOW, S_GUIDE_BACK},
                                      {ACT_SHARE, ACT_NONE, BAND_BELOW, S_GUIDE_SHARE},

@@ -290,6 +290,48 @@ static void run(lang_t lang)
     store_set_read(find_article(0), 0);
     store_save_index();
 
+    /* Filters: open from the header, choose Unread + one source, apply. */
+    {
+        int fx, fy, fw, fh;
+        ui_open_screen(SCR_LIST);
+        if (hit_rect(ACT_FILTERS, &fx, &fy, &fw, &fh) == 0)
+            ui_tap(fx + fw / 2, fy + fh / 2);
+        if (!filters_active())
+            fprintf(stderr, "filter-check: FAIL panel did not open\n");
+        shot("filters_panel");
+        const char *src0 = store_source(0)->url;
+        int expect = 0;
+        for (int i = 0; i < store_article_count(); i++)
+            expect += !store_article(i)->read && strcmp(store_article(i)->source_url, src0) == 0;
+        filters_action(ACT_FILTER_READ, FILTER_READ_UNREAD);
+        filters_action(ACT_FILTER_SRC, 0);
+        shot("filters_choosing");
+        ui_key(UIK_BACK); /* closes without applying */
+        if (filters_active() || store_filter_active())
+            fprintf(stderr, "filter-check: FAIL Back applied the filters\n");
+        screen_list.action(ACT_FILTERS, 0);
+        filters_action(ACT_FILTER_READ, FILTER_READ_UNREAD);
+        filters_action(ACT_FILTER_SRC, 0);
+        filters_action(ACT_FILTER_APPLY, 0);
+        if (filters_active() || store_filter_read() != FILTER_READ_UNREAD || store_filter_source_count() != 1)
+            fprintf(stderr, "filter-check: FAIL apply\n");
+        shot("list_filtered");
+        int shown = 0;
+        for (int i = 0; i < store_article_count(); i++)
+            shown += store_article_matches(i);
+        if (shown != expect)
+            fprintf(stderr, "filter-check: FAIL %d shown, %d expected\n", shown, expect);
+        /* Read only + that source: nothing read there yet. */
+        screen_list.action(ACT_FILTERS, 0);
+        filters_action(ACT_FILTER_READ, FILTER_READ_READ);
+        filters_action(ACT_FILTER_APPLY, 0);
+        shot("list_filtered_empty");
+        if (hit_rect(ACT_FILTER_CLEAR, &fx, &fy, &fw, &fh) == 0)
+            ui_tap(fx + fw / 2, fy + fh / 2);
+        if (store_filter_active())
+            fprintf(stderr, "filter-check: FAIL reset\n");
+    }
+
     ui_open_screen(SCR_SETTINGS);
     shot("settings");
     /* Guide from Settings → How to use: four steps, then back to Settings. */

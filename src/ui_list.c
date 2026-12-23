@@ -1,4 +1,5 @@
-/* Main screen: all articles, newest first, one page at a time. */
+/* Main screen: the articles that pass the filters, newest first, one page
+ * at a time. */
 #include "icons.h"
 #include "store.h"
 #include "ui_internal.h"
@@ -9,6 +10,26 @@
 
 static int page;
 static int per_page = 4;
+
+/* Store indices of the articles shown (those passing the filters). */
+static int *view;
+static int nview, capview;
+
+static void rebuild_view(void)
+{
+    int n = store_article_count();
+    if (n > capview) {
+        int *nv = realloc(view, sizeof(int) * (size_t)n);
+        if (!nv)
+            return;
+        view = nv;
+        capview = n;
+    }
+    nview = 0;
+    for (int i = 0; i < n; i++)
+        if (store_article_matches(i))
+            view[nview++] = i;
+}
 
 /* Select mode: a tick per article (by index; the list cannot change while
  * selecting, because Refresh is hidden). */
@@ -22,6 +43,15 @@ static int sel_count(void)
     for (int i = 0; i < sel_n; i++)
         c += sel[i];
     return c;
+}
+
+/* Every shown article is ticked. */
+static int sel_all_shown(void)
+{
+    for (int k = 0; k < nview; k++)
+        if (view[k] >= sel_n || !sel[view[k]])
+            return 0;
+    return nview > 0;
 }
 
 static void select_begin(void)
@@ -48,7 +78,7 @@ void list_select_cancel(void)
     ui_refresh_screen(1);
 }
 
-static int all_h(void) { return selecting && store_article_count() ? px(96) : 0; }
+static int all_h(void) { return selecting && nview ? px(96) : 0; }
 
 static void layout(int *list_y, int *list_h, int *item_h, int *pager_y, int *pager_h, int *bar_y, int *bar_h)
 {
@@ -62,18 +92,43 @@ static void layout(int *list_y, int *list_h, int *item_h, int *pager_y, int *pag
     *item_h = *list_h / per_page;
 }
 
-static int pages(void)
-{
-    int n = store_article_count();
-    return n ? (n + per_page - 1) / per_page : 1;
-}
+static int pages(void) { return nview ? (nview + per_page - 1) / per_page : 1; }
 
-int list_page_of(int index) { return per_page > 0 ? index / per_page : 0; }
+int list_page_of(int index)
+{
+    for (int k = 0; k < nview; k++)
+        if (view[k] == index)
+            return per_page > 0 ? k / per_page : 0;
+    return 0;
+}
 
 void list_reset(void) { page = 0; }
 
+void list_filters_changed(void)
+{
+    page = 0;
+    rebuild_view();
+}
+
+void list_draw_header(void)
+{
+    char count[64] = "";
+    int total = store_article_count();
+    if (store_filter_active())
+        snprintf(count, sizeof(count), tr(S_ARTICLES_FILTERED), nview, total);
+    else if (total)
+        snprintf(count, sizeof(count), tr(S_ARTICLES_COUNT), total);
+    header_btn_t b[3] = {{ICON_SEARCH, NULL, ACT_SEARCH, 0},
+                         {store_filter_active() ? ICON_FILTER_ON : ICON_FILTER, NULL, ACT_FILTERS, 0},
+                         {ICON_CROSS, NULL, ACT_FILTER_CLEAR, 0}};
+    draw_header_buttons(tr(S_APP_TITLE), 0, count, b, store_filter_active() ? 3 : 2);
+}
+
 static void enter(void)
 {
+    if (store_filter_prune())
+        store_save_settings();
+    rebuild_view();
     int a, b, c, d, e, f, g;
     layout(&a, &b, &c, &d, &e, &f, &g);
     if (page >= pages())
@@ -101,19 +156,20 @@ static void draw_toolbar(int y, int h)
 static void draw(void)
 {
     int list_y, list_h, item_h, pager_y, pager_h, bar_y, bar_h;
+    rebuild_view();
     layout(&list_y, &list_h, &item_h, &pager_y, &pager_h, &bar_y, &bar_h);
     if (page >= pages())
         page = pages() - 1;
 
-    int n = store_article_count();
+    int n = nview;
     char count[64] = "";
     if (selecting) {
         snprintf(count, sizeof(count), tr(S_SELECTED_N), sel_count());
         draw_header(tr(S_SELECT_ARTICLES), 0, count);
         if (n) {
-            /* "Select all" row, as in Manage sources. */
+            /* "Select all" row, as in Manage sources: the shown articles. */
             const int m = px(40), box = px(56), ay = px(116), ah = all_h();
-            draw_checkbox(mx(m, box), ay + (ah - box) / 2, box, sel_count() == n);
+            draw_checkbox(mx(m, box), ay + (ah - box) / 2, box, sel_all_shown());
             int lw = ui_W - 2 * m - box - px(28);
             text_draw_simple(tr(S_SELECT_ALL), FS.label + px(2), TFONT_BOLD, mx(m + box + px(28), lw),
                              ay + (ah - text_line_height(FS.label + px(2))) / 2, lw, 1, align_start(), GFX_BLACK);
@@ -121,25 +177,30 @@ static void draw(void)
             gfx_hline(m, list_y - px(2), ui_W - 2 * m, px(2), GFX_GRAY);
         }
     } else {
-        if (n)
-            snprintf(count, sizeof(count), tr(S_ARTICLES_COUNT), n);
-        draw_header_button(tr(S_APP_TITLE), 0, count, ICON_SEARCH, NULL, ACT_SEARCH);
+        list_draw_header();
     }
 
-    if (n == 0) {
+    if (n == 0 && store_article_count() > 0) {
+        /* Nothing passes the filters. */
+        int bw = px(460), bh = px(104), th = text_line_height(FS.summary + px(4));
+        int ty = list_y + list_h / 2 - th - px(40);
+        draw_centered_text(tr(S_FILTER_NONE), ty, th, FS.summary + px(4), GFX_DARK);
+        draw_button((ui_W - bw) / 2, ty + th + px(40), bw, bh, tr(S_FILTER_CLEAR), BTN_OUTLINE, ACT_FILTER_CLEAR, 0);
+    } else if (n == 0) {
         draw_centered_text(tr(S_EMPTY_LIST), list_y, list_h, FS.summary + px(4), GFX_DARK);
     } else {
         const int m = px(40);
         for (int k = 0; k < per_page; k++) {
-            int idx = page * per_page + k;
-            if (idx >= n)
+            int pos = page * per_page + k;
+            if (pos >= n)
                 break;
+            int idx = view[pos];
             int y = list_y + k * item_h;
             if (selecting)
                 draw_article_row(idx, y, item_h, ACT_TOGGLE, idx, idx < sel_n && sel[idx]);
             else
                 draw_article_row(idx, y, item_h, ACT_OPEN_ARTICLE, idx, -1);
-            if (k < per_page - 1 && idx + 1 < n)
+            if (k < per_page - 1 && pos + 1 < n)
                 gfx_hline(m, y + item_h - 1, ui_W - 2 * m, px(2), GFX_LIGHT);
         }
     }
@@ -163,6 +224,7 @@ static void on_delete(int yes, void *ud)
         free(ids[i]);
     free(ids);
     select_end();
+    rebuild_view();
     if (page >= pages())
         page = pages() - 1;
 }
@@ -174,6 +236,7 @@ static void mark_selected(int read)
             store_set_read(i, read);
     store_save_index();
     memset(sel, 0, (size_t)sel_n);
+    rebuild_view(); /* with a read filter, marked articles leave the list */
     ui_refresh_screen(0);
 }
 
@@ -187,7 +250,7 @@ static void action(action_t a, int param)
         ui_do_refresh();
         break;
     case ACT_SELECT_MODE:
-        if (store_article_count() == 0)
+        if (nview == 0)
             break;
         select_begin();
         ui_refresh_screen(1);
@@ -202,8 +265,11 @@ static void action(action_t a, int param)
         }
         break;
     case ACT_SELECT_ALL: {
-        int all = sel_count() == sel_n;
-        memset(sel, all ? 0 : 1, (size_t)sel_n);
+        int all = sel_all_shown();
+        memset(sel, 0, (size_t)sel_n);
+        for (int k = 0; !all && k < nview; k++)
+            if (view[k] < sel_n)
+                sel[view[k]] = 1;
         ui_refresh_screen(0);
         break;
     }
@@ -230,6 +296,12 @@ static void action(action_t a, int param)
     case ACT_SEARCH:
         search_start();
         break;
+    case ACT_FILTERS:
+        filters_open();
+        break;
+    case ACT_FILTER_CLEAR:
+        filters_clear();
+        break;
     default:
         break;
     }
@@ -237,6 +309,7 @@ static void action(action_t a, int param)
 
 static void page_turn(int delta)
 {
+    rebuild_view();
     int p = page + delta;
     if (p < 0 || p >= pages())
         return;

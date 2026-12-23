@@ -742,6 +742,48 @@ static void test_words_keep(const char *dir)
     store_shutdown();
 }
 
+/* Filters: matching, and saved across a restart. */
+static void test_filters(const char *dir)
+{
+    CHECK(store_init(dir) == 0);
+    CHECK(!store_filter_active());
+    store_add_source("A", "https://a.com/rss", 0);
+    store_add_source("B", "https://b.com/rss", 0);
+    article_t a1 = mk("f1", "https://a.com/rss", 100), a2 = mk("f2", "https://a.com/rss", 200),
+              b1 = mk("f3", "https://b.com/rss", 300);
+    store_add_article(&a1, "x");
+    store_add_article(&a2, "x");
+    store_add_article(&b1, "x");
+    store_set_read(store_find_article(a2.id), 1);
+    store_save_sources();
+    store_save_index();
+    const char *only_a[] = {"https://a.com/rss", "https://a.com/rss"};
+    store_set_filter(FILTER_READ_UNREAD, only_a, 2);
+    CHECK(store_filter_active() && store_filter_source_count() == 1);
+    CHECK(store_article_matches(store_find_article(a1.id)));
+    CHECK(!store_article_matches(store_find_article(a2.id))); /* read */
+    CHECK(!store_article_matches(store_find_article(b1.id))); /* other source */
+    store_save_settings();
+    store_shutdown();
+
+    CHECK(store_init(dir) == 0);
+    CHECK(store_filter_read() == FILTER_READ_UNREAD && store_filter_source_count() == 1 &&
+          strcmp(store_filter_source(0), "https://a.com/rss") == 0);
+    store_set_filter(FILTER_READ_READ, NULL, 0);
+    CHECK(store_article_matches(store_find_article(a2.id)) && !store_article_matches(store_find_article(a1.id)));
+    /* A source that is gone with all its articles leaves the filters. */
+    const char *gone[] = {"https://b.com/rss", "https://gone.example/rss"};
+    store_set_filter(FILTER_READ_ALL, gone, 2);
+    CHECK(store_filter_prune() == 1 && store_filter_source_count() == 1);
+    store_set_filter(FILTER_READ_ALL, NULL, 0);
+    CHECK(!store_filter_active());
+    store_save_settings();
+    store_shutdown();
+    CHECK(store_init(dir) == 0);
+    CHECK(!store_filter_active());
+    store_shutdown();
+}
+
 int main(void)
 {
     char dir[] = "/tmp/pbrss-test-XXXXXX";
@@ -782,6 +824,13 @@ int main(void)
     if (!mkdtemp(dir8))
         return 1;
     test_words_keep(dir8);
+    char dir9[] = "/tmp/pbrss-test-XXXXXX";
+    if (!mkdtemp(dir9))
+        return 1;
+    test_filters(dir9);
+    snprintf(cmd0, sizeof(cmd0), "rm -rf '%s'", dir9);
+    if (system(cmd0)) {
+    }
     snprintf(cmd0, sizeof(cmd0), "rm -rf '%s'", dir8);
     if (system(cmd0)) {
     }

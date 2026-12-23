@@ -106,6 +106,21 @@ src_result store_add_source(const char *name, const char *url, const char *sync_
 /* Removes source i. keep_articles keeps its downloaded articles (marked
  * kept, never pruned) instead of deleting them. */
 void store_remove_source(int i, int keep_articles);
+/* ---- article filters (saved in settings.json) */
+enum { FILTER_READ_ALL, FILTER_READ_UNREAD, FILTER_READ_READ };
+int store_filter_read(void);
+int store_filter_source_count(void); /* 0: every source */
+const char *store_filter_source(int i);
+int store_filter_has_source(const char *url);
+int store_filter_active(void);
+/* Replaces the filters (urls are copied). */
+void store_set_filter(int read, const char *const *urls, int n);
+/* Drops sources that have neither a source entry nor articles any more;
+ * returns 1 if the filters changed. */
+int store_filter_prune(void);
+/* Whether article i passes the filters. */
+int store_article_matches(int i);
+
 /* Words in article i's body; counts (and remembers) it the first time. */
 int store_article_words(int i);
 int store_save_sources(void);

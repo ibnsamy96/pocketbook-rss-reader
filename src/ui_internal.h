@@ -60,6 +60,13 @@ typedef enum {
     ACT_GUIDE_SKIP,
     ACT_REPORT_CLOSE,
     ACT_DELETE_MODE,
+    ACT_FILTERS,
+    ACT_FILTER_CLEAR,
+    ACT_FILTER_READ,
+    ACT_FILTER_ALL_SRC,
+    ACT_FILTER_SRC,
+    ACT_FILTER_RESET,
+    ACT_FILTER_APPLY,
     ACT_DELETE_KEEP,
     ACT_PICK_FONT,       /* param: font family index */
     ACT_RESCAN_FONTS,
@@ -198,6 +205,20 @@ int draw_qr_code(const char *text, int y, int max_side);
 /* Screen-specific entry points. */
 void article_set_index(int index);
 int list_page_of(int article_index);
+/* The home header: title, count, Search, the filter button (filled when
+ * filters are on) and a reset × next to it. */
+void list_draw_header(void);
+/* Applies the stored filters again (after they change). */
+void list_filters_changed(void);
+
+/* ---- filter panel (ui_filters.c): over the list, under its header */
+void filters_open(void);
+void filters_close(void);
+int filters_active(void);
+void filters_draw(void);
+void filters_action(action_t a, int param);
+/* Clears the stored filters and redraws the list. */
+void filters_clear(void);
 void list_reset(void);
 /* Opens the source details screen; index -1 adds a new source. */
 void source_edit_open(int index);
