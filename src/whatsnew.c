@@ -9,6 +9,20 @@
  * short lines written for the reader's owner). scripts/release.sh checks
  * that the version being released is here. */
 const whatsnew_t whatsnew_table[] = {
+    {"1.2.0",
+     "• Filters: tap the funnel at the top of the list to show only unread (or read) articles, "
+     "or only some sources. They are remembered.\n"
+     "• Each article shows its reading time, and the article page its word count.\n"
+     "• Manage sources: tap Delete to pick sources, then delete them with their articles or keep "
+     "the articles.\n"
+     "• In Arabic, the Back arrow and the row arrows point the right way.\n"
+     "• The debug app now tells you where it saved its report and how to send it.",
+     "• التصفية: اضغط على القمع أعلى القائمة لعرض المقالات غير المقروءة (أو المقروءة) فقط، "
+     "أو مصادر معيّنة فقط. ويتذكرها التطبيق.\n"
+     "• يظهر وقت القراءة لكل مقال، وعدد الكلمات في صفحة المقال.\n"
+     "• إدارة المصادر: اضغط حذف لاختيار المصادر، ثم احذفها مع مقالاتها أو أبقِ المقالات.\n"
+     "• في العربية، أصبح سهم الرجوع وأسهم الصفوف في الاتجاه الصحيح.\n"
+     "• يخبرك تطبيق التشخيص الآن بمكان حفظ التقرير وكيفية إرساله."},
     {"1.1.0",
      "• A short guide on first start. See it again in Settings → How to use.\n"
      "• This screen: what's new after each update.\n"
