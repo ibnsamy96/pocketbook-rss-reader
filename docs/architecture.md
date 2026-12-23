@@ -58,7 +58,7 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 | `images/<id>.thumb` | 168×168 grayscale list thumbnail (raw, "PBT1" header) |
 | `images/<id>.rsp` | grayscale article picture (JPEG), at most 960×640 |
 | `images/<id>_<k>.rsp` | grayscale picture k of the text (JPEG), at most 960×1200 |
-| `log.txt` | stderr of the last run |
+| `run.log` | stderr of the last run (copied into the debug report) |
 
 - Bodies and pictures use the made-up extensions `.rsa` and `.rsp`, so the reader's
   Library doesn't list them. With **Show downloaded articles in the Library** on, they are

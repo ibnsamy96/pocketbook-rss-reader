@@ -25,7 +25,7 @@ OUT=$ROOT/RSS-Reader-debug-report_$STAMP.txt
     echo "== run"
     "$APPDIR/rssreader.app" 2>&1
     echo "exit code: $?"
-    echo "== app log"; cat "$APPDIR/rssreader/log.txt" 2>&1
+    echo "== app log"; cat "$APPDIR/rssreader/run.log" 2>&1
 } > "$OUT" 2>&1
 sync
 # Tell the user where the report is: the app's own screen, or, if the app

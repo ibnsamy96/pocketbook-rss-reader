@@ -9,6 +9,10 @@
  * short lines written for the reader's owner). scripts/release.sh checks
  * that the version being released is here. */
 const whatsnew_t whatsnew_table[] = {
+    {"1.2.1",
+     "• The app's log file no longer shows up in the reader's Library. The debug app still puts it "
+     "in its report.",
+     "• لم يعد ملف سجل التطبيق يظهر في مكتبة الجهاز. وما زال تطبيق التشخيص يضعه في تقريره."},
     {"1.2.0",
      "• Filters: tap the funnel at the top of the list to show only unread (or read) articles, "
      "or only some sources. They are remembered.\n"

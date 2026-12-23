@@ -100,7 +100,7 @@ The script copies the files under their asset names into `build-release/assets/`
 - Paths from the manifest are checked by `update_path_ok`. They must be relative,
   with no `..`, and may only be `rssreader.app`, `rssreader-debug.app` or files
   inside `rssreader/`.
-- User data (`settings.json`, `sources.json`, articles, images, `log.txt`) is never
+- User data (`settings.json`, `sources.json`, articles, images, `run.log`) is never
   in the manifest, so an update never touches it.
 
 **The repository must be public.** Release files of a private repository need a

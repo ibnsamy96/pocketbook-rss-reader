@@ -289,9 +289,13 @@ int main(int argc, char **argv)
         InkViewMain(handler);
         return 0;
     }
-    /* Keep a log of the last run next to the data (helps debugging on the device). */
+    /* Keep a log of the last run next to the data (helps debugging on the device).
+     * It is run.log, not .txt, so the reader's library doesn't list it as a book;
+     * rssreader-debug.app copies it into its .txt report. Up to 1.2.0 it was log.txt. */
     char log_path[1100];
     snprintf(log_path, sizeof(log_path), "%s/log.txt", data_dir);
+    remove(log_path);
+    snprintf(log_path, sizeof(log_path), "%s/run.log", data_dir);
     if (freopen(log_path, "w", stderr))
         setvbuf(stderr, NULL, _IOLBF, 0);
     InkViewMain(handler);

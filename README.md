@@ -370,7 +370,9 @@ automatically.
   or the link may be wrong.
 - **"Could not reach the update server"**: check Wi-Fi. Updates come from this project's
   GitHub Releases, which the reader can only download while the repository is public.
-- Each run writes a log to `applications/rssreader/log.txt`. Its first line has the version.
+- Each run writes a log to `applications/rssreader/run.log` (not `.txt`, so it doesn't show up in the
+  reader's library). Its first line has the version. The debug app copies it into its `.txt` report,
+  which you can open and share.
 
 ## Known limitations
 

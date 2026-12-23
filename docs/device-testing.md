@@ -91,16 +91,17 @@
   - the kernel and firmware version files,
   - a listing of the app's files,
   - the libraries the app loads (`LD_TRACE_LOADED_OBJECTS=1`, which shows "not found" ones),
-  - the app's output and `log.txt`.
+  - the app's output and `run.log`.
 
   Then it runs `rssreader.app --report-saved <file>`, which only shows the "Debug report"
   screen: the file name, where it is, how to attach it to a GitHub issue, and a QR code
-  of the new-issue page. That run doesn't touch `log.txt`. If the app can't start at
+  of the new-issue page. That run doesn't touch `run.log`. If the app can't start at
   all (the screen never created `/tmp/rssreader-report-shown`), the script falls back to
   the firmware's `/ebrmain/bin/dialog` when it exists.
   `RSSREADER_DEBUG_ROOT=<folder>` makes the script write to a test folder instead of
   `/mnt/ext1`.
-- The app writes its stderr to `applications/rssreader/log.txt` on every run. Network
+- The app writes its stderr to `applications/rssreader/run.log` on every run (`.log` so the
+  reader's library doesn't list it; versions up to 1.2.0 wrote `log.txt`, which the app now deletes). Network
   errors are logged as `net: <url>: curl <code> ...`. A saved font that can't be loaded
   is logged as well (the app then uses the built-in font).
 - Startup errors (fonts or data folder) are drawn with the firmware font and stay on
