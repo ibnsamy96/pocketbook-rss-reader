@@ -602,7 +602,10 @@ static void dispatch(action_t a, int param)
         dialog_close(0);
         break;
     case ACT_BACK:
-        ui_go_back();
+        if (ui_current() == SCR_SOURCES && sources_deleting())
+            sources_delete_cancel(); /* the header Back leaves delete mode first */
+        else
+            ui_go_back();
         break;
     case ACT_PAGE_PREV:
         if (s->page)
@@ -662,6 +665,10 @@ void ui_key(ui_key_t key)
     }
     if (refresh_overlay_active() && (key == UIK_BACK || key == UIK_MENU)) {
         refresh_overlay_back();
+        return;
+    }
+    if (ui_current() == SCR_SOURCES && sources_deleting() && (key == UIK_BACK || key == UIK_MENU)) {
+        sources_delete_cancel(); /* leaves delete mode, stays on the page */
         return;
     }
     if (ui_current() == SCR_LIST && list_selecting() && (key == UIK_BACK || key == UIK_MENU)) {

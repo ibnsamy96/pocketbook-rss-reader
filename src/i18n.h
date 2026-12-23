@@ -199,6 +199,10 @@ typedef enum {
     S_REPORT_STEPS,
     S_REPORT_SCAN,
     S_REPORT_PRIVACY,
+    S_DELETE_SOURCES,
+    S_DEL_WITH,
+    S_DEL_KEEP,
+    S_DEL_KEEP_Q,
     S_COUNT
 } str_id;
 

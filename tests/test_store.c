@@ -159,7 +159,7 @@ static void test_store(const char *dir)
         if (strcmp(store_source(i)->url, "https://b.com/rss") == 0)
             bi = i;
     CHECK(bi >= 0);
-    store_remove_source(bi);
+    store_remove_source(bi, 0);
     CHECK(store_article_count() == 50);
     CHECK(store_sync_imported(SF, list1, strlen(list1), NULL, NULL) == 3);
     CHECK(store_source_count() == 3);
@@ -208,8 +208,8 @@ static void test_defaults(const char *dir)
     CHECK_STR(store_source(1)->url, "https://feeds.bbci.co.uk/news/rss.xml");
     CHECK(!store_source(0)->sync_url);
     CHECK(store_add_defaults_if_new() == 0); /* already saved */
-    store_remove_source(1);
-    store_remove_source(0);
+    store_remove_source(1, 0);
+    store_remove_source(0, 0);
     CHECK(store_save_sources() == 0);
     store_shutdown();
 
@@ -265,7 +265,7 @@ static void test_manage(const char *dir)
     CHECK(store_merge_sources_json(txt, len, &skipped) == 0); /* all present */
     CHECK(skipped == 3);
     while (store_source_count())
-        store_remove_source(0);
+        store_remove_source(0, 0);
     CHECK(store_merge_sources_json(txt, len, &skipped) == 3);
     CHECK(skipped == 0);
     CHECK(!store_source(0)->sync_url);
@@ -384,7 +384,7 @@ static void test_read_delete(const char *dir)
     CHECK(store_article(0)->read == 1);
     CHECK(store_is_deleted(a2.id) && store_is_deleted(b1.id));
     /* Removing source B forgets its tombstones at the next prune. */
-    store_remove_source(1);
+    store_remove_source(1, 0);
     store_prune(STORE_MAX_PER_SOURCE);
     CHECK(store_is_deleted(a2.id) && !store_is_deleted(b1.id));
     store_shutdown();
@@ -701,6 +701,47 @@ static void test_whatsnew(void)
     CHECK(strlen(small) < sizeof(small));
 }
 
+/* Word counts, and deleting a source while keeping its articles. */
+static void test_words_keep(const char *dir)
+{
+    CHECK(count_words(NULL) == 0 && count_words("") == 0 && count_words("   \n ") == 0);
+    CHECK(count_words("Hello world, again.") == 3);
+    CHECK(count_words("مرحبا بالعالم، مرة أخرى") == 4);
+    CHECK(count_words("BBC عربي 2026 — news") == 4); /* the dash alone is no word */
+    CHECK(count_words("one\n\x1E" "0\ntwo") == 2);    /* picture line skipped */
+    CHECK(count_words("a\xC2\xA0" "b") == 2);         /* no-break space */
+    CHECK(reading_minutes(0) == 1 && reading_minutes(99) == 1 && reading_minutes(300) == 2 &&
+          reading_minutes(1000) == 5);
+
+    CHECK(store_init(dir) == 0);
+    CHECK(store_add_source("A", "https://a.com/rss", 0) == SRC_ADDED);
+    CHECK(store_add_source("B", "https://b.com/rss", 0) == SRC_ADDED);
+    article_t a1 = mk("k1", "https://a.com/rss", 100), b1 = mk("k2", "https://b.com/rss", 200);
+    store_add_article(&a1, "one two three");
+    store_add_article(&b1, "four five");
+    CHECK(store_article_words(store_find_article(a1.id)) == 3);
+    store_remove_source(0, 1); /* A, keep */
+    store_remove_source(0, 0); /* B, delete */
+    store_prune(STORE_MAX_PER_SOURCE);
+    store_save_sources();
+    store_save_index();
+    CHECK(store_source_count() == 0);
+    CHECK(store_find_article(a1.id) >= 0 && store_find_article(b1.id) < 0);
+    store_shutdown();
+    CHECK(store_init(dir) == 0);
+    int i = store_find_article(a1.id);
+    CHECK(i >= 0 && store_article(i)->kept && store_article(i)->words == 3);
+    store_prune(STORE_MAX_PER_SOURCE);
+    CHECK(store_find_article(a1.id) >= 0);
+    char *b = store_load_body(a1.id);
+    CHECK(b && strcmp(b, "one two three") == 0);
+    free(b);
+    char *ids[1] = {a1.id};
+    store_delete_articles(ids, 1);
+    CHECK(store_find_article(a1.id) < 0 && store_load_body(a1.id) == NULL);
+    store_shutdown();
+}
+
 int main(void)
 {
     char dir[] = "/tmp/pbrss-test-XXXXXX";
@@ -737,6 +778,13 @@ int main(void)
     if (!mkdtemp(dir7))
         return 1;
     test_library(dir7);
+    char dir8[] = "/tmp/pbrss-test-XXXXXX";
+    if (!mkdtemp(dir8))
+        return 1;
+    test_words_keep(dir8);
+    snprintf(cmd0, sizeof(cmd0), "rm -rf '%s'", dir8);
+    if (system(cmd0)) {
+    }
     snprintf(cmd0, sizeof(cmd0), "rm -rf '%s'", dir7);
     if (system(cmd0)) {
     }

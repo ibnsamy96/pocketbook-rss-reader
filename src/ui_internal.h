@@ -59,6 +59,8 @@ typedef enum {
     ACT_GUIDE_NEXT,
     ACT_GUIDE_SKIP,
     ACT_REPORT_CLOSE,
+    ACT_DELETE_MODE,
+    ACT_DELETE_KEEP,
     ACT_PICK_FONT,       /* param: font family index */
     ACT_RESCAN_FONTS,
     ACT_FONT_HELP,
@@ -146,6 +148,9 @@ void ui_goto(screen_id s);
 void ui_go_back(void);
 void ui_go_home(void);
 int list_selecting(void);
+/* Manage sources in delete mode (checkboxes shown); cancel leaves it. */
+int sources_deleting(void);
+void sources_delete_cancel(void);
 void list_select_cancel(void);
 /* Goes back n screens with a single redraw. */
 void ui_go_back_n(int n);

@@ -578,13 +578,37 @@ int store_export_sources(const char *path)
     return rc;
 }
 
-void store_remove_source(int i)
+void store_remove_source(int i, int keep_articles)
 {
     if (i < 0 || i >= s_nsources)
         return;
     if (s_sources[i].sync_url)
         add_ignored(s_sources[i].url);
+    if (keep_articles) {
+        for (int k = 0; k < s_narticles; k++)
+            if (strcmp(s_articles[k].source_url, s_sources[i].url) == 0)
+                s_articles[k].kept = 1;
+        free(s_sources[i].name);
+        free(s_sources[i].url);
+        free(s_sources[i].sync_url);
+        memmove(&s_sources[i], &s_sources[i + 1], sizeof(source_t) * (s_nsources - i - 1));
+        s_nsources--;
+        return;
+    }
     remove_source_at(i);
+}
+
+int store_article_words(int i)
+{
+    if (i < 0 || i >= s_narticles)
+        return 0;
+    article_t *a = &s_articles[i];
+    if (a->words < 0) {
+        char *body = store_load_body(a->id);
+        a->words = count_words(body);
+        free(body);
+    }
+    return a->words;
 }
 
 static void load_sources(void)
@@ -843,6 +867,8 @@ static int push_article(const article_t *a)
     d->fetched = a->fetched ? a->fetched : (int64_t)time(NULL);
     d->has_image = a->has_image;
     d->read = a->read;
+    d->kept = a->kept;
+    d->words = a->words;
     return 0;
 }
 
@@ -852,6 +878,7 @@ int store_add_article(const article_t *a, const char *body)
         return 1;
     if (push_article(a))
         return -1;
+    s_articles[s_narticles - 1].words = body ? count_words(body) : 0;
     if (body) {
         char path[1024];
         body_path(path, sizeof(path), a->id);
@@ -1004,6 +1031,9 @@ static void load_index(void)
         a.fetched = jint(it, "fetched");
         a.has_image = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(it, "has_image"));
         a.read = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(it, "read"));
+        a.kept = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(it, "kept"));
+        const cJSON *w = cJSON_GetObjectItemCaseSensitive(it, "words");
+        a.words = cJSON_IsNumber(w) ? (int)w->valuedouble : -1;
         if (!a.source_url)
             continue;
         push_article(&a);
@@ -1033,6 +1063,10 @@ int store_save_index(void)
             cJSON_AddTrueToObject(o, "has_image");
         if (a->read)
             cJSON_AddTrueToObject(o, "read");
+        if (a->kept)
+            cJSON_AddTrueToObject(o, "kept");
+        if (a->words >= 0)
+            cJSON_AddNumberToObject(o, "words", a->words);
         cJSON_AddItemToArray(arr, o);
     }
     int rc = save_json("articles/index.json", root);
@@ -1098,6 +1132,10 @@ void store_prune(int max_per_source)
     int j = 0;
     for (int i = 0; i < s_narticles; i++) {
         int src = find_source(s_articles[i].source_url);
+        if (s_articles[i].kept && src < 0) { /* from a deleted source: the user keeps it */
+            s_articles[j++] = s_articles[i];
+            continue;
+        }
         int keep = src >= 0 && counts[src] < max_per_source;
         if (keep) {
             counts[src]++;

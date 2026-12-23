@@ -179,7 +179,7 @@ static void overlay_shots(void)
     refresh_overlay_hide();
     sync_status_free(st);
     for (int i = store_source_count() - 1; i >= before; i--)
-        store_remove_source(i);
+        store_remove_source(i, 0);
 }
 
 static void run(lang_t lang)
@@ -396,17 +396,26 @@ static void run(lang_t lang)
     ui_go_back();
     ui_go_back();
 
-    /* Manage sources: select two, ask to delete, cancel. */
+    /* Manage sources: Delete shows the checkboxes; select two, ask both
+     * ways, cancel; Back leaves delete mode but not the page. */
     ui_goto(SCR_SOURCES);
     shot("sources");
+    screen_sources.action(ACT_DELETE_MODE, 0);
+    shot("sources_delete_mode");
     screen_sources.action(ACT_TOGGLE, 0);
     screen_sources.action(ACT_TOGGLE, 2);
     shot("sources_selected");
     screen_sources.action(ACT_DELETE_SELECTED, 0);
     shot("delete_confirm");
     ui_key(UIK_BACK);
+    screen_sources.action(ACT_DELETE_KEEP, 0);
+    shot("delete_keep_confirm");
+    ui_key(UIK_BACK);
     screen_sources.action(ACT_SELECT_ALL, 0); /* selects all */
     screen_sources.action(ACT_SELECT_ALL, 0); /* clears */
+    ui_key(UIK_BACK);
+    if (sources_deleting() || ui_current() != SCR_SOURCES)
+        fprintf(stderr, "sources-check: FAIL Back did not just leave delete mode\n");
 
     /* Details of an imported source, then a new one. */
     source_edit_open(1);
@@ -539,6 +548,30 @@ int main(int argc, char **argv)
         guide_on_start(); /* same version again: nothing */
         if (guide_active())
             fprintf(stderr, "guide-check: FAIL guide shown twice\n");
+        /* Delete a source but keep its article: back on the normal page. */
+        store_add_source("Test", "https://t.example/rss", NULL);
+        article_t ta;
+        memset(&ta, 0, sizeof(ta));
+        hash_hex(l ? "kept-ar" : "kept-en", ta.id);
+        ta.source_url = "https://t.example/rss";
+        ta.source_name = "Test";
+        ta.title = "Kept article";
+        store_add_article(&ta, "one two three");
+        ui_goto(SCR_SOURCES);
+        screen_sources.action(ACT_DELETE_MODE, 0);
+        screen_sources.action(ACT_TOGGLE, 0);
+        screen_sources.action(ACT_DELETE_KEEP, 0);
+        int ox, oy, ow, oh;
+        if (hit_rect(ACT_DIALOG_OK, &ox, &oy, &ow, &oh) == 0)
+            ui_tap(ox + ow / 2, oy + oh / 2);
+        if (sources_deleting() || ui_current() != SCR_SOURCES || store_source_count() != 0 ||
+            store_find_article(ta.id) < 0)
+            fprintf(stderr, "sources-check: FAIL keep-delete (deleting %d, sources %d)\n", sources_deleting(),
+                    store_source_count());
+        shot("sources_after_delete");
+        ui_go_back();
+        char *ids[1] = {ta.id};
+        store_delete_articles(ids, 1);
     }
     store_shutdown();
 

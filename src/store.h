@@ -46,6 +46,8 @@ typedef struct {
     int64_t fetched; /* when it was downloaded */
     int has_image;   /* image downloaded to images/<id> */
     int read;        /* marked as read by the user */
+    int kept;        /* its source was deleted but the article kept: never pruned */
+    int words;       /* words in the body, -1 if not counted yet */
 } article_t;
 
 typedef enum { SRC_ADDED = 0, SRC_DUPLICATE, SRC_INVALID } src_result;
@@ -101,7 +103,11 @@ const source_t *store_source(int i);
 src_result store_add_source(const char *name, const char *url, const char *sync_url);
 /* Removes a source and its articles. A synced source is remembered as
  * ignored, so the next sync does not bring it back. */
-void store_remove_source(int i);
+/* Removes source i. keep_articles keeps its downloaded articles (marked
+ * kept, never pruned) instead of deleting them. */
+void store_remove_source(int i, int keep_articles);
+/* Words in article i's body; counts (and remembers) it the first time. */
+int store_article_words(int i);
 int store_save_sources(void);
 /* Changes a source's name and URL. Changing the URL deletes the articles of
  * the old one. An edited imported source becomes a manual one (and its old

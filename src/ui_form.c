@@ -132,7 +132,7 @@ static void on_delete(int yes, void *ud)
     (void)ud;
     if (!yes || !store_source(ed_index))
         return;
-    store_remove_source(ed_index);
+    store_remove_source(ed_index, 0);
     store_save_sources();
     store_save_settings();
     store_prune(STORE_MAX_PER_SOURCE);

@@ -49,5 +49,10 @@ char *url_resolve(const char *base, const char *ref);
 
 /* Truncates UTF-8 to at most max_bytes without splitting a character. */
 void utf8_truncate(char *s, size_t max_bytes);
+/* Words in an article body: runs between spaces that hold a letter or digit
+ * (any script). Picture lines ("\x1E<k>") are skipped. */
+int count_words(const char *s);
+/* Estimated reading time in minutes (at least 1) at 200 words a minute. */
+int reading_minutes(int words);
 
 #endif

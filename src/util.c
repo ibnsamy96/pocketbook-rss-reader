@@ -296,3 +296,88 @@ int import_url_is_valid(const char *url)
         return p[1] != 0;
     return url_is_valid(url);
 }
+
+/* Decodes one UTF-8 sequence at s; sets *len. Invalid bytes count as one. */
+static unsigned utf8_next(const unsigned char *s, int *len)
+{
+    unsigned c = s[0];
+    if (c < 0x80) {
+        *len = 1;
+        return c;
+    }
+    int n = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
+    unsigned cp = n == 4 ? c & 7 : n == 3 ? c & 15 : c & 31;
+    for (int i = 1; i < n; i++) {
+        if ((s[i] & 0xC0) != 0x80) {
+            *len = 1;
+            return 0xFFFD;
+        }
+        cp = cp << 6 | (s[i] & 63);
+    }
+    *len = n;
+    return n == 1 ? 0xFFFD : cp;
+}
+
+static int is_space_cp(unsigned c)
+{
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v' || c == 0xA0 ||
+           (c >= 0x2000 && c <= 0x200B) || c == 0x202F || c == 0x205F || c == 0x3000;
+}
+
+/* Letters and digits: ASCII alphanumerics, and anything else that isn't
+ * punctuation, symbols or marks we know of. */
+static int is_word_cp(unsigned c)
+{
+    if (c < 0x80)
+        return (c >= '0' && c <= '9') || ((c | 32) >= 'a' && (c | 32) <= 'z');
+    if (c < 0xC0) /* Latin-1 punctuation and symbols */
+        return 0;
+    if (c >= 0x2000 && c <= 0x2BFF) /* general punctuation, arrows, symbols */
+        return 0;
+    switch (c) {
+    case 0x060C: case 0x061B: case 0x061F: case 0x066A: case 0x066B: case 0x066C: case 0x066D: case 0x06D4:
+    case 0x0640: /* tatweel */
+    case 0xFD3E: case 0xFD3F: case 0xFFFD:
+        return 0;
+    }
+    if (c >= 0x064B && c <= 0x065F) /* Arabic diacritics alone */
+        return 0;
+    return 1;
+}
+
+int count_words(const char *s)
+{
+    if (!s)
+        return 0;
+    const unsigned char *p = (const unsigned char *)s;
+    int words = 0, in_word = 0, has_letter = 0, line_start = 1;
+    while (*p) {
+        if (line_start && *p == 0x1E) { /* picture line */
+            while (*p && *p != '\n')
+                p++;
+            continue;
+        }
+        int len;
+        unsigned c = utf8_next(p, &len);
+        if (is_space_cp(c)) {
+            if (in_word && has_letter)
+                words++;
+            in_word = has_letter = 0;
+        } else {
+            in_word = 1;
+            if (is_word_cp(c))
+                has_letter = 1;
+        }
+        line_start = c == '\n';
+        p += len;
+    }
+    if (in_word && has_letter)
+        words++;
+    return words;
+}
+
+int reading_minutes(int words)
+{
+    int m = (words + 100) / 200;
+    return m < 1 ? 1 : m;
+}
