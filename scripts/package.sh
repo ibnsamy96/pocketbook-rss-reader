@@ -15,6 +15,7 @@ cp packaging/rssreader-debug.app dist/
 chmod +x dist/rssreader-debug.app
 cp packaging/sources-sample.json dist/rssreader/
 cp assets/cacert.pem dist/rssreader/
+cp LICENSE dist/rssreader/LICENSE.txt
 cp fonts/IBMPlexSansArabic-Regular.ttf fonts/IBMPlexSansArabic-Bold.ttf fonts/OFL.txt dist/rssreader/fonts/
 
 python3 - <<'PY'

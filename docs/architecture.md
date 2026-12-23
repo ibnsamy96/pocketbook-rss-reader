@@ -33,6 +33,7 @@ and PC tools that render the same screens to PNG.
 | `src/ui_export.c` | PDF export screen: templates, themes, font, preview |
 | `src/ui_refresh.c` | refresh overlay: worker thread, timer, per-line partial updates, cancel |
 | `src/ui_report.c` | "Debug report" screen shown by `rssreader.app --report-saved <file>` (run by rssreader-debug.app) |
+| `src/ui_filters.c` | filter panel over the home list (read status, sources, Reset/Apply); the list shows a view of the store indices that pass `store_article_matches` |
 | `src/ui_guide.c` | guide overlay: callouts pointing at the screens' real tap areas (`hit_rect`) over a faded screen; the first-start tour and the "What's new" card |
 | `src/ui_fonts.c` | font list with previews (for the app, or for PDFs), "How to add a font" page |
 | `src/ui_sources.c` | manage sources: checkboxes, bulk delete, export |
@@ -49,10 +50,10 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 
 | Path | Contents |
 | --- | --- |
-| `settings.json` | language, `library_visible` (0/1), `last_version`, font (`{"family","regular","bold"}` file paths, absent = default), `sync_files` (`[{"url","last_sync","count"}]`), `pdf` (`{"template","theme","font"}`, font absent = the app's font), deleted synced sources ("ignored") |
+| `settings.json` | language, `library_visible` (0/1), `last_version`, font (`{"family","regular","bold"}` file paths, absent = default), `sync_files` (`[{"url","last_sync","count"}]`), `pdf` (`{"template","theme","font"}`, font absent = the app's font), deleted synced sources ("ignored"), `filter` (`{"read":0 all/1 unread/2 read,"sources":[urls]}`, absent = no filters) |
 | `sources.json` | `{"sources":[{"name","url","sync"}]}`, `sync` = the sources file a source came from |
 | `deleted.json` | tombstones of deleted articles `[{"id","source_url","time"}]`, kept 90 days or until the source is removed |
-| `articles/index.json` | article metadata (with `"read":true`), newest first |
+| `articles/index.json` | article metadata (with `"read":true`; `"kept":true` for articles kept when their source was deleted, never pruned; `"words"`, counted when saved or the first time shown), newest first |
 | `articles/<id>.rsa` | article text, paragraphs separated by `\n`; a paragraph `\x1E<k>` stands for picture k |
 | `images/<id>.thumb` | 168×168 grayscale list thumbnail (raw, "PBT1" header) |
 | `images/<id>.rsp` | grayscale article picture (JPEG), at most 960×640 |

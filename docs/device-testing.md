@@ -69,6 +69,19 @@
     screen shows `RSS-Reader-debug-report_<date>_<time>.txt`; the file is at the top of
     the drive over USB. The QR code opens the new-issue page. Close or Back leaves.
 
+23. **Filters**: tap the funnel, choose Unread and one source, Apply: only that
+    source's unread articles show, the funnel is filled and the × is there. Restart
+    the app: the same filters are on. Tap × : every article shows again. Open the
+    panel, change things, press Back: nothing changes.
+24. **Delete sources**: Manage sources shows no boxes. Delete → boxes and Select all;
+    Back leaves that mode. Delete one source with **Delete, keep articles**: you are
+    back on the sources page, and its articles are still in the list after a
+    Refresh and a restart. The funnel panel lists it as a deleted source.
+25. **Arabic arrows**: in Arabic, Back is at the top right with its arrow pointing
+    right; the Font row and the source rows have arrows pointing left.
+26. **Reading time**: cards show "N min"; the article page shows the word count and
+    the reading time.
+
 ## Debugging
 
 - `rssreader-debug.app` is a shell script, so the firmware runs it like any other app.

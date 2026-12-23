@@ -2,8 +2,8 @@
 
 A simple news reader (RSS and Atom) for the PocketBook 632 (Touch HD 3). It has full
 Arabic support, an Arabic or English interface, offline reading with all of an
-article's pictures, search, read marks, your choice of font, PDF export, and a QR code
-to open any article on your phone.
+article's pictures, search, filters, read marks, reading times, your choice of font,
+PDF export, and a QR code to open any article on your phone.
 
 ## Screenshots
 
@@ -27,9 +27,17 @@ to open any article on your phone.
 | --- | --- | --- | --- |
 | <img src="screenshots/font-help-en.png" width="200"> | <img src="screenshots/font-help-ar.png" width="200"> | <img src="screenshots/settings-en.png" width="200"> | <img src="screenshots/settings-ar.png" width="200"> |
 
-| Manage sources | إدارة المصادر | Delete selected | Source details |
+| Filters | التصفية | Filtered list | لا نتائج |
 | --- | --- | --- | --- |
-| <img src="screenshots/manage-en.png" width="200"> | <img src="screenshots/manage-ar.png" width="200"> | <img src="screenshots/delete-ar.png" width="200"> | <img src="screenshots/source-details-ar.png" width="200"> |
+| <img src="screenshots/filters-en.png" width="200"> | <img src="screenshots/filters-ar.png" width="200"> | <img src="screenshots/filtered-ar.png" width="200"> | <img src="screenshots/filtered-empty-ar.png" width="200"> |
+
+| Manage sources | إدارة المصادر | Delete sources | حذف المصادر |
+| --- | --- | --- | --- |
+| <img src="screenshots/manage-en.png" width="200"> | <img src="screenshots/manage-ar.png" width="200"> | <img src="screenshots/delete-mode-en.png" width="200"> | <img src="screenshots/delete-mode-ar.png" width="200"> |
+
+| Keep the articles? | Source details | | |
+| --- | --- | --- | --- |
+| <img src="screenshots/delete-ar.png" width="200"> | <img src="screenshots/source-details-ar.png" width="200"> | | |
 
 | Add source | Add sources | إضافة مصادر | Added from a file |
 | --- | --- | --- | --- |
@@ -82,22 +90,39 @@ first start shows what's new in that version, once.
 
 ### News list
 
-Newest articles first. Each one shows its picture, title, source, date and the first
-two lines of text. Articles you have read have a gray title and a check mark.
+Newest articles first. Each one shows its picture, title, source, date, an estimated
+reading time (at about 200 words a minute) and the first two lines of text. Articles
+you have read have a gray title and a check mark.
 
 - **Tap** an article to read it.
 - **Turn pages** with the page keys, the arrows under the list, or a swipe.
 - **Search** (the magnifier at the top): see below.
+- **Filters** (the funnel at the top): see below.
 - **Refresh**: see below.
 - **Select**: mark several articles as read or unread, or delete them (see below).
 - **Settings**: language, font, and your sources.
 
 The **Menu** key brings you back to this list from any screen.
 
+### Filters
+
+Tap the funnel at the top of the list. A panel opens over the list:
+
+- **Read status**: **All**, **Unread** or **Read**.
+- **Sources**: **All sources**, or tick the ones you want. A deleted source whose
+  articles you kept is listed too, marked "deleted source".
+- **Apply** shows the list with your choices. **Reset** clears the choices in the
+  panel. The funnel or the Back key closes the panel without changing anything.
+
+While filters are on, the funnel is filled, the top shows how many articles pass
+(for example "Articles: 25 of 107"), and a small **×** next to the funnel turns
+them off. The filters are remembered when you close the app.
+
 ### Select articles
 
 Tap **Select** under the list. Each article gets a box, and tapping an article ticks
-it instead of opening it. **Select all** ticks every article, on all pages.
+it instead of opening it. **Select all** ticks every article shown, on all pages (with
+filters on, only the articles that pass them).
 
 - **Mark read** / **Mark unread** change the ticked articles at once.
 - **Delete** asks first, then deletes the ticked articles with their pictures.
@@ -144,8 +169,8 @@ offline.
 
 ### Reading an article
 
-You see the picture, the title, the source, the date and the full text, split into
-pages (no scrolling). The other pictures of the article appear in the text where they
+You see the picture, the title, the source, the date, the number of words and the
+reading time, and the full text, split into pages (no scrolling). The other pictures of the article appear in the text where they
 were on the web page. A picture that doesn't fit the rest of a page moves to the next
 page.
 
@@ -203,8 +228,14 @@ Open it from **Settings → Manage sources**.
     empty, the site's address is used.
   - **Add from a file on this reader**: see Sources files below.
   - **Sync with sources files**: see Sources files below.
-- **Delete several at once**: tick their boxes (or **Select all**), then tap **Delete**.
-  Their articles are deleted too.
+- **Delete**: shows a box on each source, and **Select all**. Tick the ones to delete,
+  then choose at the bottom:
+  - **Delete with articles**: their downloaded articles are deleted too.
+  - **Delete, keep articles**: their articles stay in the list until you delete them
+    yourself (Select → Delete). They are never removed automatically.
+
+  Both ask first. **Back** (or the Back key) leaves without deleting. After deleting
+  you are back on the sources page.
 - **Export**: saves all your sources to a file named
   `rssreader-sources-<date>.json` in the reader's main folder, the folder you see
   first over USB. Keep it as a backup, or use it on another reader.
@@ -313,6 +344,7 @@ The list is updated each time you open it, so there's no need to reinstall anyth
 Everything is stored in `applications/rssreader/` on the reader, out of the reader's
 Library unless you turn on Settings → Device Library. At most **50
 articles per source** are kept. Older ones and their pictures are deleted
+automatically. Articles you kept when deleting their source are never deleted
 automatically.
 
 ## Troubleshooting
@@ -370,6 +402,14 @@ automatically.
 
 ## License
 
-No license has been chosen for the app code yet. Bundled: IBM Plex Sans Arabic
-(SIL OFL 1.1, `fonts/OFL.txt`), cJSON (MIT), stb_image (public domain / MIT),
-HarfBuzz (MIT, compiled in), QR Code generator by Project Nayuki (MIT).
+The app is released under the [MIT License](LICENSE).
+
+It includes:
+
+- IBM Plex Sans Arabic: SIL Open Font License 1.1 (`fonts/OFL.txt`).
+- cJSON (MIT), stb_image (public domain / MIT), HarfBuzz (MIT), and the QR Code
+  generator by Project Nayuki (MIT). Their sources are in `third_party/`.
+- On the reader, the app is linked with the PocketBook SDK's GNU FriBidi (LGPL 2.1),
+  Expat (MIT) and FreeType (FreeType License). All of the app's source and build
+  scripts are here, so you can rebuild it against another FriBidi (see
+  [docs/building.md](docs/building.md)).
