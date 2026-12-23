@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0 - 2026-12-23
+
+- Filters: tap the funnel at the top of the list to show only unread (or read) articles, or only some sources. They are remembered.
+- Each article shows its reading time, and the article page its word count.
+- Manage sources: tap Delete to pick sources, then delete them with their articles or keep the articles.
+- In Arabic, the Back arrow and the row arrows point the right way.
+- The debug app now tells you where it saved its report and how to send it.
+- The app is now open source under the MIT License.
+
 ## 1.1.0 - 2026-12-22
 
 - A short guide on first start. See it again in Settings → How to use.
