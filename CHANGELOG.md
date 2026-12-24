@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0 - 2026-12-24
+
+- Tags: group articles like folders, but an article can have several tags.
+- Make tags and give each one a color. Color readers show the real color; other readers show a gray pattern.
+- Tag an article from its first page (+ Tag), several at once with Select → Tag, or a whole source: its new articles get the tag by themselves.
+- The Tags page (the tag at the top of the list) shows each tag's articles.
+- Filters can show only articles with some tags, or with no tag.
+
 ## 1.4.1 - 2026-12-24
 
 - The app brings its own font again (IBM Plex Sans Arabic). Text no longer shows as boxes on readers whose fonts can't draw it.
