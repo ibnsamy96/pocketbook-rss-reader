@@ -94,7 +94,7 @@ int update_remove_path_ok(const char *p)
         return 0;
     static const char *const keep[] = {"rssreader/settings.json", "rssreader/sources.json", "rssreader/articles",
                                        "rssreader/images", "rssreader/deleted.json",
-                                       "rssreader/seen.json"};
+                                       "rssreader/seen.json", "rssreader/notes.json", "rssreader/reading.json"};
     for (size_t i = 0; i < sizeof(keep) / sizeof(keep[0]); i++) {
         size_t k = strlen(keep[i]);
         if (!strncmp(tmp, keep[i], k) && (tmp[k] == 0 || tmp[k] == '/'))

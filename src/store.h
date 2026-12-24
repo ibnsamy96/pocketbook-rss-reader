@@ -49,11 +49,19 @@ typedef struct {
     int read;        /* marked as read by the user */
     int kept;        /* its source was deleted but the article kept: never pruned */
     int words;       /* words in the body, -1 if not counted yet */
+    int starred;     /* starred by the user: never pruned */
+    int pos;         /* char offset of the first text on the page the user left */
+    int progress;    /* 0-100: the furthest point reached */
+    int64_t last_read; /* last time it was open, 0 never */
 } article_t;
 
 typedef enum { SRC_ADDED = 0, SRC_DUPLICATE, SRC_INVALID } src_result;
 
 int store_init(const char *data_dir);
+/* JSON files in the data folder (rel: path inside it), for notes.c and stats.c. */
+struct cJSON;
+struct cJSON *store_json_load(const char *rel);
+int store_json_save(const char *rel, struct cJSON *root);
 void store_shutdown(void);
 const char *store_dir(void);
 
@@ -98,7 +106,17 @@ const char *store_pdf_font_regular(void);
 const char *store_pdf_font_bold(void);
 void store_set_pdf_font(const char *family, const char *regular, const char *bold);
 
-/* ---- suggested words: headlines whose title contains one are suggested */
+/* ---- word lists: suggested words (headlines whose title contains one are
+ * suggested) and excluded words (such headlines are hidden, never downloaded
+ * by Download all). Same rules: trimmed, at most 60 chars, no duplicates
+ * after search_normalize. */
+typedef enum { KW_SUGGEST = 0, KW_EXCLUDE = 1, KW_KINDS } kw_kind_t;
+int store_words_count(kw_kind_t k);
+const char *store_word(kw_kind_t k, int i);
+int store_add_word(kw_kind_t k, const char *word);
+void store_remove_word(kw_kind_t k, int i);
+int store_title_excluded(const char *title);
+/* Suggested words (the KW_SUGGEST list). */
 #define STORE_MAX_KEYWORDS 50
 typedef enum { SUGGEST_HIGHLIGHT = 0, SUGGEST_TICK = 1 } suggest_mode_t;
 int store_keyword_count(void);
@@ -144,6 +162,9 @@ int store_filter_source_count(void); /* 0: every source */
 const char *store_filter_source(int i);
 int store_filter_has_source(const char *url);
 int store_filter_active(void);
+enum { FILTER_STAR_ALL, FILTER_STAR_ONLY, FILTER_STAR_NOT };
+int store_filter_star(void);
+void store_set_filter_star(int star);
 /* Replaces the filters (urls are copied). */
 void store_set_filter(int read, const char *const *urls, int n);
 /* Drops sources that have neither a source entry nor articles any more;
@@ -193,7 +214,12 @@ int store_find_article(const char *id); /* index or -1 */
  * 1 if it already existed, -1 on error. */
 int store_add_article(const article_t *a, const char *body);
 void store_set_has_image(const char *id, int has_image);
+/* Marking read also sets progress to 100; marking unread keeps the position. */
 void store_set_read(int i, int read);
+void store_set_starred(int i, int starred);
+/* pos: char offset of the page's first text; progress only grows. */
+void store_set_position(int i, int pos, int progress);
+void store_set_last_read(int i, int64_t t);
 /* Deletes articles (by id) with their files, and remembers the ids so a
  * refresh does not download them again. Saves the index. */
 void store_delete_articles(char *const *ids, int n);

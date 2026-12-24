@@ -5,6 +5,7 @@
 #include "html.h"
 #include "img.h"
 #include "net.h"
+#include "stats.h"
 #include "store.h"
 #include "util.h"
 
@@ -668,6 +669,7 @@ int sync_download(sync_status_t *st, const headlines_t *hl, sync_result_t *res)
     const char **urls = calloc(MAX_DL_SOURCES, sizeof(char *)), **names = calloc(MAX_DL_SOURCES, sizeof(char *));
     int nsrc = urls && names ? picked_sources(hl, urls, names, MAX_DL_SOURCES) : 0, ok_any = 0;
     int64_t now = (int64_t)time(NULL);
+    int suggested = 0;
     for (int row = 0; row < nsrc; row++) {
         int total = 0;
         for (int i = 0; i < hl->n; i++)
@@ -684,8 +686,10 @@ int sync_download(sync_status_t *st, const headlines_t *hl, sync_result_t *res)
             if (!h->picked || strcmp(h->source_url, urls[row]))
                 continue;
             int r = download_item(h, st, now);
-            if (r >= 0)
+            if (r >= 0) {
                 res->new_articles++;
+                suggested += h->suggested;
+            }
             done++;
             ok += r == 1;
             sync_status_set(st, row, SS_ARTICLES, done, ok, total, SE_NONE);
@@ -710,6 +714,8 @@ int sync_download(sync_status_t *st, const headlines_t *hl, sync_result_t *res)
     free(names);
     store_prune(STORE_MAX_PER_SOURCE);
     store_save_index();
+    stats_downloaded(res->new_articles, suggested, (time_t)now);
+    stats_save();
     res->cancelled = cancelled(st);
     net_set_abort_flag(NULL);
     if (st)

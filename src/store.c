@@ -1,5 +1,8 @@
 #include "store.h"
 
+#include "notes.h"
+#include "prefs.h"
+#include "stats.h"
 #include "search.h"
 
 #include "cJSON.h"
@@ -172,6 +175,9 @@ static cJSON *load_json(const char *rel)
     return root;
 }
 
+struct cJSON *store_json_load(const char *rel) { return load_json(rel); }
+int store_json_save(const char *rel, struct cJSON *root) { return save_json(rel, root); }
+
 /* Host part of a URL, used as a fallback source name. */
 static char *url_host(const char *url)
 {
@@ -220,6 +226,7 @@ static void clear_ignored(void)
 /* ------------------------------------------------------------ filters */
 
 static int s_filter_read;
+static int s_filter_star; /* FILTER_STAR_* */
 typedef struct {
     char id[17];
     char *src;
@@ -227,8 +234,9 @@ typedef struct {
 static seen_t *s_seen;
 static int s_nseen;
 
-static char **s_keywords;
-static int s_nkeywords;
+/* Word lists: suggested (KW_SUGGEST) and excluded (KW_EXCLUDE). */
+static char **s_words[KW_KINDS];
+static int s_nwords[KW_KINDS];
 static suggest_mode_t s_suggest = SUGGEST_HIGHLIGHT;
 
 static char **s_filter_src;
@@ -246,7 +254,15 @@ static void filter_clear_sources(void)
 int store_filter_read(void) { return s_filter_read; }
 int store_filter_source_count(void) { return s_nfilter_src; }
 const char *store_filter_source(int i) { return i >= 0 && i < s_nfilter_src ? s_filter_src[i] : NULL; }
-int store_filter_active(void) { return s_filter_read != FILTER_READ_ALL || s_nfilter_src > 0; }
+int store_filter_active(void)
+{
+    return s_filter_read != FILTER_READ_ALL || s_filter_star != FILTER_STAR_ALL || s_nfilter_src > 0;
+}
+int store_filter_star(void) { return s_filter_star; }
+void store_set_filter_star(int star)
+{
+    s_filter_star = star >= FILTER_STAR_ALL && star <= FILTER_STAR_NOT ? star : FILTER_STAR_ALL;
+}
 
 int store_filter_has_source(const char *url)
 {
@@ -308,6 +324,10 @@ int store_article_matches(int i)
     if (s_filter_read == FILTER_READ_UNREAD && a->read)
         return 0;
     if (s_filter_read == FILTER_READ_READ && !a->read)
+        return 0;
+    if (s_filter_star == FILTER_STAR_ONLY && !a->starred)
+        return 0;
+    if (s_filter_star == FILTER_STAR_NOT && a->starred)
         return 0;
     return s_nfilter_src == 0 || store_filter_has_source(a->source_url);
 }
@@ -391,12 +411,12 @@ static void clear_seen(void)
     s_nseen = 0;
 }
 
-int store_keyword_count(void) { return s_nkeywords; }
-const char *store_keyword(int i) { return i >= 0 && i < s_nkeywords ? s_keywords[i] : NULL; }
+int store_words_count(kw_kind_t k) { return k < KW_KINDS ? s_nwords[k] : 0; }
+const char *store_word(kw_kind_t k, int i) { return k < KW_KINDS && i >= 0 && i < s_nwords[k] ? s_words[k][i] : NULL; }
 
-int store_add_keyword(const char *word)
+int store_add_word(kw_kind_t k, const char *word)
 {
-    if (!word || s_nkeywords >= STORE_MAX_KEYWORDS)
+    if (k >= KW_KINDS || !word || s_nwords[k] >= STORE_MAX_KEYWORDS)
         return 0;
     char *w = str_trim(xstrdup(word));
     if (!w || !*w) {
@@ -405,8 +425,8 @@ int store_add_keyword(const char *word)
     }
     utf8_truncate(w, 60);
     char *n = search_normalize(w);
-    for (int i = 0; i < s_nkeywords && n; i++) {
-        char *m = search_normalize(s_keywords[i]);
+    for (int i = 0; i < s_nwords[k] && n; i++) {
+        char *m = search_normalize(s_words[k][i]);
         int same = m && strcmp(m, n) == 0;
         free(m);
         if (same) {
@@ -416,56 +436,67 @@ int store_add_keyword(const char *word)
         }
     }
     free(n);
-    char **nk = realloc(s_keywords, sizeof(char *) * (size_t)(s_nkeywords + 1));
+    char **nk = realloc(s_words[k], sizeof(char *) * (size_t)(s_nwords[k] + 1));
     if (!nk) {
         free(w);
         return 0;
     }
-    s_keywords = nk;
-    s_keywords[s_nkeywords++] = w;
+    s_words[k] = nk;
+    s_words[k][s_nwords[k]++] = w;
     return 1;
 }
 
-void store_remove_keyword(int i)
+void store_remove_word(kw_kind_t k, int i)
 {
-    if (i < 0 || i >= s_nkeywords)
+    if (k >= KW_KINDS || i < 0 || i >= s_nwords[k])
         return;
-    free(s_keywords[i]);
-    memmove(&s_keywords[i], &s_keywords[i + 1], sizeof(char *) * (size_t)(s_nkeywords - i - 1));
-    s_nkeywords--;
+    free(s_words[k][i]);
+    memmove(&s_words[k][i], &s_words[k][i + 1], sizeof(char *) * (size_t)(s_nwords[k] - i - 1));
+    s_nwords[k]--;
 }
+
+int store_keyword_count(void) { return store_words_count(KW_SUGGEST); }
+const char *store_keyword(int i) { return store_word(KW_SUGGEST, i); }
+int store_add_keyword(const char *word) { return store_add_word(KW_SUGGEST, word); }
+void store_remove_keyword(int i) { store_remove_word(KW_SUGGEST, i); }
 
 static void clear_keywords(void)
 {
-    while (s_nkeywords)
-        store_remove_keyword(s_nkeywords - 1);
-    free(s_keywords);
-    s_keywords = NULL;
+    for (int k = 0; k < KW_KINDS; k++) {
+        while (s_nwords[k])
+            store_remove_word((kw_kind_t)k, s_nwords[k] - 1);
+        free(s_words[k]);
+        s_words[k] = NULL;
+    }
     s_suggest = SUGGEST_HIGHLIGHT;
 }
 
 suggest_mode_t store_suggest_mode(void) { return s_suggest; }
 void store_set_suggest_mode(suggest_mode_t m) { s_suggest = m == SUGGEST_TICK ? SUGGEST_TICK : SUGGEST_HIGHLIGHT; }
 
-int store_title_suggested(const char *title)
+static int title_matches(kw_kind_t k, const char *title)
 {
-    if (!title || !*title || !s_nkeywords)
+    if (!title || !*title || !s_nwords[k])
         return 0;
     char *t = search_normalize(title);
     int hit = 0;
-    for (int i = 0; t && i < s_nkeywords && !hit; i++) {
-        char *k = search_normalize(s_keywords[i]);
-        hit = k && *k && strstr(t, k) != NULL;
-        free(k);
+    for (int i = 0; t && i < s_nwords[k] && !hit; i++) {
+        char *w = search_normalize(s_words[k][i]);
+        hit = w && *w && strstr(t, w) != NULL;
+        free(w);
     }
     free(t);
     return hit;
 }
 
+int store_title_suggested(const char *title) { return title_matches(KW_SUGGEST, title); }
+int store_title_excluded(const char *title) { return title_matches(KW_EXCLUDE, title); }
+
 static void load_settings(void)
 {
     cJSON *root = load_json("settings.json");
     s_settings_existed = root != NULL;
+    prefs_defaults();
     if (!root)
         return;
     s_lang = i18n_from_code(jstr(root, "lang"));
@@ -507,13 +538,20 @@ static void load_settings(void)
                 urls[n++] = fu->valuestring;
         }
         store_set_filter((int)jint(flt, "read"), urls, n);
+        store_set_filter_star((int)jint(flt, "star"));
     }
     const cJSON *kw;
     cJSON_ArrayForEach(kw, cJSON_GetObjectItemCaseSensitive(root, "keywords"))
     {
         if (cJSON_IsString(kw))
-            store_add_keyword(kw->valuestring);
+            store_add_word(KW_SUGGEST, kw->valuestring);
     }
+    cJSON_ArrayForEach(kw, cJSON_GetObjectItemCaseSensitive(root, "excluded"))
+    {
+        if (cJSON_IsString(kw))
+            store_add_word(KW_EXCLUDE, kw->valuestring);
+    }
+    prefs_load(root);
     const char *sm = jstr(root, "suggest");
     store_set_suggest_mode(sm && !strcmp(sm, "tick") ? SUGGEST_TICK : SUGGEST_HIGHLIGHT);
     const cJSON *ign = cJSON_GetObjectItemCaseSensitive(root, "ignored");
@@ -561,13 +599,19 @@ int store_save_settings(void)
     if (store_filter_active()) {
         cJSON *flt = cJSON_AddObjectToObject(root, "filter");
         cJSON_AddNumberToObject(flt, "read", s_filter_read);
+        if (s_filter_star)
+            cJSON_AddNumberToObject(flt, "star", s_filter_star);
         cJSON *fs = cJSON_AddArrayToObject(flt, "sources");
         for (int i = 0; i < s_nfilter_src; i++)
             cJSON_AddItemToArray(fs, cJSON_CreateString(s_filter_src[i]));
     }
     cJSON *kws = cJSON_AddArrayToObject(root, "keywords");
-    for (int i = 0; i < s_nkeywords; i++)
-        cJSON_AddItemToArray(kws, cJSON_CreateString(s_keywords[i]));
+    for (int i = 0; i < s_nwords[KW_SUGGEST]; i++)
+        cJSON_AddItemToArray(kws, cJSON_CreateString(s_words[KW_SUGGEST][i]));
+    cJSON *exc = cJSON_AddArrayToObject(root, "excluded");
+    for (int i = 0; i < s_nwords[KW_EXCLUDE]; i++)
+        cJSON_AddItemToArray(exc, cJSON_CreateString(s_words[KW_EXCLUDE][i]));
+    prefs_save(root);
     cJSON_AddStringToObject(root, "suggest", s_suggest == SUGGEST_TICK ? "tick" : "highlight");
     cJSON *ign = cJSON_AddArrayToObject(root, "ignored");
     for (int i = 0; i < s_nignored; i++)
@@ -1193,6 +1237,10 @@ static int push_article(const article_t *a)
     d->read = a->read;
     d->kept = a->kept;
     d->words = a->words;
+    d->starred = a->starred;
+    d->pos = a->pos;
+    d->progress = a->progress;
+    d->last_read = a->last_read;
     return 0;
 }
 
@@ -1221,8 +1269,35 @@ void store_set_has_image(const char *id, int has_image)
 
 void store_set_read(int i, int read)
 {
-    if (i >= 0 && i < s_narticles)
+    if (i >= 0 && i < s_narticles) {
         s_articles[i].read = read ? 1 : 0;
+        if (read)
+            s_articles[i].progress = 100;
+    }
+}
+
+void store_set_starred(int i, int starred)
+{
+    if (i >= 0 && i < s_narticles)
+        s_articles[i].starred = starred ? 1 : 0;
+}
+
+void store_set_position(int i, int pos, int progress)
+{
+    if (i < 0 || i >= s_narticles)
+        return;
+    article_t *a = &s_articles[i];
+    a->pos = pos > 0 ? pos : 0;
+    if (progress > 100)
+        progress = 100;
+    if (progress > a->progress)
+        a->progress = progress; /* the furthest point reached */
+}
+
+void store_set_last_read(int i, int64_t t)
+{
+    if (i >= 0 && i < s_narticles)
+        s_articles[i].last_read = t;
 }
 
 /* ---- tombstones */
@@ -1309,6 +1384,7 @@ static void delete_article_files(const char *id);
 void store_delete_articles(char *const *ids, int n)
 {
     int64_t now = (int64_t)time(NULL);
+    int deleted = 0;
     for (int k = 0; k < n; k++) {
         int i = store_find_article(ids[k]);
         if (i < 0)
@@ -1318,9 +1394,14 @@ void store_delete_articles(char *const *ids, int n)
         free_article(&s_articles[i]);
         memmove(&s_articles[i], &s_articles[i + 1], sizeof(article_t) * (size_t)(s_narticles - i - 1));
         s_narticles--;
+        deleted++;
     }
     save_tombs();
     store_save_index();
+    if (deleted) {
+        stats_deleted(deleted);
+        stats_save();
+    }
 }
 
 char *store_load_body(const char *id)
@@ -1358,6 +1439,12 @@ static void load_index(void)
         a.kept = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(it, "kept"));
         const cJSON *w = cJSON_GetObjectItemCaseSensitive(it, "words");
         a.words = cJSON_IsNumber(w) ? (int)w->valuedouble : -1;
+        a.starred = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(it, "starred"));
+        a.pos = (int)jint(it, "pos");
+        a.progress = (int)jint(it, "progress");
+        if (a.progress < 0 || a.progress > 100)
+            a.progress = 0;
+        a.last_read = jint(it, "last_read");
         if (!a.source_url)
             continue;
         push_article(&a);
@@ -1391,6 +1478,14 @@ int store_save_index(void)
             cJSON_AddTrueToObject(o, "kept");
         if (a->words >= 0)
             cJSON_AddNumberToObject(o, "words", a->words);
+        if (a->starred)
+            cJSON_AddTrueToObject(o, "starred");
+        if (a->pos > 0)
+            cJSON_AddNumberToObject(o, "pos", a->pos);
+        if (a->progress > 0)
+            cJSON_AddNumberToObject(o, "progress", a->progress);
+        if (a->last_read > 0)
+            cJSON_AddNumberToObject(o, "last_read", (double)a->last_read);
         cJSON_AddItemToArray(arr, o);
     }
     int rc = save_json("articles/index.json", root);
@@ -1456,7 +1551,9 @@ void store_prune(int max_per_source)
     int j = 0;
     for (int i = 0; i < s_narticles; i++) {
         int src = find_source(s_articles[i].source_url);
-        if (s_articles[i].kept && src < 0) { /* from a deleted source: the user keeps it */
+        /* From a deleted source (the user kept it), or starred: never pruned,
+         * and not counted. */
+        if ((s_articles[i].kept && src < 0) || s_articles[i].starred) {
             s_articles[j++] = s_articles[i];
             continue;
         }
@@ -1545,6 +1642,8 @@ int store_init(const char *dir)
     load_tombs();
     prune_tombs();
     load_seen();
+    notes_load();
+    stats_load();
     if (store_filter_prune())
         store_save_settings();
     store_apply_library_visibility(); /* also moves files of older versions */
@@ -1583,9 +1682,13 @@ void store_shutdown(void)
     s_library_visible = 0;
     s_last_version[0] = 0;
     s_filter_read = FILTER_READ_ALL;
+    s_filter_star = FILTER_STAR_ALL;
     filter_clear_sources();
     clear_keywords();
     clear_seen();
+    prefs_defaults();
+    notes_clear();
+    stats_clear();
 }
 
 const char *store_dir(void) { return data_dir; }
