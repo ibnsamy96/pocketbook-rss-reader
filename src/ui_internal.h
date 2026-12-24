@@ -233,6 +233,15 @@ void draw_checkbox(int x, int y, int s, int checked);
 void draw_switch(int x, int y, int w, int h, int on);
 /* Draws a grayscale image with clipping. */
 void draw_gray(int x, int y, int w, int h, const uint8_t *px_data);
+struct tag_s;
+/* A tag color: its gray pattern (true tones in every theme) inside a thin
+ * frame, and the real color on color screens. Physical coordinates. */
+void tag_swatch(int x, int y, int w, int h, int color);
+/* A tag chip at logical x (mirrored in Arabic): swatch and name in a frame,
+ * at most max_w wide. Returns its width. tag NULL: text only (e.g. "+ Tag"). */
+int tag_chip(int lx, int y, int h, const struct tag_s *tag, const char *text, int size, int max_w);
+/* Width tag_chip would use. */
+int tag_chip_width(int h, const struct tag_s *tag, const char *text, int size, int max_w);
 /* "21 Dec 2026, 14:30" in the interface language. */
 void format_date(int64_t t, char *buf, int n);
 /* "Source · date" for an article whose text is rtl or not. The date (in the

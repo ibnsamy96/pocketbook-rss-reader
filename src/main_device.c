@@ -264,7 +264,8 @@ static int handler(int type, int par1, int par2)
     switch (type) {
     case EVT_INIT:
         SetPanelType(PANEL_DISABLED);
-        fprintf(stderr, "rssreader %s: start, data dir %s\n", APP_VERSION, data_dir);
+        fprintf(stderr, "rssreader %s: start, data dir %s, screen %dx%d depth %d\n", APP_VERSION, data_dir,
+                ScreenWidth(), ScreenHeight(), GetHardwareDepth());
         ready = init_app() == 0;
         if (!ready)
             fprintf(stderr, "rssreader: %s\n", init_error);

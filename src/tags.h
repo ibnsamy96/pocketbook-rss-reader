@@ -28,7 +28,7 @@ typedef enum {
 
 typedef enum { TAGPAT_SOLID, TAGPAT_DIAGONAL, TAGPAT_DOTS, TAGPAT_HSTRIPES, TAGPAT_CROSS } tag_pattern_t;
 
-typedef struct {
+typedef struct tag_s {
     int id;
     char *name;
     tag_color_t color;

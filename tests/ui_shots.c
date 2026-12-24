@@ -15,6 +15,7 @@
 #include "notes.h"
 #include "cJSON.h"
 #include "store.h"
+#include "tags.h"
 #include "sync.h"
 #include "text.h"
 #include "ui_internal.h"
@@ -1126,6 +1127,41 @@ static void icon_sheet(void)
     printf("%s\n", path);
 }
 
+/* The ten tag colors in gray (as the 632 shows them) and as a color
+ * reader would, with chips in a few sizes. */
+static void tag_sheet(void)
+{
+    gfx_clear(GFX_WHITE);
+    static const char *names[TAG_COLORS] = {"Red", "Orange", "Yellow", "Green", "Teal",
+                                            "Blue", "Purple", "Pink", "Brown", "Gray"};
+    for (int i = 0; i < TAG_COLORS; i++) {
+        int x = 40 + (i % 5) * 200, y = 40 + (i / 5) * 230;
+        tag_swatch(x, y, 160, 160, i);
+        text_draw_simple(names[i], 30, TFONT_REGULAR, x, y + 170, 160, 1, TALIGN_CENTER, GFX_BLACK);
+    }
+    int y = 520;
+    for (int k = 0; k < 3; k++) {
+        int h = 44 + 16 * k, x = 40;
+        for (int i = 0; i < TAG_COLORS; i++) {
+            tag_t t = {i + 1, (char *)names[i], (tag_color_t)i};
+            int w = tag_chip_width(h, &t, NULL, 22 + 4 * k, 1000);
+            if (x + w > 1040) {
+                x = 40;
+                y += h + 16;
+            }
+            tag_chip(x, y, h, &t, NULL, 22 + 4 * k, 1000);
+            x += w + 14;
+        }
+        y += h + 40;
+    }
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/tags.png", out_dir);
+    gfx_save_png(path);
+    snprintf(path, sizeof(path), "%s/tags_color.png", out_dir);
+    gfx_save_png_color(path);
+    printf("%s\n", path);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 4) {
@@ -1149,6 +1185,7 @@ int main(int argc, char **argv)
     if (!fonts_arabic_ok())
         fprintf(stderr, "font-check: FAIL no Arabic font in %s\n", argv[1]);
     icon_sheet();
+    tag_sheet();
     run(LANG_EN);
     run(LANG_AR);
 

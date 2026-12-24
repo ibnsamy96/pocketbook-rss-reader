@@ -52,10 +52,43 @@ void gfx_reset_clip(void)
 static void pics_cut(int x0, int y0, int x1, int y1);
 static void pics_reset(void);
 
+/* ---- color rectangles: painted in their real color on color screens */
+#define MAX_COLORS 256
+static int g_colors[MAX_COLORS][5], g_ncolors; /* x0, y0, x1, y1, 0xRRGGBB */
+
+void gfx_color_rect(int x, int y, int w, int h, uint32_t rgb)
+{
+    int x0 = x < clip_x0 ? clip_x0 : x, y0 = y < clip_y0 ? clip_y0 : y;
+    int x1 = x + w > clip_x1 ? clip_x1 : x + w, y1 = y + h > clip_y1 ? clip_y1 : y + h;
+    if (x0 >= x1 || y0 >= y1 || g_ncolors == MAX_COLORS)
+        return;
+    int *r = g_colors[g_ncolors++];
+    r[0] = x0;
+    r[1] = y0;
+    r[2] = x1;
+    r[3] = y1;
+    r[4] = (int)(rgb & 0xFFFFFF);
+}
+
+/* Something drawn over a color rectangle hides it. */
+static void colors_cut(int x0, int y0, int x1, int y1)
+{
+    int j = 0;
+    for (int i = 0; i < g_ncolors; i++) {
+        const int *r = g_colors[i];
+        if (x1 <= r[0] || x0 >= r[2] || y1 <= r[1] || y0 >= r[3])
+            memmove(g_colors[j++], r, sizeof(g_colors[0]));
+    }
+    g_ncolors = j;
+}
+
+int gfx_color_rect_count(void) { return g_ncolors; }
+
 void gfx_clear(uint8_t c)
 {
     memset(g_screen.px, c, (size_t)g_screen.w * g_screen.h);
     pics_reset();
+    g_ncolors = 0;
 }
 
 void gfx_fill(int x, int y, int w, int h, uint8_t c)
@@ -69,10 +102,12 @@ void gfx_fill(int x, int y, int w, int h, uint8_t c)
     for (int yy = y0; yy < y1; yy++)
         memset(g_screen.px + (size_t)yy * g_screen.w + x0, c, (size_t)(x1 - x0));
     pics_cut(x0, y0, x1, y1); /* a panel drawn over a picture is no picture */
+    colors_cut(x0, y0, x1, y1);
 }
 
 void gfx_fade_except(const int *rects, int n, int keep)
 {
+    g_ncolors = 0; /* faded screens show no color */
     uint8_t lut[256];
     for (int v = 0; v < 256; v++)
         lut[v] = (uint8_t)(255 - (255 - v) * keep / 256);
@@ -321,6 +356,17 @@ void gfx_update(int x, int y, int w, int h, int full)
     gfx_output_region(x, y, w, h, bmp->data);
     DrawBitmap(x, y, bmp);
     free(bmp);
+    /* Color screens: paint the color rectangles in their real color. */
+    static int depth = -1;
+    if (depth < 0)
+        depth = GetHardwareDepth();
+    for (int i = 0; depth > 8 && i < g_ncolors; i++) {
+        const int *r = g_colors[i];
+        int x0 = r[0] > x ? r[0] : x, y0 = r[1] > y ? r[1] : y;
+        int x1 = r[2] < x + w ? r[2] : x + w, y1 = r[3] < y + h ? r[3] : y + h;
+        if (x0 < x1 && y0 < y1)
+            FillArea(x0, y0, x1 - x0, y1 - y0, r[4]);
+    }
 
     if (full == 2)
         DynamicUpdateA2(x, y, w, h);
@@ -346,6 +392,49 @@ void gfx_update(int x, int y, int w, int h, int full)
 
 void gfx_update_all(int full) { (void)full; }
 void gfx_update_fast(int x, int y, int w, int h) { (void)x; (void)y; (void)w; (void)h; }
+
+/* The screen as a color reader would show it: the color rectangles in
+ * their real colors (RGB PNG, for the screenshots). */
+int gfx_save_png_color(const char *path)
+{
+    FILE *f = fopen(path, "wb");
+    if (!f)
+        return -1;
+    png_structp png = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
+    png_infop info = png ? png_create_info_struct(png) : NULL;
+    if (!png || !info || setjmp(png_jmpbuf(png))) {
+        png_destroy_write_struct(&png, &info);
+        fclose(f);
+        return -1;
+    }
+    png_init_io(png, f);
+    png_set_IHDR(png, info, (png_uint_32)g_screen.w, (png_uint_32)g_screen.h, 8, PNG_COLOR_TYPE_RGB,
+                 PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
+    png_write_info(png, info);
+    uint8_t *gray = malloc((size_t)g_screen.w), *rgb = malloc((size_t)g_screen.w * 3);
+    for (int y = 0; gray && rgb && y < g_screen.h; y++) {
+        gfx_output_region(0, y, g_screen.w, 1, gray);
+        for (int x = 0; x < g_screen.w; x++)
+            rgb[3 * x] = rgb[3 * x + 1] = rgb[3 * x + 2] = gray[x];
+        for (int i = 0; i < g_ncolors; i++) {
+            const int *r = g_colors[i];
+            if (y < r[1] || y >= r[3])
+                continue;
+            for (int x = r[0]; x < r[2]; x++) {
+                rgb[3 * x] = (uint8_t)(r[4] >> 16);
+                rgb[3 * x + 1] = (uint8_t)(r[4] >> 8);
+                rgb[3 * x + 2] = (uint8_t)r[4];
+            }
+        }
+        png_write_row(png, rgb);
+    }
+    free(gray);
+    free(rgb);
+    png_write_end(png, NULL);
+    png_destroy_write_struct(&png, &info);
+    fclose(f);
+    return 0;
+}
 
 int gfx_save_png(const char *path)
 {

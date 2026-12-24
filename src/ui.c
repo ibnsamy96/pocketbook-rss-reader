@@ -6,6 +6,7 @@
 #include "prefs.h"
 #include "store.h"
 #include "sync.h"
+#include "tags.h"
 #include "ui_internal.h"
 #include "util.h"
 
@@ -216,6 +217,82 @@ void draw_centered_text(const char *text, int y, int h, int size, uint8_t color)
 void draw_gray(int x, int y, int w, int h, const uint8_t *data)
 {
     gfx_blit(x, y, data, w, h, w);
+}
+
+void tag_swatch(int x, int y, int w, int h, int color)
+{
+    if (w <= 2 || h <= 2)
+        return;
+    uint8_t tone, ink;
+    tag_pattern_t pat;
+    tag_gray((tag_color_t)color, &tone, &pat, &ink);
+    uint8_t *buf = malloc((size_t)w * (size_t)h);
+    if (!buf)
+        return;
+    int p = h / 3 > px(8) ? h / 3 : px(8); /* pattern period */
+    if (p < 4)
+        p = 4;
+    for (int j = 0; j < h; j++)
+        for (int i = 0; i < w; i++) {
+            int on = 0;
+            switch (pat) {
+            case TAGPAT_DIAGONAL: on = (i + j) % p < p / 2; break;
+            case TAGPAT_HSTRIPES: on = j % p < p / 2; break;
+            case TAGPAT_CROSS: on = i % p < p / 4 + 1 || j % p < p / 4 + 1; break;
+            case TAGPAT_DOTS: {
+                int dx = i % p - p / 2, dy = j % p - p / 2;
+                on = dx * dx + dy * dy <= (p * p) / 10;
+                break;
+            }
+            default: break;
+            }
+            buf[(size_t)j * w + i] = on ? ink : tone;
+        }
+    gfx_blit(x, y, buf, w, h, w); /* a picture area: keeps its tones in every theme */
+    free(buf);
+    int t = px(2) > 1 ? px(2) : 1;
+    gfx_frame(x, y, w, h, t, GFX_BLACK);
+    gfx_color_rect(x + t, y + t, w - 2 * t, h - 2 * t, tag_color_rgb((tag_color_t)color));
+}
+
+static void chip_metrics(int h, const tag_t *tag, const char *text, int size, int max_w, int *sw, int *tw, int *w)
+{
+    const char *label = tag ? tag->name : text ? text : "";
+    int pad = h / 4;
+    *sw = tag ? h - 2 * px(6) : 0;
+    int room = max_w - 2 * pad - (*sw ? *sw + pad : 0);
+    *tw = text_width(label, size, TFONT_REGULAR);
+    if (*tw > room)
+        *tw = room > 0 ? room : 0;
+    *w = 2 * pad + (*sw ? *sw + pad : 0) + *tw;
+}
+
+int tag_chip_width(int h, const tag_t *tag, const char *text, int size, int max_w)
+{
+    int sw, tw, w;
+    chip_metrics(h, tag, text, size, max_w, &sw, &tw, &w);
+    return w;
+}
+
+int tag_chip(int lx, int y, int h, const tag_t *tag, const char *text, int size, int max_w)
+{
+    int sw, tw, w;
+    chip_metrics(h, tag, text, size, max_w, &sw, &tw, &w);
+    if (w <= 0)
+        return 0;
+    int pad = h / 4;
+    int x = mx(lx, w);
+    gfx_fill(x, y, w, h, GFX_WHITE);
+    gfx_frame(x, y, w, h, px(2), tag ? GFX_DARK : GFX_GRAY);
+    int tx = lx + pad;
+    if (tag) {
+        tag_swatch(mx(lx + pad, sw), y + px(6), sw, sw, tag->color);
+        tx += sw + pad;
+    }
+    const char *label = tag ? tag->name : text ? text : "";
+    int lh = text_line_height(size);
+    text_draw_simple(label, size, TFONT_REGULAR, mx(tx, tw), y + (h - lh) / 2, tw, 1, align_start(), GFX_BLACK);
+    return w;
 }
 
 void format_date(int64_t t, char *buf, int n)

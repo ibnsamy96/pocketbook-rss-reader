@@ -50,6 +50,11 @@ void gfx_circle(int cx, int cy, int r, int t, uint8_t c);
 void gfx_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint8_t c);
 /* Copies a grayscale image. */
 void gfx_blit(int x, int y, const uint8_t *img, int iw, int ih, int pitch);
+/* Marks a rectangle as color 0xRRGGBB (tag swatches): color screens paint it
+ * in that color over what the canvas has there; grayscale screens show the
+ * canvas. Cleared by gfx_clear, and hidden by anything filled over it. */
+void gfx_color_rect(int x, int y, int w, int h, uint32_t rgb);
+int gfx_color_rect_count(void);
 
 /* Output palette: every pixel goes to the screen (and to PNGs) through map;
  * pixels drawn by gfx_blit (pictures) go through pic_map instead. NULL:
@@ -70,6 +75,7 @@ void gfx_update_fast(int x, int y, int w, int h);
 #ifndef PB_DEVICE
 /* Host only: saves the canvas as an 8-bit grayscale PNG. Returns 0 on success. */
 int gfx_save_png(const char *path);
+int gfx_save_png_color(const char *path);
 #endif
 
 #endif
