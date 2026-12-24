@@ -39,7 +39,7 @@ update format and the updater: `docs/releasing.md`.
    - runs `gh release create` with the zip, `update.json` and every installed file as an asset.
 6. **Check the release**: `gh release view vX.Y.Z` must list
    `rssreader-pocketbook.zip`, `update.json`, `rssreader-app.bin`, `rssreader-debug-app.bin`,
-   `cacert.pem`, `LICENSE.txt`, both `IBMPlexSansArabic-*.ttf` files, `OFL.txt` and `sources-sample.json`.
+   `cacert.pem`, `NOTICES`, both `IBMPlexSansArabic-*.ttf` files, `OFL.txt` and `sources-sample.json`.
 7. **Tell the user**: the version, what's in it, the release link, and how to update
    (Settings → Check for updates, or the zip from Releases).
    - Check `gh repo view --json visibility`. If it is still PRIVATE, remind them that
