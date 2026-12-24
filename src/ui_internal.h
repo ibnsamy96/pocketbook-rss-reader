@@ -27,6 +27,9 @@ typedef enum {
     SCR_REPORT,   /* debug report saved (rssreader-debug.app) */
     SCR_KEYWORDS, /* suggested articles: words and how suggestions show */
     SCR_HEADLINES, /* Check feeds: pick the headlines to download */
+    SCR_SECTION,   /* a simple Settings section: language, sources, library, about */
+    SCR_DISPLAY,   /* Settings > Appearance: colors and reading modes */
+    SCR_READING,   /* Settings > Reading: font, sizes, spacing, preview */
     SCR_COUNT
 } screen_id;
 
@@ -71,6 +74,19 @@ typedef enum {
     ACT_SHOW_HEADLINES,
     ACT_STAR,
     ACT_ZEN,
+    ACT_SECTION,      /* param: settings_section_t */
+    ACT_GOTO,         /* param: screen_id */
+    ACT_EXCLUDED,     /* opens the excluded words */
+    ACT_THEME,        /* param: theme_mode_t */
+    ACT_CUSTOM_BG,    /* param: color index */
+    ACT_CUSTOM_FG,
+    ACT_INVERT_PICS,
+    ACT_READING_MODE, /* param: reading_mode_t */
+    ACT_READ_DEC,     /* param: reading field */
+    ACT_READ_INC,
+    ACT_READ_ALIGN,   /* param: text_align_pref_t */
+    ACT_READ_TAB,
+    ACT_READ_RESET,
     ACT_HL_TOGGLE,
     ACT_HL_SOURCE,
     ACT_HL_ALL,
@@ -165,6 +181,11 @@ typedef enum { BTN_OUTLINE, BTN_FILLED, BTN_PLAIN } btn_style_t;
 void draw_button(int lx, int y, int w, int h, const char *label, btn_style_t style, action_t action, int param);
 /* Centred multi-line message in a box (used for empty states). */
 void draw_centered_text(const char *text, int y, int h, int size, uint8_t color);
+/* A row that opens something: an icon (icon_t, -1 none), a title, a gray
+ * summary under it and a chevron at the end side; full width at y. */
+void draw_nav_row(int y, int h, int icon, const char *title, const char *summary, action_t action, int param);
+/* A labelled checkbox row (logical margins m); returns its height. */
+int draw_check_row(int y, const char *label, int checked, action_t action, int param);
 /* Square checkbox at physical x, y with side s. */
 void draw_checkbox(int x, int y, int s, int checked);
 /* An On/Off switch at screen position x (already mirrored by the caller). */
@@ -225,6 +246,13 @@ typedef struct {
     void (*page)(int delta);              /* page turn: +1 next, -1 previous */
 } screen_t;
 
+typedef enum { SEC_LANGUAGE = 0, SEC_SOURCES, SEC_LIBRARY, SEC_ABOUT } settings_section_t;
+void settings_open_section(settings_section_t s);
+const char *settings_mode_name(int reading_mode);
+const char *settings_font_name(void);
+/* Opens the suggested (KW_SUGGEST) or excluded (KW_EXCLUDE) words page. */
+void keywords_open(int kind);
+extern const screen_t screen_section, screen_display, screen_reading;
 extern const screen_t screen_list, screen_article, screen_sources, screen_settings, screen_edit, screen_add_sources,
     screen_files, screen_fonts, screen_font_help, screen_search, screen_share, screen_export, screen_report, screen_keywords, screen_headlines;
 /* A QR code of text, centred, with its top at y; returns its side, or -1. */

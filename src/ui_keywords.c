@@ -12,8 +12,15 @@
 #define CHIP_ROWS 2
 
 static int page, pages_n = 1;
+static kw_kind_t kind = KW_SUGGEST;
 
 static void enter(void) { page = 0; }
+
+void keywords_open(int k)
+{
+    kind = k == KW_EXCLUDE ? KW_EXCLUDE : KW_SUGGEST;
+    ui_goto(SCR_KEYWORDS);
+}
 
 /* ---- word chips, flowing in the reading direction */
 
@@ -30,8 +37,8 @@ static int chips_page(int first, int y, int draw)
 {
     const int m = px(48), ch = px(76), gap = px(18);
     int lx = m, row = 0, i = first;
-    for (; i < store_keyword_count(); i++) {
-        const char *word = store_keyword(i);
+    for (; i < store_words_count(kind); i++) {
+        const char *word = store_word(kind, i);
         int w = chip_w(word);
         if (lx + w > ui_W - m && lx > m) {
             row++;
@@ -57,7 +64,7 @@ static int chips_page(int first, int y, int draw)
 static int page_start(int p)
 {
     int first = 0;
-    for (int k = 0; k < p && first < store_keyword_count(); k++)
+    for (int k = 0; k < p && first < store_words_count(kind); k++)
         first = chips_page(first, 0, 0);
     return first;
 }
@@ -66,7 +73,7 @@ static void count_pages(void)
 {
     pages_n = 1;
     int first = chips_page(0, 0, 0);
-    while (first < store_keyword_count()) {
+    while (first < store_words_count(kind)) {
         first = chips_page(first, 0, 0);
         pages_n++;
     }
@@ -98,7 +105,7 @@ static void draw_card(int y, int h, suggest_mode_t mode)
     ty += px(10);
 
     /* Two example headlines: one with the word, one without. */
-    const char *word = store_keyword_count() ? store_keyword(0) : tr(S_EX_WORD);
+    const char *word = store_words_count(kind) ? store_word(kind, 0) : tr(S_EX_WORD);
     char match[200];
     snprintf(match, sizeof(match), tr(S_EX_MATCH), word);
     int rh = (y + h - px(12) - ty) / 2, ex = m + px(16), ew = w - px(32);
@@ -109,20 +116,54 @@ static void draw_card(int y, int h, suggest_mode_t mode)
     hit_add(mx(m, w), y, w, h, ACT_SUGGEST_MODE, mode);
 }
 
+/* Excluded words: one headline that is hidden, one that is shown. */
+static void draw_exclude_example(int y)
+{
+    const int m = px(48), w = ui_W - 2 * m, h = px(360);
+    gfx_fill(mx(m, w), y, w, h, GFX_WHITE);
+    gfx_frame(mx(m, w), y, w, h, px(3), GFX_BLACK);
+    const char *word = store_words_count(kind) ? store_word(kind, 0) : tr(S_EX_EXCL_WORD);
+    char match[200];
+    snprintf(match, sizeof(match), tr(S_EX_MATCH), word);
+    int ix = m + px(28), iw = w - px(56), ty = y + px(26);
+    int ll = text_line_height(FS.label);
+    /* Hidden: gray and struck through. */
+    text_draw_simple(tr(S_EX_HIDDEN), FS.label, TFONT_BOLD, mx(ix, iw), ty, iw, 1, align_start(), GFX_DARK);
+    ty += ll + px(10);
+    int lh = text_line_height(FS.title_list);
+    int tw = text_width(match, FS.title_list, TFONT_BOLD);
+    if (tw > iw)
+        tw = iw;
+    text_draw_simple(match, FS.title_list, TFONT_BOLD, mx(ix, iw), ty, iw, 1, align_start(), GFX_GRAY);
+    gfx_hline(mx(ix, tw), ty + lh / 2, tw, px(3), GFX_GRAY);
+    ty += lh + px(4);
+    text_draw_simple(tr(S_EX_META), FS.meta, TFONT_REGULAR, mx(ix, iw), ty, iw, 1, align_start(), GFX_GRAY);
+    ty += text_line_height(FS.meta) + px(22);
+    gfx_hline(mx(ix, iw), ty, iw, px(2), GFX_LIGHT);
+    ty += px(22);
+    text_draw_simple(tr(S_EX_SHOWN), FS.label, TFONT_BOLD, mx(ix, iw), ty, iw, 1, align_start(), GFX_DARK);
+    ty += ll + px(10);
+    text_draw_simple(tr(S_EX_EXCL_OTHER), FS.title_list, TFONT_BOLD, mx(ix, iw), ty, iw, 1, align_start(), GFX_BLACK);
+    ty += lh + px(4);
+    text_draw_simple(tr(S_EX_META), FS.meta, TFONT_REGULAR, mx(ix, iw), ty, iw, 1, align_start(), GFX_DARK);
+}
+
 static void draw(void)
 {
     char count[48];
-    snprintf(count, sizeof(count), tr(S_KEYWORDS_N), store_keyword_count());
-    draw_header(tr(S_SUGGEST_TITLE), 1, count);
+    snprintf(count, sizeof(count), tr(S_KEYWORDS_N), store_words_count(kind));
+    int ex = kind == KW_EXCLUDE;
+    draw_header(tr(ex ? S_EXCLUDED_WORDS : S_SUGGEST_TITLE), 1, count);
     const int m = px(48), w = ui_W - 2 * m;
     int y = px(116) + px(26);
-    y += text_draw_simple(tr(S_SUGGEST_INTRO), FS.meta, TFONT_REGULAR, mx(m, w), y, w, 2, align_start(), GFX_DARK);
+    y += text_draw_simple(tr(ex ? S_EXCLUDE_INTRO : S_SUGGEST_INTRO), FS.meta, TFONT_REGULAR, mx(m, w), y, w, 3,
+                          align_start(), GFX_DARK);
     y += px(26);
 
     /* Words, then Add word. */
     count_pages();
     const int ch = px(76), gap = px(18), chips_h = CHIP_ROWS * ch + (CHIP_ROWS - 1) * gap;
-    if (!store_keyword_count()) {
+    if (!store_words_count(kind)) {
         text_draw_simple(tr(S_NO_WORDS), FS.button, TFONT_REGULAR, mx(m, w), y + (ch - text_line_height(FS.button)) / 2,
                          w, 1, align_start(), GFX_DARK);
     } else {
@@ -147,6 +188,10 @@ static void draw(void)
     }
     y += bh + px(36);
 
+    if (ex) {
+        draw_exclude_example(y);
+        return;
+    }
     /* The two ways of showing suggestions. */
     int cgap = px(24), card_h = (ui_H - px(30) - y - cgap) / 2;
     draw_card(y, card_h, SUGGEST_HIGHLIGHT);
@@ -158,11 +203,11 @@ static void on_word(const char *text, void *ud)
     (void)ud;
     if (!text || !*text)
         return;
-    if (store_keyword_count() >= STORE_MAX_KEYWORDS) {
+    if (store_words_count(kind) >= STORE_MAX_KEYWORDS) {
         ui_message(tr(S_WORDS_FULL));
         return;
     }
-    if (!store_add_keyword(text)) {
+    if (!store_add_word(kind, text)) {
         /* Only spaces add nothing silently; a repeated word says so. */
         int blank = 1;
         for (const char *p = text; *p && blank; p++)
@@ -186,7 +231,7 @@ static void action(action_t a, int param)
         platform_text_input(tr(S_WORD_TITLE), "", 60, 0, on_word, NULL);
         break;
     case ACT_KEYWORD_REMOVE:
-        store_remove_keyword(param);
+        store_remove_word(kind, param);
         store_save_settings();
         ui_refresh_screen(0);
         break;

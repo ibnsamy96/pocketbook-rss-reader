@@ -1,6 +1,8 @@
 /* Settings: interface language, font, sources, device Library, version, updates and the guide. */
 #include "fonts.h"
+#include "icons.h"
 #include "platform.h"
+#include "prefs.h"
 #include "store.h"
 #include "ui_internal.h"
 #include "update.h"
@@ -10,21 +12,62 @@
 #include <stdlib.h>
 #include <string.h>
 
-static void draw_label(const char *text, int y)
+static settings_section_t section;
+
+static const char *theme_name(void)
 {
-    const int m = px(48);
-    text_draw_simple(text, FS.label, TFONT_BOLD, mx(m, ui_W - 2 * m), y, ui_W - 2 * m, 1, align_start(), GFX_DARK);
+    static const str_id k[] = {S_THEME_DEVICE, S_THEME_LIGHT, S_THEME_DARK, S_THEME_CUSTOM};
+    return tr(k[prefs_theme_mode()]);
 }
 
-static void draw(void)
+const char *settings_mode_name(int m)
+{
+    static const str_id k[] = {S_RM_STANDARD, S_RM_CONTRAST, S_RM_EASY, S_RM_LARGE, S_RM_CUSTOM};
+    return tr(k[m]);
+}
+
+const char *settings_font_name(void)
+{
+    static char autoname[160];
+    snprintf(autoname, sizeof(autoname), tr(S_FONT_AUTO), fonts_auto_name());
+    return store_font_regular() ? store_font_family() : autoname;
+}
+
+/* ---- the hub: one row per section */
+
+static void draw_hub(void)
 {
     draw_header(tr(S_SETTINGS), 1, NULL);
-    const int m = px(48), w = ui_W - 2 * m;
-    int y = px(116) + px(50);
+    int y = px(116) + px(10);
+    const int rh = px(150);
+    char sum[256];
 
-    /* Language: a two-option segmented control. */
-    draw_label(tr(S_LANGUAGE), y);
-    y += text_line_height(FS.label) + px(18);
+    const char *ar_name = fonts_arabic_ok() ? tr(S_LANG_NAME_AR) : "Arabic";
+    draw_nav_row(y, rh, ICON_GLOBE, tr(S_LANGUAGE), i18n_lang() == LANG_AR ? ar_name : tr(S_LANG_NAME_EN),
+                 ACT_SECTION, SEC_LANGUAGE);
+    y += rh;
+    snprintf(sum, sizeof(sum), "%s \xC2\xB7 %s", theme_name(), settings_mode_name(prefs_reading_mode()));
+    draw_nav_row(y, rh, ICON_CONTRAST, tr(S_APPEARANCE), sum, ACT_GOTO, SCR_DISPLAY);
+    y += rh;
+    snprintf(sum, sizeof(sum), tr(S_SUM_READING), settings_font_name(), prefs_reading()->body);
+    draw_nav_row(y, rh, ICON_TEXT, tr(S_READING), sum, ACT_GOTO, SCR_READING);
+    y += rh;
+    snprintf(sum, sizeof(sum), tr(S_SUM_SOURCES), store_source_count(), store_words_count(KW_SUGGEST),
+             store_words_count(KW_EXCLUDE));
+    draw_nav_row(y, rh, ICON_RSS, tr(S_SOURCES_WORDS), sum, ACT_SECTION, SEC_SOURCES);
+    y += rh;
+    draw_nav_row(y, rh, ICON_BOOKS, tr(S_LIBRARY), tr(store_library_visible() ? S_LIB_SHOWN : S_LIB_HIDDEN),
+                 ACT_SECTION, SEC_LIBRARY);
+    y += rh;
+    snprintf(sum, sizeof(sum), tr(S_SUM_ABOUT), APP_VERSION);
+    draw_nav_row(y, rh, ICON_INFO, tr(S_UPDATES), sum, ACT_SECTION, SEC_ABOUT);
+}
+
+/* ---- the simple sections */
+
+static void draw_language(int y)
+{
+    const int m = px(48), w = ui_W - 2 * m;
     int bh = px(104), half = w / 2;
     lang_t cur = i18n_lang();
     draw_button(m, y, half, bh, tr(S_LANG_NAME_EN), cur == LANG_EN ? BTN_FILLED : BTN_OUTLINE, ACT_LANG, LANG_EN);
@@ -32,72 +75,62 @@ static void draw(void)
     const char *ar_name = fonts_arabic_ok() ? tr(S_LANG_NAME_AR) : "Arabic";
     draw_button(m + half - px(3), y, w - half + px(3), bh, ar_name, cur == LANG_AR ? BTN_FILLED : BTN_OUTLINE,
                 ACT_LANG, LANG_AR);
-    y += bh + px(56);
-    if (!fonts_arabic_ok()) {
-        /* Always in English: without such a font Arabic letters can't be drawn. */
-        y -= px(40);
-        y += text_draw_simple(tr(S_NO_ARABIC_FONT), FS.meta, TFONT_REGULAR, mx(m, w), y, w, 3, align_start(),
-                              GFX_DARK);
-        y += px(40);
-    }
+    y += bh + px(30);
+    if (!fonts_arabic_ok()) /* always in English: Arabic letters can't be drawn */
+        text_draw_simple(tr(S_NO_ARABIC_FONT), FS.meta, TFONT_REGULAR, mx(m, w), y, w, 3, align_start(), GFX_DARK);
+}
 
-    /* Font: the current family, drawn in itself. */
-    draw_label(tr(S_FONT), y);
-    y += text_line_height(FS.label) + px(18);
-    {
-        char autoname[160];
-        snprintf(autoname, sizeof(autoname), tr(S_FONT_AUTO), fonts_auto_name());
-        const char *fam = store_font_regular() ? store_font_family() : autoname;
-        int fx = mx(m, w);
-        gfx_frame(fx, y, w, bh, px(3), GFX_BLACK);
-        int lh2 = text_line_height(FS.button);
-        int cw = px(60), cs = px(30);
-        draw_chevron_forward(m + w - px(16) - (cw + cs) / 2, y + (bh - cs) / 2, cs, GFX_BLACK);
-        text_draw_simple(fam, FS.button, TFONT_REGULAR, mx(m + px(24), w - cw - px(64)), y + (bh - lh2) / 2,
-                         w - cw - px(64), 1, align_start(), GFX_BLACK);
-        hit_add(fx, y, w, bh, ACT_FONTS, 0);
-        y += bh + px(56);
-    }
+static void draw_sources(int y)
+{
+    const int rh = px(170);
+    char d[256];
+    snprintf(d, sizeof(d), tr(S_SOURCES_D), store_source_count());
+    draw_nav_row(y, rh, ICON_RSS, tr(S_MANAGE_SOURCES), d, ACT_SOURCES, 0);
+    y += rh;
+    snprintf(d, sizeof(d), tr(S_SUGGEST_D), store_words_count(KW_SUGGEST));
+    draw_nav_row(y, rh, ICON_STAR_OUTLINE, tr(S_SUGGESTED_WORDS), d, ACT_KEYWORDS, 0);
+    y += rh;
+    snprintf(d, sizeof(d), tr(S_EXCLUDE_D), store_words_count(KW_EXCLUDE));
+    draw_nav_row(y, rh, ICON_CROSS, tr(S_EXCLUDED_WORDS), d, ACT_EXCLUDED, 0);
+}
 
-    /* Sources list. */
-    char buf[64];
-    snprintf(buf, sizeof(buf), tr(S_SOURCES_N), store_source_count());
-    draw_label(tr(S_SOURCES), y);
-    y += text_line_height(FS.label) + px(18);
-    {
-        /* Manage sources and the suggested words, side by side. */
-        char words[64];
-        snprintf(words, sizeof(words), tr(S_SUGGEST_N), store_keyword_count());
-        int gap = px(24), hw = (w - gap) / 2;
-        draw_button(m, y, hw, px(104), buf, BTN_OUTLINE, ACT_SOURCES, 0);
-        draw_button(m + hw + gap, y, w - hw - gap, px(104), words, BTN_OUTLINE, ACT_KEYWORDS, 0);
-        y += px(104) + px(56);
-    }
+static void draw_library(int y)
+{
+    const int m = px(48), w = ui_W - 2 * m;
+    y += draw_check_row(y, tr(S_LIBRARY_SHOW), store_library_visible(), ACT_LIBRARY_TOGGLE, 0);
+    y += px(10);
+    text_draw_simple(tr(S_LIBRARY_NOTE), FS.meta, TFONT_REGULAR, mx(m, w), y, w, 3, align_start(), GFX_DARK);
+}
 
-    /* Device Library: a checkbox row and a note. */
-    draw_label(tr(S_LIBRARY), y);
-    y += text_line_height(FS.label) + px(18);
-    {
-        int box = px(56), rh = px(80), tw = w - box - px(28);
-        draw_checkbox(mx(m, box), y + (rh - box) / 2, box, store_library_visible());
-        text_draw_simple(tr(S_LIBRARY_SHOW), FS.button, TFONT_REGULAR, mx(m + box + px(28), tw),
-                         y + (rh - text_line_height(FS.button)) / 2, tw, 1, align_start(), GFX_BLACK);
-        hit_add(0, y, ui_W, rh, ACT_LIBRARY_TOGGLE, 0);
-        y += rh + px(6);
-        y += text_draw_simple(tr(S_LIBRARY_NOTE), FS.meta, TFONT_REGULAR, mx(m, w), y, w, 2, align_start(), GFX_DARK);
-        y += px(56);
-    }
-
-    /* Version and updates. */
-    draw_label(tr(S_UPDATES), y);
-    y += text_line_height(FS.label) + px(18);
+static void draw_about(int y)
+{
+    const int m = px(48), w = ui_W - 2 * m;
     char ver[96];
     snprintf(ver, sizeof(ver), tr(S_VERSION_N), APP_VERSION);
     text_draw_simple(ver, FS.button, TFONT_REGULAR, mx(m, w), y, w, 1, align_start(), GFX_BLACK);
-    y += text_line_height(FS.button) + px(18);
-    int gap = px(24), hw = (w - gap) / 2;
-    draw_button(m, y, hw, px(104), tr(S_CHECK_UPDATES), BTN_OUTLINE, ACT_CHECK_UPDATES, 0);
-    draw_button(m + hw + gap, y, w - hw - gap, px(104), tr(S_HOW_TO_USE), BTN_OUTLINE, ACT_HOW_TO_USE, 0);
+    y += text_line_height(FS.button) + px(30);
+    draw_button(m, y, w, px(104), tr(S_CHECK_UPDATES), BTN_OUTLINE, ACT_CHECK_UPDATES, 0);
+    y += px(104) + px(24);
+    draw_button(m, y, w, px(104), tr(S_HOW_TO_USE), BTN_OUTLINE, ACT_HOW_TO_USE, 0);
+}
+
+static void draw_section(void)
+{
+    static const str_id titles[] = {S_LANGUAGE, S_SOURCES_WORDS, S_LIBRARY, S_UPDATES};
+    draw_header(tr(titles[section]), 1, NULL);
+    int y = px(116) + px(40);
+    switch (section) {
+    case SEC_LANGUAGE: draw_language(y); break;
+    case SEC_SOURCES: draw_sources(px(116) + px(10)); break;
+    case SEC_LIBRARY: draw_library(y); break;
+    case SEC_ABOUT: draw_about(y); break;
+    }
+}
+
+void settings_open_section(settings_section_t s)
+{
+    section = s;
+    ui_goto(SCR_SECTION);
 }
 
 /* ---- updates */
@@ -229,6 +262,15 @@ static void check_updates(void)
 static void action(action_t a, int param)
 {
     switch (a) {
+    case ACT_SECTION:
+        settings_open_section((settings_section_t)param);
+        break;
+    case ACT_GOTO:
+        ui_goto((screen_id)param);
+        break;
+    case ACT_EXCLUDED:
+        keywords_open(KW_EXCLUDE);
+        break;
     case ACT_LANG:
         if ((lang_t)param == LANG_AR && !fonts_arabic_ok()) {
             ui_message(tr(S_NO_ARABIC_FONT));
@@ -248,7 +290,7 @@ static void action(action_t a, int param)
         fonts_open(0);
         break;
     case ACT_KEYWORDS:
-        ui_goto(SCR_KEYWORDS);
+        keywords_open(KW_SUGGEST);
         break;
     case ACT_CHECK_UPDATES:
         check_updates();
@@ -267,4 +309,5 @@ static void action(action_t a, int param)
     }
 }
 
-const screen_t screen_settings = {NULL, draw, action, NULL};
+const screen_t screen_settings = {NULL, draw_hub, action, NULL};
+const screen_t screen_section = {NULL, draw_section, action, NULL};

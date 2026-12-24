@@ -537,6 +537,70 @@ static void run(lang_t lang)
     shot("keywords_tick");
     ui_go_back();
 
+    /* Excluded words: empty, then one word. */
+    while (store_words_count(KW_EXCLUDE))
+        store_remove_word(KW_EXCLUDE, 0);
+    ui_open_screen(SCR_SETTINGS);
+    screen_settings.action(ACT_SECTION, SEC_SOURCES);
+    shot("settings_sources");
+    screen_section.action(ACT_EXCLUDED, 0);
+    shot("excluded_empty");
+    keywords_add_word(lang == LANG_AR ? "\xD8\xB1\xD9\x8A\xD8\xA7\xD8\xB6\xD8\xA9" /* رياضة */ : "football");
+    if (store_words_count(KW_EXCLUDE) != 1 || store_words_count(KW_SUGGEST) != 2)
+        fprintf(stderr, "keywords-check: FAIL excluded list\n");
+    shot("excluded");
+    ui_go_back();
+    ui_go_back();
+
+    /* The other sections, Appearance and Reading. */
+    ui_open_screen(SCR_SETTINGS);
+    screen_settings.action(ACT_SECTION, SEC_LANGUAGE);
+    shot("settings_language");
+    ui_go_back();
+    screen_settings.action(ACT_SECTION, SEC_LIBRARY);
+    shot("settings_library");
+    ui_go_back();
+    screen_settings.action(ACT_SECTION, SEC_ABOUT);
+    shot("settings_about");
+    ui_go_back();
+    screen_settings.action(ACT_GOTO, SCR_DISPLAY);
+    shot("appearance");
+    screen_display.action(ACT_THEME, THEME_CUSTOM);
+    screen_display.action(ACT_CUSTOM_BG, 1);
+    shot("appearance_custom");
+    screen_display.action(ACT_CUSTOM_FG, 1); /* light gray on light gray: refused */
+    shot("appearance_too_close");
+    ui_key(UIK_BACK);
+    if (prefs_custom_fg() != 0)
+        fprintf(stderr, "display-check: FAIL unreadable colors accepted\n");
+    screen_display.action(ACT_THEME, THEME_DARK);
+    screen_display.action(ACT_READING_MODE, RM_EASY);
+    shot("appearance_dark_easy");
+    screen_display.action(ACT_THEME, THEME_DEVICE);
+    screen_display.action(ACT_READING_MODE, RM_STANDARD);
+    ui_go_back();
+    screen_settings.action(ACT_GOTO, SCR_READING);
+    shot("reading");
+    screen_reading.action(ACT_READ_INC, 1); /* article text 105% */
+    screen_reading.action(ACT_READ_TAB, 1);
+    screen_reading.action(ACT_READ_INC, 6); /* line spacing */
+    screen_reading.action(ACT_READ_ALIGN, ALIGN_JUSTIFY);
+    shot("reading_spacing");
+    if (prefs_reading_mode() != RM_CUSTOM)
+        fprintf(stderr, "reading-check: FAIL mode not Custom after a change\n");
+    ui_go_back();
+    shot("settings_custom");
+    screen_settings.action(ACT_GOTO, SCR_READING);
+    screen_reading.action(ACT_READ_RESET, 0);
+    shot("reading_reset_ask");
+    ui_key(UIK_BACK);
+    prefs_set_reading(prefs_reading_defaults());
+    ui_apply_reading();
+    ui_apply_theme();
+    screen_reading.action(ACT_READ_TAB, 0);
+    ui_go_back();
+    store_save_settings();
+
     ui_open_screen(SCR_SETTINGS);
     shot("settings");
     /* Guide from Settings → How to use: four steps, then back to Settings. */

@@ -359,6 +359,43 @@ void draw_article_row(int idx, int y, int h, action_t action, int param, int che
     hit_add(0, y, ui_W, h, action, param);
 }
 
+void draw_nav_row(int y, int h, int icon, const char *title, const char *summary, action_t action, int param)
+{
+    const int m = px(48), is = px(56), cs = px(30);
+    int tx = m, tw = ui_W - 2 * m - px(60);
+    if (icon >= 0) {
+        icon_draw((icon_t)icon, mx(m, is), y + (h - is) / 2, is, GFX_BLACK);
+        tx = m + is + px(32);
+        tw = ui_W - m - px(60) - tx;
+    }
+    int lt = text_line_height(FS.button + px(4)), ls = text_line_height(FS.meta);
+    int ty = y + (h - lt - (summary ? ls + px(6) : 0)) / 2;
+    text_draw_simple(title, FS.button + px(4), TFONT_BOLD, mx(tx, tw), ty, tw, 1, align_start(), GFX_BLACK);
+    if (summary)
+        text_draw_simple(summary, FS.meta, TFONT_REGULAR, mx(tx, tw), ty + lt + px(6), tw, 1, align_start(), GFX_DARK);
+    draw_chevron_forward(ui_W - m - cs, y + (h - cs) / 2, cs, GFX_BLACK);
+    gfx_hline(mx(m, ui_W - 2 * m), y + h - px(2), ui_W - 2 * m, px(2), GFX_LIGHT);
+    hit_add(0, y, ui_W, h, action, param);
+}
+
+int draw_check_row(int y, const char *label, int checked, action_t action, int param)
+{
+    const int m = px(48), box = px(56), w = ui_W - 2 * m, tw = w - box - px(28);
+    int lh = text_line_height(FS.button);
+    int lines = 1;
+    text_layout_t *l = text_layout(label, FS.button, TFONT_REGULAR, tw, 2, TDIR_AUTO, 100);
+    if (l) {
+        lines = text_layout_lines(l);
+        text_layout_free(l);
+    }
+    int rh = lines > 1 ? px(40) + lines * lh : px(84);
+    draw_checkbox(mx(m, box), y + (rh - box) / 2, box, checked);
+    text_draw_simple(label, FS.button, TFONT_REGULAR, mx(m + box + px(28), tw), y + (rh - lines * lh) / 2, tw, 2,
+                     align_start(), GFX_BLACK);
+    hit_add(0, y, ui_W, rh, action, param);
+    return rh;
+}
+
 void draw_checkbox(int x, int y, int s, int checked)
 {
     int b = px(3) > 2 ? px(3) : 2;
@@ -541,7 +578,8 @@ void ui_progress_note(const char *title, const char *line, const char *note, int
 static const screen_t *screens[SCR_COUNT] = {&screen_list, &screen_article, &screen_sources, &screen_settings,
                                              &screen_edit, &screen_add_sources,  &screen_files, &screen_fonts,
                                              &screen_font_help, &screen_search, &screen_share, &screen_export,
-                                             &screen_report, &screen_keywords, &screen_headlines};
+                                             &screen_report, &screen_keywords, &screen_headlines, &screen_section,
+                                             &screen_display, &screen_reading};
 static screen_id stack[8];
 static int depth = 1; /* stack[0] = SCR_LIST */
 
