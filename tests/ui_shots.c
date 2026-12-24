@@ -457,6 +457,10 @@ static void run(lang_t lang)
         screen_article.page(1);
         shot("article_zen_p2");
         screen_article.action(ACT_ZEN, 0);
+        ui_go_back(); /* leaves on page 2: reopening continues there */
+        ui_open_article(a0);
+        shot("article_resumed");
+        screen_article.page(-1);
         ui_go_back();
         const struct {
             const char *name;

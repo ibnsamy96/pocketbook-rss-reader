@@ -335,6 +335,7 @@ typedef enum {
     S_FILTER_STARS,
     S_FILTER_STARRED,
     S_FILTER_NOT_STARRED,
+    S_CONTINUE_FROM,
     S_COUNT
 } str_id;
 

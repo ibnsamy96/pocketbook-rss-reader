@@ -46,6 +46,7 @@ static int meta_rtl;
 static int fresh;        /* opened now (not back from another screen) */
 static time_t page_since; /* when the current page appeared */
 static int zen;
+static int resumed; /* reopened on the saved page: "Continuing from N%" until the next turn */
 
 void article_set_index(int index)
 {
@@ -354,14 +355,19 @@ static void enter(void)
     const article_t *a = store_article(index_);
     if (!a)
         return;
+    int fresh_open = fresh;
     if (fresh) {
         fresh = 0;
         time_t now = time(NULL);
         stats_opened(a->id, a->source_url, now);
         store_set_last_read(index_, now);
     }
-    if (a->pos > 0 && !a->read)
+    resumed = 0;
+    if (a->pos > 0 && !a->read) {
         page = page_of_pos(a->pos);
+        if (page > 0 && fresh_open)
+            resumed = page * 100 / (npages ? npages : 1); /* the part before this page */
+    }
     page_since = time(NULL);
 }
 
@@ -455,6 +461,14 @@ static void draw(void)
     int zone_y = zen ? 0 : px(116), zone_h = ui_H - zone_y, zw = ui_W / 3;
     hit_add(mx(0, zw), zone_y, zw, zone_h, ACT_PAGE_PREV, 0);
     hit_add(mx(ui_W - zw, zw), zone_y, zw, zone_h, ACT_PAGE_NEXT, 0);
+    if (resumed) { /* a small black note in the page's bottom margin */
+        char msg[96];
+        snprintf(msg, sizeof(msg), tr(S_CONTINUE_FROM), resumed);
+        int tw = text_width(msg, FS.small, TFONT_BOLD) + px(40), th = text_line_height(FS.small) + px(12);
+        int nx = (ui_W - tw) / 2, ny = ui_H - th - px(10);
+        gfx_fill(nx, ny, tw, th, GFX_BLACK);
+        text_draw_simple(msg, FS.small, TFONT_BOLD, nx, ny + px(6), tw, 1, TALIGN_CENTER, GFX_WHITE);
+    }
     if (zen) { /* a small framed button in the bottom corner leaves zen */
         int bs = px(52), bx = mx(ui_W - px(24) - bs, bs), by = ui_H - bs - px(6);
         gfx_fill(bx, by, bs, bs, GFX_WHITE);
@@ -473,6 +487,7 @@ static void page_turn(int delta)
     if (p < 0 || p >= npages)
         return;
     note_page(); /* the time of the page left */
+    resumed = 0;
     page = p;
     note_page();
     ui_refresh_screen(0);

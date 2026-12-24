@@ -340,6 +340,7 @@ static const char *const strings_en[S_COUNT] = {
     [S_FILTER_STARS] = "Stars",
     [S_FILTER_STARRED] = "Starred",
     [S_FILTER_NOT_STARRED] = "Not starred",
+    [S_CONTINUE_FROM] = "Continuing from %d%%",
 };
 
 static const char *const strings_ar[S_COUNT] = {
@@ -675,6 +676,7 @@ static const char *const strings_ar[S_COUNT] = {
     [S_FILTER_STARS] = "النجمة",
     [S_FILTER_STARRED] = "بنجمة",
     [S_FILTER_NOT_STARRED] = "بلا نجمة",
+    [S_CONTINUE_FROM] = "متابعة من %d%%",
 };
 
 static const char *const months_en[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
