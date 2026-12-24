@@ -264,6 +264,7 @@ static const char *const strings_en[S_COUNT] = {
     [S_PDF_FONT_FALLBACK] = "The chosen font could not be used, so the default font was used.",
     [S_PDF_FONT_TITLE] = "Font for PDF files",
     [S_PDF_COLORS_NOTE] = "Colors show in the PDF; pictures stay gray.",
+    [S_N_HIGHLIGHTS] = "%d marked",
 };
 
 static const char *const strings_ar[S_COUNT] = {
@@ -523,6 +524,7 @@ static const char *const strings_ar[S_COUNT] = {
     [S_PDF_FONT_FALLBACK] = "تعذّر استخدام الخط المختار، فاستُخدم الخط الافتراضي.",
     [S_PDF_FONT_TITLE] = "خط ملفات PDF",
     [S_PDF_COLORS_NOTE] = "تظهر الألوان في ملف PDF، وتبقى الصور رمادية.",
+    [S_N_HIGHLIGHTS] = "مُعلَّم: %d",
 };
 
 static const char *const months_en[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",

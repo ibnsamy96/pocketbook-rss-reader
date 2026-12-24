@@ -49,9 +49,13 @@ void gfx_reset_clip(void)
     gfx_set_clip(0, 0, g_screen.w, g_screen.h);
 }
 
+static void pics_cut(int x0, int y0, int x1, int y1);
+static void pics_reset(void);
+
 void gfx_clear(uint8_t c)
 {
     memset(g_screen.px, c, (size_t)g_screen.w * g_screen.h);
+    pics_reset();
 }
 
 void gfx_fill(int x, int y, int w, int h, uint8_t c)
@@ -64,6 +68,7 @@ void gfx_fill(int x, int y, int w, int h, uint8_t c)
         return;
     for (int yy = y0; yy < y1; yy++)
         memset(g_screen.px + (size_t)yy * g_screen.w + x0, c, (size_t)(x1 - x0));
+    pics_cut(x0, y0, x1, y1); /* a panel drawn over a picture is no picture */
 }
 
 void gfx_fade_except(const int *rects, int n, int keep)
@@ -192,8 +197,94 @@ void gfx_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint8_t c)
         }
 }
 
+/* ---- output palette and picture rectangles */
+#define MAX_PICS 128
+static uint8_t g_map[256], g_pic_map[256];
+static int g_palette_on;
+static int g_pics[MAX_PICS][4], g_npics;
+
+void gfx_set_palette(const uint8_t *map, const uint8_t *pic_map)
+{
+    g_palette_on = 0;
+    for (int i = 0; i < 256; i++) {
+        g_map[i] = map ? map[i] : (uint8_t)i;
+        g_pic_map[i] = pic_map ? pic_map[i] : (uint8_t)i;
+        if (g_map[i] != i || g_pic_map[i] != i)
+            g_palette_on = 1;
+    }
+}
+
+static void add_pic(int x0, int y0, int x1, int y1)
+{
+    if (x1 <= x0 || y1 <= y0)
+        return;
+    if (g_npics == MAX_PICS) { /* merge into the last one */
+        int *r = g_pics[MAX_PICS - 1];
+        if (x0 < r[0]) r[0] = x0;
+        if (y0 < r[1]) r[1] = y0;
+        if (x1 > r[2]) r[2] = x1;
+        if (y1 > r[3]) r[3] = y1;
+        return;
+    }
+    g_pics[g_npics][0] = x0;
+    g_pics[g_npics][1] = y0;
+    g_pics[g_npics][2] = x1;
+    g_pics[g_npics][3] = y1;
+    g_npics++;
+}
+
+static void pics_reset(void) { g_npics = 0; }
+
+/* Removes the rectangle from the picture areas (splitting them). */
+static void pics_cut(int x0, int y0, int x1, int y1)
+{
+    int old[MAX_PICS][4], n = g_npics;
+    memcpy(old, g_pics, sizeof(int) * 4 * (size_t)n);
+    g_npics = 0;
+    for (int k = 0; k < n; k++) {
+        const int *r = old[k];
+        if (x1 <= r[0] || x0 >= r[2] || y1 <= r[1] || y0 >= r[3]) {
+            add_pic(r[0], r[1], r[2], r[3]);
+            continue;
+        }
+        if (r[1] < y0) add_pic(r[0], r[1], r[2], y0);
+        if (y1 < r[3]) add_pic(r[0], y1, r[2], r[3]);
+        int my0 = r[1] > y0 ? r[1] : y0, my1 = r[3] < y1 ? r[3] : y1;
+        if (r[0] < x0) add_pic(r[0], my0, x0, my1);
+        if (x1 < r[2]) add_pic(x1, my0, r[2], my1);
+    }
+}
+
+void gfx_output_region(int x, int y, int w, int h, uint8_t *out)
+{
+    for (int j = 0; j < h; j++) {
+        const uint8_t *src = g_screen.px + (size_t)(y + j) * g_screen.w + x;
+        uint8_t *dst = out + (size_t)j * w;
+        if (!g_palette_on) {
+            memcpy(dst, src, (size_t)w);
+            continue;
+        }
+        for (int i = 0; i < w; i++)
+            dst[i] = g_map[src[i]];
+        int yy = y + j;
+        for (int k = 0; k < g_npics; k++) {
+            const int *r = g_pics[k];
+            if (yy < r[1] || yy >= r[3])
+                continue;
+            int a = r[0] > x ? r[0] : x, b = r[2] < x + w ? r[2] : x + w;
+            for (int xx = a; xx < b; xx++)
+                dst[xx - x] = g_pic_map[src[xx - x]];
+        }
+    }
+}
+
 void gfx_blit(int x, int y, const uint8_t *img, int iw, int ih, int pitch)
 {
+    {
+        int x0 = x < clip_x0 ? clip_x0 : x, x1 = x + iw > clip_x1 ? clip_x1 : x + iw;
+        int y0 = y < clip_y0 ? clip_y0 : y, y1 = y + ih > clip_y1 ? clip_y1 : y + ih;
+        add_pic(x0, y0, x1, y1);
+    }
     for (int j = 0; j < ih; j++) {
         int yy = y + j;
         if (yy < clip_y0 || yy >= clip_y1)
@@ -227,16 +318,19 @@ void gfx_update(int x, int y, int w, int h, int full)
     bmp->height = (unsigned short)h;
     bmp->depth = 8;
     bmp->scanline = (unsigned short)w;
-    for (int j = 0; j < h; j++)
-        memcpy(bmp->data + (size_t)j * w, g_screen.px + (size_t)(y + j) * g_screen.w + x, (size_t)w);
+    gfx_output_region(x, y, w, h, bmp->data);
     DrawBitmap(x, y, bmp);
     free(bmp);
 
-    if (full)
+    if (full == 2)
+        DynamicUpdateA2(x, y, w, h);
+    else if (full)
         FullUpdate();
     else
         PartialUpdate(x, y, w, h);
 }
+
+void gfx_update_fast(int x, int y, int w, int h) { gfx_update(x, y, w, h, 2); }
 
 void gfx_update_all(int full)
 {
@@ -251,6 +345,7 @@ void gfx_update(int x, int y, int w, int h, int full)
 }
 
 void gfx_update_all(int full) { (void)full; }
+void gfx_update_fast(int x, int y, int w, int h) { (void)x; (void)y; (void)w; (void)h; }
 
 int gfx_save_png(const char *path)
 {
@@ -268,8 +363,12 @@ int gfx_save_png(const char *path)
     png_set_IHDR(png, info, (png_uint_32)g_screen.w, (png_uint_32)g_screen.h, 8, PNG_COLOR_TYPE_GRAY,
                  PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
     png_write_info(png, info);
-    for (int y = 0; y < g_screen.h; y++)
-        png_write_row(png, g_screen.px + (size_t)y * g_screen.w);
+    uint8_t *row = malloc((size_t)g_screen.w);
+    for (int y = 0; row && y < g_screen.h; y++) {
+        gfx_output_region(0, y, g_screen.w, 1, row);
+        png_write_row(png, row);
+    }
+    free(row);
     png_write_end(png, NULL);
     png_destroy_write_struct(&png, &info);
     fclose(f);

@@ -532,12 +532,15 @@ typedef struct {
     int cu;   /* the characters this glyph stands for: chars[cu, cu+cn) */
     uint8_t cn;
     uint8_t fid;
+    uint8_t sc; /* characters of its cluster in the source text */
+    int so;     /* source offset of its cluster (in the text given to text_layout) */
 } pglyph;
 
 typedef struct {
     int g0, ng;
     int width; /* pixels */
     int tu, tn; /* the line's text in logical order: chars[tu, tu+tn) */
+    int so, sn; /* the same text in the source: [so, so+sn) */
     uint8_t rtl;
     uint8_t para_start;
 } line_t;
@@ -554,7 +557,28 @@ struct text_layout {
     int para_gap;
     int max_lines;
     int truncated;
+    int nsrc;           /* code points in the source text */
+    int letter, word;   /* extra advance (26.6) after letters / spaces */
+    int justify;        /* stretch every line but a paragraph's last */
+    int width64;        /* layout width (26.6) */
 };
+
+/* Scripts whose letters join (Arabic): letter spacing would break them. */
+static int joins(uint32_t c)
+{
+    return (c >= 0x0600 && c <= 0x06FF) || (c >= 0x0750 && c <= 0x077F) || (c >= 0x08A0 && c <= 0x08FF) ||
+           (c >= 0xFB50 && c <= 0xFDFF) || (c >= 0xFE70 && c <= 0xFEFF);
+}
+
+/* Extra advance after code point c. */
+static int extra_after(const text_layout_t *l, uint32_t c)
+{
+    if (c == ' ' || c == 0xA0)
+        return l->word;
+    if (l->letter && !joins(c) && c > ' ')
+        return l->letter;
+    return 0;
+}
 
 static line_t *add_line(text_layout_t *l)
 {
@@ -703,6 +727,9 @@ static void measure(const text_layout_t *l, const uint32_t *text, int n, const F
             adv[info[i].cluster] += pos[i].x_advance;
         a = b;
     }
+    if (l->letter || l->word)
+        for (int k = 0; k < n; k++)
+            adv[k] += extra_after(l, text[k]);
 }
 
 typedef struct {
@@ -713,7 +740,8 @@ typedef struct {
 
 /* Emits one line made of text[s,e) in visual order. */
 static int emit_line(text_layout_t *l, const uint32_t *text, int textlen, int s, int e,
-                     const FriBidiLevel *levels, const uint8_t *roles, int rtl, int para_start)
+                     const FriBidiLevel *levels, const uint8_t *roles, int rtl, int para_start, int base,
+                     int last)
 {
     /* Trailing spaces are not drawn (rule L1: they would sit at the line end). */
     while (e > s && is_space(text[e - 1]))
@@ -731,6 +759,25 @@ static int emit_line(text_layout_t *l, const uint32_t *text, int textlen, int s,
     if (tu >= 0) {
         ln->tu = tu;
         ln->tn = e - s;
+    }
+    ln->so = base + s;
+    ln->sn = e - s;
+    /* Justification: the room left, shared by the spaces of the line. */
+    int stretch = 0;
+    if (l->justify && !last) {
+        int natural = 0, spaces = 0;
+        int *adv = malloc(sizeof(int) * (size_t)(e - s));
+        if (adv) {
+            measure(l, text + s, e - s, levels + s, roles + s, adv);
+            for (int k = 0; k < e - s; k++) {
+                natural += adv[k];
+                spaces += text[s + k] == ' ';
+            }
+            free(adv);
+        }
+        int room = l->width64 - natural;
+        if (spaces && room > 0 && room / spaces < l->size * 64)
+            stretch = room / spaces;
     }
 
     /* Split into runs of equal embedding level and font (logical order). */
@@ -810,6 +857,15 @@ static int emit_line(text_layout_t *l, const uint32_t *text, int textlen, int s,
             for (unsigned j = 0; j < gn; j++)
                 if (info[j].cluster > c && info[j].cluster < next)
                     next = info[j].cluster;
+            g[k].so = base + (int)c;
+            g[k].sc = (uint8_t)(next - c < 255 ? next - c : 255);
+            /* Spacing after the cluster's last glyph (visual order). */
+            int last_of_cluster = seg[i].level & 1 ? (k == 0 || info[k - 1].cluster != c)
+                                                   : (k + 1 == gn || info[k + 1].cluster != c);
+            if (last_of_cluster) {
+                for (unsigned q = c; q < next; q++)
+                    pen += extra_after(l, text[q]) + (text[q] == ' ' ? stretch : 0);
+            }
             g[k].cu = 0;
             g[k].cn = 0;
             if ((k == 0 || info[k - 1].cluster != c) && next > c && next - c < 256) {
@@ -843,7 +899,8 @@ static int resolve_levels(const uint32_t *cp, int n, text_dir_t dir, FriBidiLeve
 }
 
 /* Emits the final line of a truncated layout: text[s,e) + "…". */
-static void emit_ellipsis_line(text_layout_t *l, const uint32_t *cp, int s, int e, int rtl, int para_start)
+static void emit_ellipsis_line(text_layout_t *l, const uint32_t *cp, int s, int e, int rtl, int para_start,
+                               int base)
 {
     int n = e - s;
     uint32_t *t = malloc(sizeof(uint32_t) * (n + 1));
@@ -862,20 +919,21 @@ static void emit_ellipsis_line(text_layout_t *l, const uint32_t *cp, int s, int 
     int r;
     resolve_levels(t, n, rtl ? TDIR_RTL : TDIR_LTR, lev, &r);
     assign_fonts(t, n, l->style, roles);
-    emit_line(l, t, n, 0, n, lev, roles, rtl, para_start);
+    emit_line(l, t, n, 0, n, lev, roles, rtl, para_start, base + s, 1);
     free(t);
     free(lev);
     free(roles);
 }
 
 static int layout_paragraph(text_layout_t *l, const uint32_t *cp, int n, int width, text_dir_t dir,
-                            int more_after)
+                            int more_after, int base)
 {
     if (n == 0) {
         line_t *ln = add_line(l);
         if (ln) {
             ln->para_start = 1;
             ln->rtl = dir == TDIR_RTL;
+            ln->so = base;
         }
         return 0;
     }
@@ -936,12 +994,12 @@ static int layout_paragraph(text_layout_t *l, const uint32_t *cp, int n, int wid
                     e2 = k;
                     break;
                 }
-            emit_ellipsis_line(l, cp, start, e2, rtl, first);
+            emit_ellipsis_line(l, cp, start, e2, rtl, first, base);
             l->truncated = 1;
             break;
         }
 
-        emit_line(l, cp, n, start, end, levels, roles, rtl, first);
+        emit_line(l, cp, n, start, end, levels, roles, rtl, first, base, end >= n);
         first = 0;
         start = end;
         while (start < n && is_space(cp[start]))
@@ -958,9 +1016,21 @@ static int layout_paragraph(text_layout_t *l, const uint32_t *cp, int n, int wid
 text_layout_t *text_layout(const char *utf8, int size, font_style_t style, int width, int max_lines,
                            text_dir_t dir, int line_spacing)
 {
+    return text_layout_ex(utf8, size, style, width, max_lines, dir, line_spacing, NULL);
+}
+
+text_layout_t *text_layout_ex(const char *utf8, int size, font_style_t style, int width, int max_lines,
+                              text_dir_t dir, int line_spacing, const text_opts_t *opts)
+{
     text_layout_t *l = calloc(1, sizeof(*l));
     if (!l)
         return NULL;
+    if (opts) {
+        l->letter = size * 64 * opts->letter_pct / 100;
+        l->word = size * 64 / 4 * opts->word_pct / 100; /* a space is about a quarter em */
+        l->justify = opts->justify;
+    }
+    l->width64 = (width < 1 ? 1 : width) * 64;
     l->size = size;
     l->style = style;
     l->max_lines = max_lines;
@@ -975,12 +1045,13 @@ text_layout_t *text_layout(const char *utf8, int size, font_style_t style, int w
         free(l);
         return NULL;
     }
+    l->nsrc = n;
     int p = 0;
     while (p <= n) {
         int q = p;
         while (q < n && cp[q] != '\n')
             q++;
-        layout_paragraph(l, cp + p, q - p, width, dir, q < n);
+        layout_paragraph(l, cp + p, q - p, width, dir, q < n, p);
         if (l->truncated || (max_lines > 0 && l->nlines >= max_lines))
             break;
         p = q + 1;
@@ -1091,4 +1162,139 @@ int text_draw_dir(const char *utf8, int size, font_style_t style, int x, int y, 
     text_draw(l, 0, l->nlines, x, y, width, align, color);
     text_layout_free(l);
     return h;
+}
+
+/* ---- source positions (reading position, highlights) */
+
+int text_layout_source_len(const text_layout_t *l) { return l ? l->nsrc : 0; }
+int text_layout_line_start(const text_layout_t *l, int i) { return l->lines[i].so; }
+int text_layout_line_end(const text_layout_t *l, int i) { return l->lines[i].so + l->lines[i].sn; }
+
+int text_layout_line_of(const text_layout_t *l, int pos)
+{
+    int best = 0;
+    for (int i = 0; i < l->nlines; i++)
+        if (l->lines[i].so <= pos)
+            best = i;
+    return best;
+}
+
+static int line_x0(const text_layout_t *l, int i, int width, text_align_t align)
+{
+    const line_t *ln = &l->lines[i];
+    if (align == TALIGN_START)
+        align = ln->rtl ? TALIGN_RIGHT : TALIGN_LEFT;
+    if (align == TALIGN_RIGHT)
+        return width - ln->width;
+    if (align == TALIGN_CENTER)
+        return (width - ln->width) / 2;
+    return 0;
+}
+
+/* Pixel span [x0, x1) of glyph k of line ln (relative to the line start). */
+static void glyph_span(const text_layout_t *l, const line_t *ln, int k, int *x0, int *x1)
+{
+    const pglyph *g = &l->glyphs[ln->g0 + k];
+    int a = g->x, b = k + 1 < ln->ng ? l->glyphs[ln->g0 + k + 1].x : ln->width * 64;
+    if (b < a) {
+        int t = a;
+        a = b;
+        b = t;
+    }
+    *x0 = a >> 6;
+    *x1 = (b + 63) >> 6;
+}
+
+int text_layout_hit(const text_layout_t *l, int i, int x, int width, text_align_t align)
+{
+    if (!l || i < 0 || i >= l->nlines)
+        return -1;
+    const line_t *ln = &l->lines[i];
+    if (!ln->ng)
+        return ln->so;
+    x -= line_x0(l, i, width, align);
+    int best = -1, bestd = 1 << 30;
+    for (int k = 0; k < ln->ng; k++) {
+        int a, b;
+        glyph_span(l, ln, k, &a, &b);
+        const pglyph *g = &l->glyphs[ln->g0 + k];
+        if (x >= a && x < b)
+            return g->so;
+        int d = x < a ? a - x : x - b + 1;
+        if (d < bestd) {
+            bestd = d;
+            best = g->so;
+        }
+    }
+    return best;
+}
+
+int text_layout_range_rects(const text_layout_t *l, int i, int c0, int c1, int width, text_align_t align,
+                            int *spans, int max)
+{
+    if (!l || i < 0 || i >= l->nlines || c1 <= c0)
+        return 0;
+    const line_t *ln = &l->lines[i];
+    int x0 = line_x0(l, i, width, align), n = 0;
+    /* Glyphs in the range, merged into runs that touch. */
+    int cur_a = 0, cur_b = -1;
+    for (int k = 0; k < ln->ng; k++) {
+        const pglyph *g = &l->glyphs[ln->g0 + k];
+        if (g->so + (g->sc ? g->sc : 1) <= c0 || g->so >= c1)
+            continue;
+        int a, b;
+        glyph_span(l, ln, k, &a, &b);
+        if (cur_b >= 0 && a <= cur_b + 1 && b >= cur_a - 1) {
+            if (a < cur_a)
+                cur_a = a;
+            if (b > cur_b)
+                cur_b = b;
+            continue;
+        }
+        if (cur_b >= 0 && n < max) {
+            spans[2 * n] = x0 + cur_a;
+            spans[2 * n + 1] = x0 + cur_b;
+            n++;
+        }
+        cur_a = a;
+        cur_b = b;
+    }
+    if (cur_b >= 0 && n < max) {
+        spans[2 * n] = x0 + cur_a;
+        spans[2 * n + 1] = x0 + cur_b;
+        n++;
+    }
+    return n;
+}
+
+void text_layout_word_at(const text_layout_t *l, int pos, const char *utf8_unused, int *ws, int *we)
+{
+    (void)utf8_unused;
+    /* Word bounds from the line's glyph clusters: the run of clusters
+     * around pos without a space. */
+    int i = text_layout_line_of(l, pos);
+    const line_t *ln = &l->lines[i];
+    *ws = pos;
+    *we = pos + 1;
+    if (!ln->tn)
+        return;
+    int rel = pos - ln->so;
+    if (rel < 0 || rel >= ln->tn)
+        return;
+    const uint32_t *t = l->chars + ln->tu;
+    int a = rel, b = rel;
+    if (is_space(t[rel]))
+        return;
+    while (a > 0 && !is_space(t[a - 1]))
+        a--;
+    while (b < ln->tn && !is_space(t[b]))
+        b++;
+    /* Trim surrounding punctuation so a tap on "word," selects "word". */
+    while (b > a + 1 && (t[b - 1] == ',' || t[b - 1] == '.' || t[b - 1] == 0x060C || t[b - 1] == ';' ||
+                         t[b - 1] == ':' || t[b - 1] == '"' || t[b - 1] == ')' || t[b - 1] == 0x201D))
+        b--;
+    while (a < b - 1 && (t[a] == '"' || t[a] == '(' || t[a] == 0x201C))
+        a++;
+    *ws = ln->so + a;
+    *we = ln->so + b;
 }

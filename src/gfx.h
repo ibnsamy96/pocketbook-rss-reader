@@ -51,11 +51,21 @@ void gfx_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint8_t c);
 /* Copies a grayscale image. */
 void gfx_blit(int x, int y, const uint8_t *img, int iw, int ih, int pitch);
 
+/* Output palette: every pixel goes to the screen (and to PNGs) through map;
+ * pixels drawn by gfx_blit (pictures) go through pic_map instead. NULL:
+ * identity. The canvas itself is never changed. */
+void gfx_set_palette(const uint8_t *map, const uint8_t *pic_map);
+/* Copies a region as it will be shown (palette applied) into out (w*h). */
+void gfx_output_region(int x, int y, int w, int h, uint8_t *out);
+
 /* Pushes a region to the physical screen. full = 1 forces a full e-ink
  * refresh (flashes, clears ghosting); otherwise a partial update.
  * No-op on the host. */
 void gfx_update(int x, int y, int w, int h, int full);
 void gfx_update_all(int full);
+/* Fast black-and-white update (A2 waveform) for interactive feedback such as
+ * a selection being dragged; follow with gfx_update to restore the grays. */
+void gfx_update_fast(int x, int y, int w, int h);
 
 #ifndef PB_DEVICE
 /* Host only: saves the canvas as an 8-bit grayscale PNG. Returns 0 on success. */

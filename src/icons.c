@@ -92,6 +92,143 @@ void icon_draw(icon_t icon, int x, int y, int s, uint8_t c)
             gfx_triangle((int)cx, (int)cy, px_[k], py_[k], px_[(k + 1) % 10], py_[(k + 1) % 10], c);
         break;
     }
+    case ICON_STAR_OUTLINE: {
+        float cx = x + s * 0.5f, cy = y + s * 0.54f, ro = s * 0.48f, ri = s * 0.2f;
+        int px_[10], py_[10];
+        for (int k = 0; k < 10; k++) {
+            const float pi = 3.14159265f;
+            float a = -pi / 2 + k * pi / 5;
+            float r = (k & 1) ? ri : ro;
+            px_[k] = (int)(cx + r * cosf(a) + 0.5f);
+            py_[k] = (int)(cy + r * sinf(a) + 0.5f);
+        }
+        for (int k = 0; k < 10; k++)
+            gfx_line(px_[k], py_[k], px_[(k + 1) % 10], py_[(k + 1) % 10], t, c);
+        break;
+    }
+    case ICON_EXPAND:
+        gfx_line(P(10, 36), P(10, 10), t, c);
+        gfx_line(P(10, 10), P(36, 10), t, c);
+        gfx_line(P(64, 10), P(90, 10), t, c);
+        gfx_line(P(90, 10), P(90, 36), t, c);
+        gfx_line(P(90, 64), P(90, 90), t, c);
+        gfx_line(P(90, 90), P(64, 90), t, c);
+        gfx_line(P(36, 90), P(10, 90), t, c);
+        gfx_line(P(10, 90), P(10, 64), t, c);
+        break;
+    case ICON_NOTE:
+        gfx_line(P(18, 8), P(64, 8), t, c);
+        gfx_line(P(64, 8), P(84, 28), t, c);
+        gfx_line(P(84, 28), P(84, 92), t, c);
+        gfx_line(P(84, 92), P(18, 92), t, c);
+        gfx_line(P(18, 92), P(18, 8), t, c);
+        gfx_line(P(64, 8), P(64, 28), t, c);
+        gfx_line(P(64, 28), P(84, 28), t, c);
+        gfx_line(P(30, 46), P(72, 46), t, c);
+        gfx_line(P(30, 62), P(72, 62), t, c);
+        gfx_line(P(30, 78), P(58, 78), t, c);
+        break;
+    case ICON_CHART:
+        gfx_line(P(8, 92), P(92, 92), t, c);
+        gfx_fill(x + s * 16 / 100, y + s * 52 / 100, s * 16 / 100, s * 36 / 100, c);
+        gfx_fill(x + s * 42 / 100, y + s * 18 / 100, s * 16 / 100, s * 70 / 100, c);
+        gfx_fill(x + s * 68 / 100, y + s * 38 / 100, s * 16 / 100, s * 50 / 100, c);
+        break;
+    case ICON_CONTRAST: {
+        int r = s * 42 / 100, cx = x + s / 2, cy = y + s / 2;
+        gfx_circle(cx, cy, r, t, c);
+        for (int j = -r; j <= r; j++) { /* fill the right half */
+            int half = (int)sqrtf((float)(r * r - j * j));
+            gfx_fill(cx, cy + j, half, 1, c);
+        }
+        break;
+    }
+    case ICON_TEXT:
+        gfx_line(P(8, 74), P(28, 20), t + t / 3, c);
+        gfx_line(P(28, 20), P(48, 74), t + t / 3, c);
+        gfx_line(P(16, 54), P(40, 54), t, c);
+        gfx_line(P(58, 34), P(92, 34), t, c);
+        gfx_line(P(58, 54), P(92, 54), t, c);
+        gfx_line(P(58, 74), P(92, 74), t, c);
+        break;
+    case ICON_GLOBE: {
+        int cx = x + s / 2, cy = y + s / 2, r = s * 42 / 100;
+        gfx_circle(cx, cy, r, t, c);
+        gfx_line(P(8, 50), P(92, 50), t, c);
+        gfx_line(P(50, 8), P(50, 92), t, c);
+        gfx_line(P(18, 28), P(82, 28), t, c);
+        gfx_line(P(18, 72), P(82, 72), t, c);
+        break;
+    }
+    case ICON_RSS:
+        gfx_circle(x + s * 20 / 100, y + s * 80 / 100, s * 10 / 100, 0, c);
+        for (int k = 0; k < 2; k++) {
+            float r = s * (k ? 0.72f : 0.42f);
+            float ox = x + s * 0.12f, oy = y + s * 0.88f;
+            int lx = (int)(ox + r), ly = (int)oy;
+            for (int a = 1; a <= 9; a++) {
+                float ang = a * 3.14159265f / 18;
+                int nx = (int)(ox + r * cosf(ang)), ny = (int)(oy - r * sinf(ang));
+                gfx_line(lx, ly, nx, ny, t, c);
+                lx = nx, ly = ny;
+            }
+        }
+        break;
+    case ICON_BOOKS:
+        gfx_frame(x + s * 10 / 100, y + s * 14 / 100, s * 20 / 100, s * 76 / 100, t, c);
+        gfx_frame(x + s * 36 / 100, y + s * 22 / 100, s * 20 / 100, s * 68 / 100, t, c);
+        gfx_line(P(64, 26), P(80, 20), t, c);
+        gfx_line(P(80, 20), P(94, 86), t, c);
+        gfx_line(P(94, 86), P(78, 92), t, c);
+        gfx_line(P(78, 92), P(64, 26), t, c);
+        break;
+    case ICON_INFO:
+        gfx_circle(x + s / 2, y + s / 2, s * 42 / 100, t, c);
+        gfx_circle(x + s / 2, y + s * 30 / 100, t, 0, c);
+        gfx_line(P(50, 44), P(50, 74), t + t / 3, c);
+        break;
+    case ICON_PLUS:
+        gfx_line(P(50, 14), P(50, 86), t + t / 2, c);
+        gfx_line(P(14, 50), P(86, 50), t + t / 2, c);
+        break;
+    case ICON_MINUS:
+        gfx_line(P(14, 50), P(86, 50), t + t / 2, c);
+        break;
+    case ICON_PEN:
+        gfx_line(P(20, 80), P(74, 26), t * 2, c);
+        gfx_triangle(P(12, 90), P(16, 72), P(28, 84), c);
+        gfx_line(P(68, 18), P(84, 34), t, c);
+        break;
+    case ICON_TRASH:
+        gfx_line(P(12, 22), P(88, 22), t, c);
+        gfx_line(P(38, 22), P(40, 10), t, c);
+        gfx_line(P(40, 10), P(60, 10), t, c);
+        gfx_line(P(60, 10), P(62, 22), t, c);
+        gfx_line(P(20, 22), P(26, 92), t, c);
+        gfx_line(P(26, 92), P(74, 92), t, c);
+        gfx_line(P(74, 92), P(80, 22), t, c);
+        gfx_line(P(40, 36), P(42, 78), t, c);
+        gfx_line(P(60, 36), P(58, 78), t, c);
+        break;
+    case ICON_QR: {
+        int q = s * 30 / 100;
+        gfx_frame(x + s * 6 / 100, y + s * 6 / 100, q, q, t, c);
+        gfx_frame(x + s * 64 / 100, y + s * 6 / 100, q, q, t, c);
+        gfx_frame(x + s * 6 / 100, y + s * 64 / 100, q, q, t, c);
+        gfx_fill(x + s * 14 / 100, y + s * 14 / 100, q / 2, q / 2, c);
+        gfx_fill(x + s * 72 / 100, y + s * 14 / 100, q / 2, q / 2, c);
+        gfx_fill(x + s * 14 / 100, y + s * 72 / 100, q / 2, q / 2, c);
+        gfx_fill(x + s * 64 / 100, y + s * 64 / 100, s * 12 / 100, s * 12 / 100, c);
+        gfx_fill(x + s * 82 / 100, y + s * 82 / 100, s * 12 / 100, s * 12 / 100, c);
+        gfx_fill(x + s * 82 / 100, y + s * 64 / 100, s * 12 / 100, s * 12 / 100, c);
+        break;
+    }
+    case ICON_HIGHLIGHT:
+        gfx_triangle(P(54, 14), P(86, 46), P(40, 78), c);
+        gfx_triangle(P(54, 14), P(40, 78), P(22, 46), c);
+        gfx_triangle(P(22, 60), P(38, 76), P(14, 84), c);
+        gfx_fill(x + s * 8 / 100, y + s * 88 / 100, s * 84 / 100, t, c);
+        break;
     }
 #undef P
 }

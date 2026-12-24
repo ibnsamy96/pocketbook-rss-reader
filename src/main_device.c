@@ -8,6 +8,7 @@
 #include "i18n.h"
 #include "net.h"
 #include "platform.h"
+#include "prefs.h"
 #include "store.h"
 #include "text.h"
 #include "ui.h"
@@ -122,6 +123,25 @@ int platform_open_file(const char *path) { return OpenBook(path, "", 0) >= 0 ? 0
 
 void platform_exit(void) { CloseApp(); }
 
+/* The firmware's dark (inverted) screen setting, where it has one. Keys seen
+ * in global.cfg differ between firmware versions; the debug report lists
+ * the candidates so this can be checked on a reader. */
+static int panel_invert = -1; /* set by EVT_PANEL_SETREADINGMODE_INVERT */
+
+int platform_device_dark(void)
+{
+    if (panel_invert >= 0)
+        return panel_invert;
+    iconfig *cfg = GetGlobalConfig();
+    if (!cfg)
+        return 0;
+    static const char *keys[] = {"invert_screen", "inverted", "night_mode", "dark_mode", "invertmode"};
+    for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++)
+        if (ReadInt(cfg, keys[i], 0) > 0)
+            return 1;
+    return 0;
+}
+
 const char *platform_storage_root(void) { return "/mnt/ext1"; }
 
 /* ---- startup */
@@ -231,6 +251,13 @@ static int handler(int type, int par1, int par2)
         else
             show_init_error();
         break;
+    case EVT_PANEL_SETREADINGMODE_INVERT:
+        panel_invert = !(panel_invert > 0);
+        if (ready && prefs_theme_mode() == THEME_DEVICE) {
+            ui_apply_theme();
+            ui_redraw_full();
+        }
+        return 1;
     case EVT_POINTERDOWN:
         down_x = par1;
         down_y = par2;

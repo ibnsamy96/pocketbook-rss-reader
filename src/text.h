@@ -70,7 +70,32 @@ int text_ascent(int size);
  * line_spacing is a percentage of the font's natural line height (100 = normal). */
 text_layout_t *text_layout(const char *utf8, int size, font_style_t style, int width, int max_lines,
                            text_dir_t dir, int line_spacing);
+/* Layout options: extra letter spacing (% of the size, never between joined
+ * Arabic letters), extra word spacing (% of a space), and justification
+ * (every line but a paragraph's last fills the width). */
+typedef struct {
+    int letter_pct, word_pct, justify;
+} text_opts_t;
+text_layout_t *text_layout_ex(const char *utf8, int size, font_style_t style, int width, int max_lines,
+                              text_dir_t dir, int line_spacing, const text_opts_t *opts);
 void text_layout_free(text_layout_t *l);
+
+/* ---- positions in the source text (code point offsets into utf8) */
+int text_layout_source_len(const text_layout_t *l);
+/* Source range of line i (trailing spaces excluded). */
+int text_layout_line_start(const text_layout_t *l, int i);
+int text_layout_line_end(const text_layout_t *l, int i);
+/* The line holding source offset pos (the last line starting at or before it). */
+int text_layout_line_of(const text_layout_t *l, int pos);
+/* Source offset of the character at x (relative to the drawing x) on line
+ * i drawn with width and align; the nearest one when x is outside. */
+int text_layout_hit(const text_layout_t *l, int i, int x, int width, text_align_t align);
+/* Pixel spans (x0, x1 pairs, relative to the drawing x) covering source
+ * [c0, c1) on line i: several for mixed-direction lines. Returns their count. */
+int text_layout_range_rects(const text_layout_t *l, int i, int c0, int c1, int width, text_align_t align,
+                            int *spans, int max);
+/* The word around source offset pos (on its line): [*ws, *we). */
+void text_layout_word_at(const text_layout_t *l, int pos, const char *unused, int *ws, int *we);
 
 int text_layout_lines(const text_layout_t *l);
 /* Height of line i including any paragraph gap before it. */

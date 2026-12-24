@@ -10,6 +10,7 @@
 #include "util.h"
 #include "net.h"
 #include "platform.h"
+#include "prefs.h"
 #include "store.h"
 #include "sync.h"
 #include "text.h"
@@ -54,6 +55,8 @@ static const char *storage_root = ".";
 const char *platform_storage_root(void) { return storage_root; }
 int platform_open_file(const char *path) { (void)path; return 0; }
 void platform_exit(void) { exit_requested = 1; }
+static int device_dark;
+int platform_device_dark(void) { return device_dark; }
 
 static const char *out_dir;
 static int shot_no;
@@ -407,6 +410,66 @@ static void run(lang_t lang)
     store_set_read(2, 0);
     store_set_read(find_article(0), 0);
     store_save_index();
+
+    /* Display: stars and reading progress on the list, zen, the themes and
+     * the reading modes. */
+    {
+        int a0 = find_article(0);
+        store_set_starred(a0, 1);
+        store_set_starred(1, 1);
+        store_set_position(3, 40, 45);
+        ui_open_screen(SCR_LIST);
+        list_reset();
+        ui_refresh_screen(1);
+        shot("list_marks");
+        ui_open_article(a0);
+        shot("article_header");
+        screen_article.action(ACT_ZEN, 0);
+        shot("article_zen");
+        screen_article.page(1);
+        shot("article_zen_p2");
+        screen_article.action(ACT_ZEN, 0);
+        ui_go_back();
+        const struct {
+            const char *name;
+            int theme, bg, fg, mode, dev;
+        } looks[] = {
+            {"dark", THEME_DARK, 255, 0, RM_STANDARD, 0},
+            {"paper", THEME_CUSTOM, 0xDD, 0x00, RM_STANDARD, 0},
+            {"graybg", THEME_CUSTOM, 0x55, 0xFF, RM_STANDARD, 0},
+            {"contrast", THEME_LIGHT, 255, 0, RM_CONTRAST, 0},
+            {"easy", THEME_LIGHT, 255, 0, RM_EASY, 0},
+            {"large", THEME_LIGHT, 255, 0, RM_LARGE, 0},
+            {"device_dark", THEME_DEVICE, 255, 0, RM_STANDARD, 1},
+        };
+        for (size_t k = 0; k < sizeof(looks) / sizeof(looks[0]); k++) {
+            char name[48];
+            prefs_set_theme_mode((theme_mode_t)looks[k].theme);
+            prefs_set_custom_colors(looks[k].bg, looks[k].fg);
+            prefs_set_reading_mode((reading_mode_t)looks[k].mode);
+            device_dark = looks[k].dev;
+            ui_apply_reading();
+            ui_apply_theme();
+            ui_open_screen(SCR_LIST);
+            list_reset();
+            ui_refresh_screen(1);
+            snprintf(name, sizeof(name), "%s_list", looks[k].name);
+            shot(name);
+            ui_open_article(a0);
+            snprintf(name, sizeof(name), "%s_article", looks[k].name);
+            shot(name);
+            ui_go_back();
+        }
+        device_dark = 0;
+        prefs_defaults();
+        ui_apply_reading();
+        ui_apply_theme();
+        store_set_starred(a0, 0);
+        store_set_starred(1, 0);
+        ((article_t *)store_article(3))->progress = 0;
+        store_set_position(3, 0, 0);
+        store_save_index();
+    }
 
     /* Filters: open from the header, choose Unread + one source, apply. */
     {

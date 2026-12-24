@@ -21,6 +21,7 @@ OUT=$ROOT/RSS-Reader-debug-report_$STAMP.txt
     echo "== app version"; "$APPDIR/rssreader.app" --version 2>&1
     echo "== files"; ls -la "$APPDIR/rssreader.app" "$APPDIR/rssreader" "$APPDIR/rssreader/fonts" 2>&1
     echo "== fonts"; ls -la /ebrmain/fonts "$ROOT/system/fonts" /mnt/ext2/system/fonts 2>&1
+    echo "== display settings"; grep -i -E "invert|night|dark|theme" "$ROOT/system/config/global.cfg" /ebrmain/config/global.cfg 2>&1 | head -40
     echo "== libraries"
     LD_TRACE_LOADED_OBJECTS=1 "$APPDIR/rssreader.app" 2>&1
     echo "== run"

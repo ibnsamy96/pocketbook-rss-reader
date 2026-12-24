@@ -1,7 +1,9 @@
 #include "icons.h"
 #include "img.h"
 #include "net.h"
+#include "notes.h"
 #include "platform.h"
+#include "prefs.h"
 #include "store.h"
 #include "sync.h"
 #include "ui_internal.h"
@@ -308,20 +310,44 @@ void draw_article_row(int idx, int y, int h, action_t action, int param, int che
     cy += px(6);
 
     char meta[512];
-    char mins[32];
-    format_minutes(reading_minutes(store_article_words(idx)), mins, sizeof(mins));
-    format_meta(art->source_name, art->date ? art->date : art->fetched, rtl, mins, meta, sizeof(meta));
+    char extra[96];
+    format_minutes(reading_minutes(store_article_words(idx)), extra, sizeof(extra));
+    int started = !art->read && art->progress > 0 && art->progress < 100;
+    if (started) { /* how far the reader got */
+        size_t el = strlen(extra);
+        snprintf(extra + el, sizeof(extra) - el, "  \xC2\xB7  %d%%", art->progress);
+    }
+    int with_note = 0, nnotes = notes_count_for(art->id, &with_note);
+    if (nnotes) {
+        size_t el = strlen(extra);
+        snprintf(extra + el, sizeof(extra) - el, "  \xC2\xB7  ");
+        el = strlen(extra);
+        snprintf(extra + el, sizeof(extra) - el, tr(S_N_HIGHLIGHTS), nnotes);
+    }
+    format_meta(art->source_name, art->date ? art->date : art->fetched, rtl, extra, meta, sizeof(meta));
     int mtx = mx(tx, tw), mtw = tw;
-    if (art->read) {
+    /* Marks before the meta: starred, read. */
+    int marks[2] = {art->starred ? ICON_STAR : -1, art->read ? ICON_CHECK : -1};
+    for (int k = 0; k < 2; k++) {
+        if (marks[k] < 0)
+            continue;
         int is = text_line_height(FS.meta) * 8 / 10, ig = px(12);
         int ix = rtl ? mtx + mtw - is : mtx;
-        icon_draw(ICON_CHECK, ix, cy + (text_line_height(FS.meta) - is) / 2, is, GFX_DARK);
+        icon_draw((icon_t)marks[k], ix, cy + (text_line_height(FS.meta) - is) / 2, is, GFX_DARK);
         mtw -= is + ig;
         if (!rtl)
             mtx += is + ig;
     }
     cy += text_draw_dir(meta, FS.meta, TFONT_REGULAR, mtx, cy, mtw, 1, al, GFX_DARK, rtl ? TDIR_RTL : TDIR_LTR);
     cy += px(6);
+    if (started) { /* a thin bar: the part read */
+        int bw = tw / 3, bh = px(6), bx = mx(tx, tw);
+        int lx = rtl ? bx + tw - bw : bx;
+        gfx_fill(lx, cy, bw, bh, GFX_LIGHT);
+        int fw = bw * art->progress / 100;
+        gfx_fill(rtl ? lx + bw - fw : lx, cy, fw, bh, GFX_DARK);
+        cy += bh + px(8);
+    }
 
     int remaining = y + h - px(18) - cy;
     int lines = remaining / text_line_height(FS.summary);
@@ -536,15 +562,24 @@ void ui_refresh_screen(int full)
         screens[ui_current()]->draw();
     if (dlg.type != DLG_NONE)
         draw_dialog();
-    if (!full && ++partial_count >= PARTIALS_BEFORE_FULL)
+    /* Dark backgrounds ghost sooner on e-ink. */
+    if (!full && ++partial_count >= (ui_dark() ? PARTIALS_BEFORE_FULL / 2 : PARTIALS_BEFORE_FULL))
         full = 1;
     if (full)
         partial_count = 0;
     gfx_update_all(full);
 }
 
+/* The article saves its position before another screen covers or replaces it. */
+static void leaving(void)
+{
+    if (ui_current() == SCR_ARTICLE)
+        article_leave();
+}
+
 void ui_goto(screen_id s)
 {
+    leaving();
     if (depth < (int)(sizeof(stack) / sizeof(stack[0])))
         stack[depth++] = s;
     else
@@ -562,6 +597,7 @@ void ui_go_back_n(int n)
         platform_exit();
         return;
     }
+    leaving();
     depth -= n;
     if (screens[ui_current()]->enter)
         screens[ui_current()]->enter();
@@ -573,6 +609,7 @@ void ui_go_home(void)
 {
     if (depth <= 1)
         return;
+    leaving();
     depth = 1;
     if (screens[SCR_LIST]->enter)
         screens[SCR_LIST]->enter();
@@ -595,16 +632,8 @@ void ui_init(void)
 {
     ui_W = gfx_width();
     ui_H = gfx_height();
-    FS.header = px(46);
-    FS.title_list = px(33);
-    FS.meta = px(24);
-    FS.summary = px(27);
-    FS.button = px(29);
-    FS.body = px(36);
-    FS.article_title = px(48);
-    FS.small = px(23);
-    FS.label = px(26);
-    FS.field = px(31);
+    ui_apply_reading();
+    ui_apply_theme();
     depth = 1;
     stack[0] = SCR_LIST;
     dlg_free();
@@ -614,6 +643,62 @@ void ui_init(void)
 }
 
 void ui_redraw_full(void) { ui_refresh_screen(1); }
+
+/* ---- reading sizes and display theme */
+
+static int pct(int base, int p) { return (base * p + 50) / 100; }
+
+void ui_apply_reading(void)
+{
+    const reading_prefs_t *r = prefs_reading();
+    FS.header = pct(px(46), r->ui);
+    FS.title_list = pct(px(33), r->list_title);
+    FS.meta = pct(px(24), r->meta);
+    FS.summary = pct(px(27), r->summary);
+    FS.button = pct(px(29), r->ui);
+    FS.body = pct(px(36), r->body);
+    FS.article_title = pct(px(48), r->title);
+    FS.small = pct(px(23), r->ui);
+    FS.label = pct(px(26), r->ui);
+    FS.field = pct(px(31), r->ui);
+}
+
+static int theme_bg = 255, theme_fg = 0;
+
+int ui_dark(void) { return theme_bg < theme_fg; }
+
+void ui_theme_colors(int *bg, int *fg)
+{
+    switch (prefs_theme_mode()) {
+    case THEME_DARK:
+        *bg = 0, *fg = 255;
+        break;
+    case THEME_CUSTOM:
+        *bg = prefs_custom_bg(), *fg = prefs_custom_fg();
+        break;
+    case THEME_DEVICE: /* light when the reader has no dark mode */
+        *bg = platform_device_dark() ? 0 : 255;
+        *fg = 255 - *bg;
+        break;
+    default:
+        *bg = 255, *fg = 0;
+    }
+}
+
+void ui_apply_theme(void)
+{
+    ui_theme_colors(&theme_bg, &theme_fg);
+    int contrast = prefs_reading()->bold; /* High contrast */
+    uint8_t map[256], pic[256];
+    for (int v = 0; v < 256; v++) {
+        int c = v;
+        if (contrast) /* gray text and anti-aliasing pushed toward black */
+            c = v < 0x70 ? 0 : (v - 0x70) * 255 / (255 - 0x70);
+        map[v] = (uint8_t)(theme_fg + (theme_bg - theme_fg) * c / 255);
+        pic[v] = (uint8_t)(ui_dark() && prefs_invert_pictures() ? 255 - v : v);
+    }
+    gfx_set_palette(map, pic);
+}
 
 void ui_open_article(int index)
 {

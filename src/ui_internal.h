@@ -69,6 +69,8 @@ typedef enum {
     ACT_KEYWORD_REMOVE,
     ACT_SUGGEST_MODE,
     ACT_SHOW_HEADLINES,
+    ACT_STAR,
+    ACT_ZEN,
     ACT_HL_TOGGLE,
     ACT_HL_SOURCE,
     ACT_HL_ALL,
@@ -121,6 +123,12 @@ typedef struct {
     int header, title_list, meta, summary, button, body, article_title, small, label, field;
 } font_sizes_t;
 extern font_sizes_t FS;
+/* Recomputes FS from the Reading preferences. */
+void ui_apply_reading(void);
+/* The background and text gray levels of the theme in use. */
+void ui_theme_colors(int *bg, int *fg);
+/* 1 when the background is darker than the text. */
+int ui_dark(void);
 
 /* ---- hit regions, rebuilt on every draw */
 void hits_clear(void);
@@ -224,6 +232,9 @@ int draw_qr_code(const char *text, int y, int max_side);
 
 /* Screen-specific entry points. */
 void article_set_index(int index);
+/* Saves the reading position and the time read; called when the article
+ * screen is left or covered. */
+void article_leave(void);
 int list_page_of(int article_index);
 /* The home header: title, count, Search, the filter button (filled when
  * filters are on) and a reset × next to it. */

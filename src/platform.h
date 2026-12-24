@@ -28,5 +28,8 @@ int platform_open_file(const char *path);
 
 /* Leaves the app. */
 void platform_exit(void);
+/* 1 if the reader's own settings ask for a dark (inverted) screen; 0 when
+ * it has no such setting. */
+int platform_device_dark(void);
 
 #endif

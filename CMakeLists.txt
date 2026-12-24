@@ -131,6 +131,11 @@ else()
   add_test(NAME sync COMMAND sh ${CMAKE_SOURCE_DIR}/tests/run_sync_test.sh $<TARGET_FILE:test_sync>
            ${CMAKE_SOURCE_DIR}/tests/data)
 
+  add_executable(test_text tests/test_text.c)
+  target_link_libraries(test_text pbcore)
+  add_test(NAME text COMMAND test_text)
+  set_tests_properties(text PROPERTIES SKIP_RETURN_CODE 77)
+
   foreach(t store feed data)
     add_executable(test_${t} tests/test_${t}.c)
     target_link_libraries(test_${t} pbcore)

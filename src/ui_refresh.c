@@ -426,6 +426,8 @@ void refresh_overlay_back(void)
 
 void ui_shutdown(void)
 {
+    if (ui_current() == SCR_ARTICLE)
+        article_leave(); /* closing the app on an article keeps the place */
     if (!st || !running)
         return;
     sync_status_cancel(st);

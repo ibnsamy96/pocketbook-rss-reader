@@ -2,6 +2,8 @@
  * paginated (no scrolling). */
 #include "icons.h"
 #include "img.h"
+#include "prefs.h"
+#include "stats.h"
 #include "store.h"
 #include "ui_internal.h"
 #include "util.h"
@@ -9,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define MAX_PAGES 512
 
@@ -18,6 +21,7 @@ typedef struct {
     text_layout_t *text; /* NULL for a picture */
     int img;             /* picture number (store_picture_path(id, img)) */
     int w, h;            /* picture size on screen */
+    int base;            /* code point offset of the text in the article's body */
 } block_t;
 
 typedef struct {
@@ -39,11 +43,19 @@ static int header_block_h;        /* height of image + title + meta on page 1 */
 static char meta[512];
 static int meta_rtl;
 
-void article_set_index(int index) { index_ = index; }
+static int fresh;        /* opened now (not back from another screen) */
+static time_t page_since; /* when the current page appeared */
+static int zen;
 
-static int margin(void) { return px(56); }
-static int content_top(void) { return px(116) + px(36); }
-static int content_bottom(void) { return ui_H - px(56); }
+void article_set_index(int index)
+{
+    index_ = index;
+    fresh = 1;
+}
+
+static int margin(void) { return px(56) * prefs_reading()->margin / 100; }
+static int content_top(void) { return zen ? px(44) : px(116) + px(36); }
+static int content_bottom(void) { return ui_H - (zen ? px(60) : px(56)); }
 static int block_gap(void) { return px(36); }
 /* "Finished reading?" box at the end of the text. */
 static int finish_h(void) { return px(150); }
@@ -76,6 +88,17 @@ static void add_block(block_t b)
     blocks[nblocks++] = b;
 }
 
+/* Code points in s[0, n). */
+static int cp_count(const char *s, size_t n)
+{
+    int c = 0;
+    for (size_t i = 0; i < n; i++)
+        c += ((unsigned char)s[i] & 0xC0) != 0x80;
+    return c;
+}
+
+static const char *body_start; /* the body being split (for block offsets) */
+
 static void add_text_block(const char *text, size_t len, int cw)
 {
     if (!len)
@@ -85,12 +108,15 @@ static void add_text_block(const char *text, size_t len, int cw)
         return;
     memcpy(t, text, len);
     t[len] = 0;
-    text_layout_t *l = text_layout(t, FS.body, TFONT_REGULAR, cw, 0, TDIR_AUTO, 108);
+    const reading_prefs_t *r = prefs_reading();
+    text_opts_t o = {r->letter, r->word, r->align == ALIGN_JUSTIFY};
+    text_layout_t *l = text_layout_ex(t, FS.body, TFONT_REGULAR, cw, 0, TDIR_AUTO, r->line, &o);
     free(t);
     if (!l)
         return;
-    text_layout_set_paragraph_gap(l, px(26));
-    add_block((block_t){l, 0, 0, 0});
+    text_layout_set_paragraph_gap(l, px(26) * r->para / 100);
+    int base = body_start && text >= body_start ? cp_count(body_start, (size_t)(text - body_start)) : 0;
+    add_block((block_t){l, 0, 0, 0, base});
 }
 
 /* Splits the body at picture markers into text and picture blocks. */
@@ -98,6 +124,7 @@ static void build_blocks(const char *id, const char *body, int cw)
 {
     const int page_h = content_bottom() - content_top();
     const char *run = body; /* start of the pending text */
+    body_start = body;
     for (const char *p = body; *p;) {
         const char *e = strchr(p, '\n');
         const char *next = e ? e + 1 : p + strlen(p);
@@ -116,12 +143,13 @@ static void build_blocks(const char *id, const char *body, int cw)
                     h = page_h;
                 }
                 if (w > 0 && h > 0)
-                    add_block((block_t){NULL, k, w, h});
+                    add_block((block_t){NULL, k, w, h, 0});
             }
         }
         p = next;
     }
     add_text_block(run, strlen(run), cw);
+    body_start = NULL;
 }
 
 /* Height a row adds to a page: first says it starts the page. */
@@ -165,8 +193,11 @@ static void build(void)
     if (body)
         build_blocks(a->id, body, cw);
     free(body);
-    if (nblocks == 0)
+    if (nblocks == 0) {
         add_text_block(tr(S_NO_TEXT), strlen(tr(S_NO_TEXT)), cw);
+        if (nblocks)
+            blocks[0].base = -1000000; /* not the article's text: no highlights */
+    }
 
     /* One row per text line or picture. */
     int total = 0;
@@ -225,6 +256,12 @@ static void build(void)
     page = 0;
 }
 
+/* Highlights of the rows drawn (none yet: see the notes code). */
+static void article_draw_marks(const block_t *b, int line, int n, int x, int y, int w)
+{
+    (void)b, (void)line, (void)n, (void)x, (void)y, (void)w;
+}
+
 /* Draws the rows of a page from y; returns the y after them. */
 static int draw_rows(int first, int count, int y)
 {
@@ -251,16 +288,92 @@ static int draw_rows(int first, int count, int y)
         int n = 0;
         while (r + n < first + count && rows[r + n].block == rows[r].block)
             n++;
+        article_draw_marks(b, rows[r].line, n, m, y, cw); /* highlights, under the text */
         y = text_draw(b->text, rows[r].line, n, m, y, cw, TALIGN_START, GFX_BLACK);
         r += n;
     }
     return y;
 }
 
+/* ---- reading position */
+
+/* Source offset of the first text on page p (-1 if it has none). */
+static int page_pos(int p)
+{
+    for (int r = page_first[p]; r < page_first[p] + page_count[p] && r < nrows; r++) {
+        const block_t *b = &blocks[rows[r].block];
+        if (b->text && b->base >= 0)
+            return b->base + text_layout_line_start(b->text, rows[r].line);
+    }
+    return -1;
+}
+
+static int page_of_pos(int pos)
+{
+    int found = 0;
+    for (int p = 0; p < npages; p++) {
+        int pp = page_pos(p);
+        if (pp >= 0 && pp <= pos)
+            found = p;
+    }
+    return found;
+}
+
+static int page_progress(int p) { return npages <= 1 || p >= finish_page ? 100 : (p + 1) * 100 / npages; }
+
+/* Remembers where the reader is, and counts the page's time. */
+static void note_page(void)
+{
+    const article_t *a = store_article(index_);
+    if (!a || !nrows)
+        return;
+    time_t now = time(NULL);
+    if (page_since)
+        stats_page_view(a->id, a->source_url, (int)(now - page_since), now);
+    page_since = now;
+    int pos = page_pos(page);
+    store_set_position(index_, pos > 0 ? pos : 0, page_progress(page));
+    if (page == finish_page)
+        stats_finished(a->id, a->source_url, store_article_words(index_), now);
+}
+
+void article_leave(void)
+{
+    if (!store_article(index_))
+        return;
+    note_page();
+    page_since = 0;
+    store_save_index();
+    stats_save();
+}
+
 static void enter(void)
 {
+    zen = prefs_zen();
     build();
+    const article_t *a = store_article(index_);
+    if (!a)
+        return;
+    if (fresh) {
+        fresh = 0;
+        time_t now = time(NULL);
+        stats_opened(a->id, a->source_url, now);
+        store_set_last_read(index_, now);
+    }
+    if (a->pos > 0 && !a->read)
+        page = page_of_pos(a->pos);
+    page_since = time(NULL);
 }
+
+/* Lays the article out again (zen, sizes) and stays on the same text. */
+static void relayout(void)
+{
+    int pos = page_pos(page);
+    build();
+    if (pos > 0)
+        page = page_of_pos(pos);
+}
+
 
 /* Framed box: "Finished reading?" and a Mark as read button, or a check and
  * "Marked as read" once done. Added after the tap zones, so it wins. */
@@ -290,7 +403,11 @@ static void draw_finish_box(int y, int read)
 static void set_read(int read)
 {
     store_set_read(index_, read);
+    const article_t *a = store_article(index_);
+    if (read && a)
+        stats_finished(a->id, a->source_url, store_article_words(index_), time(NULL));
     store_save_index();
+    stats_save();
     ui_refresh_screen(0);
 }
 
@@ -303,10 +420,16 @@ static void draw(void)
         draw_header(NULL, 1, pg);
         return;
     }
-    header_btn_t btns[2] = {{ICON_SHARE, tr(S_SHARE), ACT_SHARE, 0},
-                            {a->read ? ICON_CIRCLE : ICON_CHECK, tr(a->read ? S_MARK_UNREAD : S_MARK_READ),
-                             ACT_TOGGLE_READ, 0}};
-    draw_header_buttons(a->source_name, 1, pg, btns, 2);
+    if (zen) {
+        /* Only the text and a small page number (the way out is drawn last). */
+        text_draw_simple(pg, FS.small, TFONT_REGULAR, 0, ui_H - px(46), ui_W, 1, TALIGN_CENTER, GFX_GRAY);
+    } else {
+        header_btn_t btns[4] = {{ICON_SHARE, NULL, ACT_SHARE, 0},
+                                {a->read ? ICON_CIRCLE : ICON_CHECK, NULL, ACT_TOGGLE_READ, 0},
+                                {a->starred ? ICON_STAR : ICON_STAR_OUTLINE, NULL, ACT_STAR, 0},
+                                {ICON_EXPAND, NULL, ACT_ZEN, 0}};
+        draw_header_buttons(a->source_name, 1, pg, btns, 4);
+    }
 
     const int m = margin(), cw = ui_W - 2 * m;
     int y = content_top();
@@ -329,9 +452,16 @@ static void draw(void)
         y = draw_rows(page_first[page], page_count[page], y);
 
     /* Tap zones: the start third goes back a page, the end third forward. */
-    int zone_y = px(116), zone_h = ui_H - zone_y, zw = ui_W / 3;
+    int zone_y = zen ? 0 : px(116), zone_h = ui_H - zone_y, zw = ui_W / 3;
     hit_add(mx(0, zw), zone_y, zw, zone_h, ACT_PAGE_PREV, 0);
     hit_add(mx(ui_W - zw, zw), zone_y, zw, zone_h, ACT_PAGE_NEXT, 0);
+    if (zen) { /* a small framed button in the bottom corner leaves zen */
+        int bs = px(52), bx = mx(ui_W - px(24) - bs, bs), by = ui_H - bs - px(6);
+        gfx_fill(bx, by, bs, bs, GFX_WHITE);
+        gfx_frame(bx, by, bs, bs, px(3), GFX_BLACK);
+        icon_draw(ICON_CROSS, bx + px(14), by + px(14), bs - px(28), GFX_BLACK);
+        hit_add(bx - px(20), by - px(20), bs + px(40), bs + px(26), ACT_ZEN, 0);
+    }
 
     if (page == finish_page)
         draw_finish_box(y + finish_gap(), a->read);
@@ -342,7 +472,9 @@ static void page_turn(int delta)
     int p = page + delta;
     if (p < 0 || p >= npages)
         return;
+    note_page(); /* the time of the page left */
     page = p;
+    note_page();
     ui_refresh_screen(0);
 }
 
@@ -356,6 +488,17 @@ static void action(action_t a, int param)
         set_read(!art->read);
     else if (a == ACT_FINISH_READ && art)
         set_read(1);
+    else if (a == ACT_STAR && art) {
+        store_set_starred(index_, !art->starred);
+        store_save_index();
+        ui_refresh_screen(0);
+    } else if (a == ACT_ZEN) {
+        zen = !zen;
+        prefs_set_zen(zen);
+        store_save_settings();
+        relayout();
+        ui_refresh_screen(1);
+    }
 }
 
 const screen_t screen_article = {enter, draw, action, page_turn};

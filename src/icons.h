@@ -18,7 +18,23 @@ typedef enum {
     ICON_CHEVRON_RIGHT, /* points right: Back in Arabic */
     ICON_FILTER,        /* funnel outline */
     ICON_FILTER_ON,     /* filled funnel: filters are active */
-    ICON_STAR,          /* filled star: a suggested headline */
+    ICON_STAR,          /* filled star: a suggested headline, a starred article */
+    ICON_STAR_OUTLINE,  /* not starred */
+    ICON_EXPAND,        /* zen mode: four corners */
+    ICON_NOTE,          /* notes and highlights: a page with a folded corner */
+    ICON_CHART,         /* statistics: bars */
+    ICON_CONTRAST,      /* appearance: half-filled circle */
+    ICON_TEXT,          /* reading: "A" with lines */
+    ICON_GLOBE,         /* language */
+    ICON_RSS,           /* sources and words */
+    ICON_BOOKS,         /* device library */
+    ICON_INFO,          /* about */
+    ICON_PLUS,
+    ICON_MINUS,
+    ICON_PEN,           /* edit */
+    ICON_TRASH,         /* delete */
+    ICON_QR,            /* share as QR code */
+    ICON_HIGHLIGHT,     /* a marker */
 } icon_t;
 
 /* Draws icon inside the square at x, y with side s. */

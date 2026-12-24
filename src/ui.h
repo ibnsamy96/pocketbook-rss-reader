@@ -18,6 +18,9 @@ void guide_on_start(void);
 /* Shows only the "debug report saved" screen for path (rssreader-debug.app). */
 void ui_show_report(const char *path);
 void ui_tap(int x, int y);
+/* Applies the display theme (Appearance and High contrast) to the output
+ * palette; again when the reader's dark setting changes. */
+void ui_apply_theme(void);
 /* dir > 0: finger moved right; dir < 0: finger moved left. */
 void ui_swipe(int dir);
 void ui_key(ui_key_t key);

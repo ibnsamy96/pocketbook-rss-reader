@@ -259,6 +259,7 @@ typedef enum {
     S_FILTER_CLEAR,
     S_ARTICLES_FILTERED,
     S_GUIDE_FILTER,
+    S_N_HIGHLIGHTS,
     S_COUNT
 } str_id;
 
