@@ -1,5 +1,7 @@
 #include "icons.h"
 
+#include <math.h>
+
 #include "gfx.h"
 
 void icon_draw(icon_t icon, int x, int y, int s, uint8_t c)
@@ -75,6 +77,21 @@ void icon_draw(icon_t icon, int x, int y, int s, uint8_t c)
             gfx_line(P(41, 88), P(59, 76), t, c);
         }
         break;
+    case ICON_STAR: {
+        /* Five points; filled with triangles from the centre. */
+        float cx = x + s * 0.5f, cy = y + s * 0.54f, ro = s * 0.48f, ri = s * 0.2f;
+        int px_[10], py_[10];
+        for (int k = 0; k < 10; k++) {
+            const float pi = 3.14159265f;
+            float a = -pi / 2 + k * pi / 5;
+            float r = (k & 1) ? ri : ro;
+            px_[k] = (int)(cx + r * cosf(a) + 0.5f);
+            py_[k] = (int)(cy + r * sinf(a) + 0.5f);
+        }
+        for (int k = 0; k < 10; k++)
+            gfx_triangle((int)cx, (int)cy, px_[k], py_[k], px_[(k + 1) % 10], py_[(k + 1) % 10], c);
+        break;
+    }
     }
 #undef P
 }

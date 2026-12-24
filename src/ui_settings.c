@@ -62,10 +62,15 @@ static void draw(void)
     snprintf(buf, sizeof(buf), tr(S_SOURCES_N), store_source_count());
     draw_label(tr(S_SOURCES), y);
     y += text_line_height(FS.label) + px(18);
-    char label[96];
-    snprintf(label, sizeof(label), "%s   %s", buf, i18n_rtl() ? "\xE2\x80\xB9" : "\xE2\x80\xBA");
-    draw_button(m, y, w, px(104), label, BTN_OUTLINE, ACT_SOURCES, 0);
-    y += px(104) + px(56);
+    {
+        /* Manage sources and the suggested words, side by side. */
+        char words[64];
+        snprintf(words, sizeof(words), tr(S_SUGGEST_N), store_keyword_count());
+        int gap = px(24), hw = (w - gap) / 2;
+        draw_button(m, y, hw, px(104), buf, BTN_OUTLINE, ACT_SOURCES, 0);
+        draw_button(m + hw + gap, y, w - hw - gap, px(104), words, BTN_OUTLINE, ACT_KEYWORDS, 0);
+        y += px(104) + px(56);
+    }
 
     /* Device Library: a checkbox row and a note. */
     draw_label(tr(S_LIBRARY), y);
@@ -239,6 +244,9 @@ static void action(action_t a, int param)
         break;
     case ACT_FONTS:
         fonts_open(0);
+        break;
+    case ACT_KEYWORDS:
+        ui_goto(SCR_KEYWORDS);
         break;
     case ACT_CHECK_UPDATES:
         check_updates();

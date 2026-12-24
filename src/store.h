@@ -98,6 +98,21 @@ const char *store_pdf_font_regular(void);
 const char *store_pdf_font_bold(void);
 void store_set_pdf_font(const char *family, const char *regular, const char *bold);
 
+/* ---- suggested words: headlines whose title contains one are suggested */
+#define STORE_MAX_KEYWORDS 50
+typedef enum { SUGGEST_HIGHLIGHT = 0, SUGGEST_TICK = 1 } suggest_mode_t;
+int store_keyword_count(void);
+const char *store_keyword(int i);
+/* Adds a word (trimmed; ignored when empty, already there, or the list is
+ * full). Returns 1 if added. */
+int store_add_keyword(const char *word);
+void store_remove_keyword(int i);
+suggest_mode_t store_suggest_mode(void);
+void store_set_suggest_mode(suggest_mode_t m);
+/* 1 if title contains one of the words, ignoring case, Arabic letter forms
+ * and diacritics (search_normalize). */
+int store_title_suggested(const char *title);
+
 /* ---- sources */
 int store_source_count(void);
 const source_t *store_source(int i);

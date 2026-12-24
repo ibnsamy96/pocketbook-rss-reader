@@ -961,6 +961,48 @@ static void test_disabled(const char *dir)
     store_shutdown();
 }
 
+/* Suggested words: matching, saving, the two modes. */
+static void test_keywords(const char *dir)
+{
+    CHECK(store_init(dir) == 0);
+    CHECK(store_keyword_count() == 0 && store_suggest_mode() == SUGGEST_HIGHLIGHT);
+    CHECK(!store_title_suggested("Anything"));
+    CHECK(store_add_keyword("  Climate ") == 1);
+    CHECK_STR(store_keyword(0), "Climate");
+    CHECK(store_add_keyword("climate") == 0); /* same word */
+    CHECK(store_add_keyword("   ") == 0);
+    CHECK(store_add_keyword(NULL) == 0);
+    /* Arabic with hamza and diacritics */
+    CHECK(store_add_keyword("\xD8\xA3\xD9\x81\xD8\xBA\xD8\xA7\xD9\x86\xD8\xB3\xD8\xAA\xD8\xA7\xD9\x86") == 1); /* أفغانستان */
+    CHECK(store_keyword_count() == 2);
+    CHECK(store_title_suggested("New CLIMATE report"));
+    CHECK(store_title_suggested("Climatechange")); /* part of a word counts too */
+    CHECK(!store_title_suggested("Weather today"));
+    /* افغانستان without hamza, with a diacritic: still matches */
+    CHECK(store_title_suggested("\xD8\xA7\xD9\x84\xD8\xB9\xD9\x88\xD8\xAF\xD8\xA9 \xD8\xA5\xD9\x84\xD9\x89 "
+                                "\xD8\xA7\xD9\x81\xD9\x8E\xD8\xBA\xD8\xA7\xD9\x86\xD8\xB3\xD8\xAA\xD8\xA7\xD9\x86"));
+    CHECK(!store_title_suggested(""));
+    CHECK(!store_title_suggested(NULL));
+    store_set_suggest_mode(SUGGEST_TICK);
+    store_save_settings();
+    store_shutdown();
+    CHECK(store_keyword_count() == 0 && store_suggest_mode() == SUGGEST_HIGHLIGHT);
+    CHECK(store_init(dir) == 0);
+    CHECK(store_keyword_count() == 2 && store_suggest_mode() == SUGGEST_TICK);
+    CHECK_STR(store_keyword(0), "Climate");
+    store_remove_keyword(0);
+    CHECK(store_keyword_count() == 1 && !store_title_suggested("climate"));
+    store_remove_keyword(5); /* out of range: nothing */
+    CHECK(store_keyword_count() == 1);
+    for (int i = 0; i < STORE_MAX_KEYWORDS + 5; i++) {
+        char w[16];
+        snprintf(w, sizeof(w), "w%d", i);
+        store_add_keyword(w);
+    }
+    CHECK(store_keyword_count() == STORE_MAX_KEYWORDS);
+    store_shutdown();
+}
+
 int main(void)
 {
     char dir[] = "/tmp/pbrss-test-XXXXXX";
@@ -1010,6 +1052,12 @@ int main(void)
     if (!mkdtemp(dir10))
         return 1;
     test_disabled(dir10);
+    snprintf(cmd0, sizeof(cmd0), "rm -rf '%s'", dir10);
+    if (system(cmd0)) {
+    }
+    if (!mkdtemp(strcpy(dir10, "/tmp/pbrss-test-XXXXXX")))
+        return 1;
+    test_keywords(dir10);
     snprintf(cmd0, sizeof(cmd0), "rm -rf '%s'", dir10);
     if (system(cmd0)) {
     }

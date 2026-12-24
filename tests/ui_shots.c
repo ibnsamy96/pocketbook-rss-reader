@@ -333,6 +333,30 @@ static void run(lang_t lang)
             fprintf(stderr, "filter-check: FAIL reset\n");
     }
 
+    /* Suggested articles: empty, two words added, both modes; a repeated
+     * word is refused. Words stay for the headlines scenes. */
+    while (store_keyword_count())
+        store_remove_keyword(0);
+    store_set_suggest_mode(SUGGEST_HIGHLIGHT);
+    ui_open_screen(SCR_SETTINGS);
+    screen_settings.action(ACT_KEYWORDS, 0);
+    if (ui_current() != SCR_KEYWORDS)
+        fprintf(stderr, "keywords-check: FAIL Settings did not open the page\n");
+    shot("keywords_empty");
+    keywords_add_word(lang == LANG_AR ? "\xD8\xA7\xD9\x84\xD9\x85\xD9\x86\xD8\xA7\xD8\xAE" /* المناخ */ : "climate");
+    keywords_add_word(lang == LANG_AR ? "\xD8\xBA\xD8\xB2\xD8\xA9" /* غزة */ : "Apple");
+    keywords_add_word(lang == LANG_AR ? "\xD8\xBA\xD8\xB2\xD8\xA9" : "apple");
+    if (store_keyword_count() != 2)
+        fprintf(stderr, "keywords-check: FAIL %d words\n", store_keyword_count());
+    shot("keywords_repeated");
+    ui_key(UIK_BACK); /* closes the message */
+    shot("keywords");
+    screen_keywords.action(ACT_SUGGEST_MODE, SUGGEST_TICK);
+    if (store_suggest_mode() != SUGGEST_TICK)
+        fprintf(stderr, "keywords-check: FAIL mode\n");
+    shot("keywords_tick");
+    ui_go_back();
+
     ui_open_screen(SCR_SETTINGS);
     shot("settings");
     /* Guide from Settings → How to use: four steps, then back to Settings. */

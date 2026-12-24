@@ -515,7 +515,7 @@ void ui_progress_note(const char *title, const char *line, const char *note, int
 static const screen_t *screens[SCR_COUNT] = {&screen_list, &screen_article, &screen_sources, &screen_settings,
                                              &screen_edit, &screen_add_sources,  &screen_files, &screen_fonts,
                                              &screen_font_help, &screen_search, &screen_share, &screen_export,
-                                             &screen_report};
+                                             &screen_report, &screen_keywords};
 static screen_id stack[8];
 static int depth = 1; /* stack[0] = SCR_LIST */
 

@@ -24,6 +24,7 @@ typedef enum {
     SCR_SHARE,
     SCR_EXPORT,   /* PDF export: template, colors, font, preview */
     SCR_REPORT,   /* debug report saved (rssreader-debug.app) */
+    SCR_KEYWORDS, /* suggested articles: words and how suggestions show */
     SCR_COUNT
 } screen_id;
 
@@ -61,6 +62,10 @@ typedef enum {
     ACT_REPORT_CLOSE,
     ACT_DELETE_MODE,
     ACT_SOURCE_SWITCH,
+    ACT_KEYWORDS,
+    ACT_KEYWORD_ADD,
+    ACT_KEYWORD_REMOVE,
+    ACT_SUGGEST_MODE,
     ACT_FILTERS,
     ACT_FILTER_CLEAR,
     ACT_FILTER_READ,
@@ -203,7 +208,7 @@ typedef struct {
 } screen_t;
 
 extern const screen_t screen_list, screen_article, screen_sources, screen_settings, screen_edit, screen_add_sources,
-    screen_files, screen_fonts, screen_font_help, screen_search, screen_share, screen_export, screen_report;
+    screen_files, screen_fonts, screen_font_help, screen_search, screen_share, screen_export, screen_report, screen_keywords;
 /* A QR code of text, centred, with its top at y; returns its side, or -1. */
 int draw_qr_code(const char *text, int y, int max_side);
 
@@ -227,6 +232,15 @@ void filters_clear(void);
 void list_reset(void);
 /* Opens the source details screen; index -1 adds a new source. */
 void source_edit_open(int index);
+/* A headline row (headlines page, and the examples of the suggested-words
+ * page) in the logical area lx..lx+w: checkbox, title (2 lines), "New" tag
+ * and meta. A suggested one has a bar at the start edge, a star and a bold
+ * title. action ACT_NONE: no tap area. */
+void headline_row_draw(int lx, int w, int y, int h, const char *title, const char *meta, int checked, int suggested,
+                       int is_new, action_t action, int param);
+int headline_row_height(void);
+/* Adds a suggested word as if typed on the keyboard (screenshot tool). */
+void keywords_add_word(const char *text);
 /* Opens the keyboard for a search, then shows the results. */
 void search_start(void);
 /* Opens the share panel (QR code and link) of an article. */

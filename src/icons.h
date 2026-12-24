@@ -18,6 +18,7 @@ typedef enum {
     ICON_CHEVRON_RIGHT, /* points right: Back in Arabic */
     ICON_FILTER,        /* funnel outline */
     ICON_FILTER_ON,     /* filled funnel: filters are active */
+    ICON_STAR,          /* filled star: a suggested headline */
 } icon_t;
 
 /* Draws icon inside the square at x, y with side s. */
