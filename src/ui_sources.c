@@ -1,5 +1,6 @@
-/* Manage sources: tapping a row opens its details. Bottom bar: Add, Delete,
- * Export. Delete switches to delete mode: checkboxes, Select all, and a bar
+/* Manage sources: tapping a row opens its details; its switch turns the
+ * source on or off (an off source isn't checked, its articles stay).
+ * Bottom bar: Add, Delete, Export. Delete switches to delete mode: checkboxes, Select all, and a bar
  * to delete the ticked sources with or without their downloaded articles. */
 #include "store.h"
 #include "ui_internal.h"
@@ -118,14 +119,15 @@ static void draw(void)
         draw_centered_text(tr(S_NO_SOURCES), list_y, list_h, FS.summary + px(4), GFX_DARK);
     }
 
-    int chev_w = px(40);
+    int chev_w = px(40), sw_w = px(104), sw_h = px(56);
     for (int k = 0; k < per_page; k++) {
         int i = page * per_page + k;
         if (i >= n)
             break;
         const source_t *s = store_source(i);
         int y = list_y + k * row_h;
-        int tx = deleting ? m + box + px(28) : m, tw = ui_W - tx - m - (deleting ? 0 : chev_w + px(10));
+        int tx = deleting ? m + box + px(28) : m,
+            tw = ui_W - tx - m - (deleting ? 0 : chev_w + px(10) + sw_w + px(28));
 
         /* The row opens the details, or in delete mode ticks the source. */
         if (deleting) {
@@ -133,16 +135,24 @@ static void draw(void)
             draw_checkbox(mx(m, box), y + (row_h - box) / 2, box, sel_find(s->url) >= 0);
         } else {
             hit_add(0, y, ui_W, row_h, ACT_OPEN_SOURCE, i);
+            /* The switch, before the chevron; its own tap area wins (added last). */
+            int sx = ui_W - m - chev_w - px(10) - sw_w;
+            draw_switch(mx(sx, sw_w), y + (row_h - sw_h) / 2, sw_w, sw_h, !s->disabled);
+            hit_add(mx(sx - px(20), sw_w + px(40)), y, sw_w + px(40), row_h, ACT_SOURCE_SWITCH, i);
         }
 
         int cy = y + px(22);
-        cy += text_draw_simple(s->name, FS.title_list, TFONT_BOLD, mx(tx, tw), cy, tw, 1, align_start(), GFX_BLACK);
+        cy += text_draw_simple(s->name, FS.title_list, TFONT_BOLD, mx(tx, tw), cy, tw, 1, align_start(),
+                               s->disabled ? GFX_DARK : GFX_BLACK);
         cy += px(4);
         /* URLs are always left-to-right. */
         cy += text_draw_dir(s->url, FS.small, TFONT_REGULAR, mx(tx, tw), cy, tw, 1, align_start(), GFX_DARK, TDIR_LTR);
         char info[256];
         int na = store_source_articles(s->url, NULL);
-        int k2 = snprintf(info, sizeof(info), "%s", s->sync_url ? tr(S_IMPORTED_TAG) : tr(S_TYPE_MANUAL));
+        int k2 = 0;
+        if (s->disabled)
+            k2 = snprintf(info, sizeof(info), "%s  \xC2\xB7  ", tr(S_SOURCE_OFF));
+        k2 += snprintf(info + k2, sizeof(info) - k2, "%s", s->sync_url ? tr(S_IMPORTED_TAG) : tr(S_TYPE_MANUAL));
         snprintf(info + k2, sizeof(info) - k2, "  \xC2\xB7  ");
         k2 = (int)strlen(info);
         snprintf(info + k2, sizeof(info) - k2, tr(S_SAVED_ARTICLES), na);
@@ -213,6 +223,13 @@ static void action(action_t a, int param)
                 sel_add(store_source(i)->url);
         }
         ui_refresh_screen(0);
+        break;
+    case ACT_SOURCE_SWITCH:
+        if ((s = store_source(param)) != NULL) {
+            store_set_source_disabled(param, !s->disabled);
+            store_save_sources();
+            ui_refresh_screen(0);
+        }
         break;
     case ACT_OPEN_SOURCE:
         if (store_source(param))

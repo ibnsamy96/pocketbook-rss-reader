@@ -25,6 +25,7 @@ typedef struct {
     char *name;
     char *url;
     char *sync_url; /* the sources file it came from, NULL if added by the user */
+    int disabled;   /* not checked by Check feeds; its articles stay */
 } source_t;
 
 /* A sources file the user syncs with (only when they tap its Sync). */
@@ -100,6 +101,11 @@ void store_set_pdf_font(const char *family, const char *regular, const char *bol
 /* ---- sources */
 int store_source_count(void);
 const source_t *store_source(int i);
+/* Turns a source off (not checked by Check feeds) or on again. */
+void store_set_source_disabled(int i, int disabled);
+int store_enabled_source_count(void);
+/* 1 if url is a source that is turned off. */
+int store_source_url_disabled(const char *url);
 src_result store_add_source(const char *name, const char *url, const char *sync_url);
 /* Removes a source and its articles. A synced source is remembered as
  * ignored, so the next sync does not bring it back. */

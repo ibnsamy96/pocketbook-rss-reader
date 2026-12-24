@@ -353,6 +353,30 @@ void draw_checkbox(int x, int y, int s, int checked)
         gfx_fill(x1 + i, y1 - i * (y1 - y2) / (x2 - x1) - t / 2, t, t, GFX_WHITE);
 }
 
+static void pill(int x, int y, int w, int h, uint8_t c)
+{
+    int r = h / 2;
+    gfx_circle(x + r, y + r, r, 0, c);
+    gfx_circle(x + w - r, y + r, r, 0, c);
+    gfx_fill(x + r, y, w - 2 * r, h, c);
+}
+
+void draw_switch(int x, int y, int w, int h, int on)
+{
+    int b = px(4) > 2 ? px(4) : 2;
+    pill(x, y, w, h, GFX_BLACK);
+    if (!on)
+        pill(x + b, y + b, w - 2 * b, h - 2 * b, GFX_WHITE);
+    /* The knob sits at the end side when on (mirrored in Arabic). */
+    int r = h / 2, kr = r - b - px(4);
+    int at_end = on ? !i18n_rtl() : i18n_rtl();
+    int cx = at_end ? x + w - r : x + r;
+    if (on)
+        gfx_circle(cx, y + r, kr, 0, GFX_WHITE);
+    else
+        gfx_circle(cx, y + r, kr, 0, GFX_BLACK);
+}
+
 /* ------------------------------------------------------------ dialogs */
 
 typedef enum { DLG_NONE, DLG_MESSAGE, DLG_CONFIRM } dlg_type;
@@ -733,6 +757,10 @@ void ui_do_refresh(void)
 {
     if (store_source_count() == 0) {
         ui_message(tr(S_EMPTY_LIST));
+        return;
+    }
+    if (store_enabled_source_count() == 0) {
+        ui_message(tr(S_ALL_DISABLED));
         return;
     }
     if (refresh_overlay_active())

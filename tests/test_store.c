@@ -913,6 +913,54 @@ static void test_filters(const char *dir)
     store_shutdown();
 }
 
+/* Sources turned off: saved, loaded, exported, imported, kept by a sync. */
+static void test_disabled(const char *dir)
+{
+    CHECK(store_init(dir) == 0);
+    store_add_source("A", "https://a.com/rss", NULL);
+    store_add_source("B", "https://b.com/rss", NULL);
+    CHECK(store_enabled_source_count() == 2);
+    store_set_source_disabled(1, 1);
+    CHECK(store_source(1)->disabled && !store_source(0)->disabled);
+    CHECK(store_enabled_source_count() == 1);
+    CHECK(store_source_url_disabled("https://b.com/rss") && !store_source_url_disabled("https://a.com/rss"));
+    CHECK(!store_source_url_disabled("https://none.example/rss"));
+    store_save_sources();
+    store_shutdown();
+    CHECK(store_init(dir) == 0);
+    CHECK(store_source_count() == 2 && store_source(1)->disabled && !store_source(0)->disabled);
+
+    /* Export, then import into an empty list. */
+    char path[1200];
+    snprintf(path, sizeof(path), "%s/exported.json", dir);
+    CHECK(store_export_sources(path) == 0);
+    size_t len;
+    char *txt = file_read(path, &len);
+    CHECK(txt && strstr(txt, "\"disabled\"") != NULL);
+    store_remove_source(1, 0);
+    store_remove_source(0, 0);
+    CHECK(store_source_count() == 0);
+    int skipped = -1;
+    CHECK(store_merge_sources_json(txt, len, &skipped) == 2 && skipped == 0);
+    CHECK(store_source_count() == 2);
+    CHECK(store_source_url_disabled("https://b.com/rss") && !store_source_url_disabled("https://a.com/rss"));
+    free(txt);
+
+    /* A synced file: a source turned off stays off after the next sync. */
+    const char *sj = "{\"sources\":[{\"name\":\"C\",\"url\":\"https://c.com/rss\"}]}";
+    CHECK(store_add_sync_file("https://files.example/s.json") == 0);
+    CHECK(store_sync_imported("https://files.example/s.json", sj, strlen(sj), NULL, NULL) == 1);
+    int c = -1;
+    for (int i = 0; i < store_source_count(); i++)
+        if (!strcmp(store_source(i)->url, "https://c.com/rss"))
+            c = i;
+    CHECK(c >= 0);
+    store_set_source_disabled(c, 1);
+    CHECK(store_sync_imported("https://files.example/s.json", sj, strlen(sj), NULL, NULL) == 1);
+    CHECK(store_source_url_disabled("https://c.com/rss"));
+    store_shutdown();
+}
+
 int main(void)
 {
     char dir[] = "/tmp/pbrss-test-XXXXXX";
@@ -958,6 +1006,13 @@ int main(void)
     if (!mkdtemp(dir9))
         return 1;
     test_filters(dir9);
+    char dir10[] = "/tmp/pbrss-test-XXXXXX";
+    if (!mkdtemp(dir10))
+        return 1;
+    test_disabled(dir10);
+    snprintf(cmd0, sizeof(cmd0), "rm -rf '%s'", dir10);
+    if (system(cmd0)) {
+    }
     snprintf(cmd0, sizeof(cmd0), "rm -rf '%s'", dir9);
     if (system(cmd0)) {
     }

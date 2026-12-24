@@ -460,6 +460,32 @@ static void run(lang_t lang)
     if (sources_deleting() || ui_current() != SCR_SOURCES)
         fprintf(stderr, "sources-check: FAIL Back did not just leave delete mode\n");
 
+    /* Turn a source off with its switch (its tap area, as a finger would),
+     * see it in the filter panel, then on again. */
+    {
+        int sx, sy, sw, sh;
+        if (hit_rect(ACT_SOURCE_SWITCH, &sx, &sy, &sw, &sh) == 0)
+            ui_tap(sx + sw / 2, sy + sh / 2);
+        int off = -1;
+        for (int i = 0; i < store_source_count(); i++)
+            if (store_source(i)->disabled)
+                off = i;
+        if (off < 0 || ui_current() != SCR_SOURCES)
+            fprintf(stderr, "sources-check: FAIL switch did not turn a source off\n");
+        shot("sources_one_off");
+        ui_go_back();
+        ui_go_back();
+        ui_open_screen(SCR_LIST);
+        screen_list.action(ACT_FILTERS, 0);
+        shot("filters_source_off");
+        ui_key(UIK_BACK);
+        if (off >= 0)
+            store_set_source_disabled(off, 0);
+        store_save_sources();
+        ui_goto(SCR_SETTINGS);
+        ui_goto(SCR_SOURCES);
+    }
+
     /* Details of an imported source, then a new one. */
     source_edit_open(1);
     shot("source_details");

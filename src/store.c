@@ -477,6 +477,28 @@ void store_remove_sync_file(int i)
 int store_source_count(void) { return s_nsources; }
 const source_t *store_source(int i) { return (i >= 0 && i < s_nsources) ? &s_sources[i] : NULL; }
 
+void store_set_source_disabled(int i, int disabled)
+{
+    if (i >= 0 && i < s_nsources)
+        s_sources[i].disabled = disabled ? 1 : 0;
+}
+
+int store_enabled_source_count(void)
+{
+    int n = 0;
+    for (int i = 0; i < s_nsources; i++)
+        n += !s_sources[i].disabled;
+    return n;
+}
+
+static int find_source(const char *url);
+
+int store_source_url_disabled(const char *url)
+{
+    int i = url ? find_source(url) : -1;
+    return i >= 0 && s_sources[i].disabled;
+}
+
 static int find_source(const char *url)
 {
     char *n = url_normalize(url);
@@ -527,6 +549,7 @@ src_result store_add_source(const char *name, const char *url, const char *sync_
     s_sources[s_nsources].name = nm;
     s_sources[s_nsources].url = u;
     s_sources[s_nsources].sync_url = sync_url ? xstrdup(sync_url) : NULL;
+    s_sources[s_nsources].disabled = 0;
     s_nsources++;
     return SRC_ADDED;
 }
@@ -647,15 +670,32 @@ int store_merge_sources_json(const char *json, size_t len, int *skipped)
             *skipped = 0;
         return -1;
     }
-    int added = 0;
+    int added = 0, first_new = s_nsources;
     for (int k = 0; k < n; k++)
         added += store_add_source(names[k], urls[k], NULL) == SRC_ADDED;
     sources_free(names, urls, n);
-    /* Count entries in the document to report the skipped ones. */
+    /* Count entries in the document to report the skipped ones, and keep
+     * "disabled" for the sources this import added (an exported list). */
     int total = 0;
+    if (len >= 3 && (unsigned char)json[0] == 0xEF && (unsigned char)json[1] == 0xBB && (unsigned char)json[2] == 0xBF) {
+        json += 3;
+        len -= 3;
+    }
     cJSON *root = cJSON_ParseWithLength(json, len);
-    if (root)
-        total = cJSON_GetArraySize(cJSON_GetObjectItemCaseSensitive(root, "sources"));
+    if (root) {
+        const cJSON *arr = cJSON_GetObjectItemCaseSensitive(root, "sources");
+        total = cJSON_GetArraySize(arr);
+        const cJSON *it;
+        cJSON_ArrayForEach(it, arr)
+        {
+            const char *u = jstr(it, "url");
+            if (!u || !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(it, "disabled")))
+                continue;
+            int idx = find_source(u);
+            if (idx >= first_new)
+                s_sources[idx].disabled = 1;
+        }
+    }
     cJSON_Delete(root);
     if (skipped)
         *skipped = total > added ? total - added : 0;
@@ -670,6 +710,8 @@ int store_export_sources(const char *path)
         cJSON *o = cJSON_CreateObject();
         cJSON_AddStringToObject(o, "name", s_sources[i].name);
         cJSON_AddStringToObject(o, "url", s_sources[i].url);
+        if (s_sources[i].disabled)
+            cJSON_AddTrueToObject(o, "disabled");
         cJSON_AddItemToArray(arr, o);
     }
     char *txt = cJSON_Print(root); /* indented: easy to edit by hand */
@@ -726,7 +768,9 @@ static void load_sources(void)
         const char *sync = jstr(it, "sync");
         if (!sync && cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(it, "imported")))
             sync = s_legacy_import; /* older versions: the one sources file */
-        store_add_source(jstr(it, "name"), jstr(it, "url"), sync);
+        if (store_add_source(jstr(it, "name"), jstr(it, "url"), sync) == SRC_ADDED &&
+            cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(it, "disabled")))
+            s_sources[s_nsources - 1].disabled = 1;
     }
     cJSON_Delete(root);
 }
@@ -763,6 +807,8 @@ int store_save_sources(void)
         cJSON_AddStringToObject(o, "url", s_sources[i].url);
         if (s_sources[i].sync_url)
             cJSON_AddStringToObject(o, "sync", s_sources[i].sync_url);
+        if (s_sources[i].disabled)
+            cJSON_AddTrueToObject(o, "disabled");
         cJSON_AddItemToArray(arr, o);
     }
     int rc = save_json("sources.json", root);

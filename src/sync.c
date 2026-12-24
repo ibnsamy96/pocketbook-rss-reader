@@ -324,7 +324,8 @@ static void build_source_rows(sync_status_t *st)
     pthread_mutex_lock(&st->lock);
     st->nrows = 0;
     for (int i = 0; i < store_source_count(); i++)
-        add_row(st, store_source(i)->name);
+        if (!store_source(i)->disabled) /* turned off: not checked */
+            add_row(st, store_source(i)->name);
     st->version++;
     pthread_mutex_unlock(&st->lock);
 }
@@ -536,16 +537,18 @@ int sync_run(sync_status_t *st, sync_result_t *res)
 {
     memset(res, 0, sizeof(*res));
     net_set_abort_flag(st ? &st->cancel : NULL);
-    const int row = 0;
-    int total = store_source_count(), ok_any = 0;
-    for (int i = 0; i < total; i++) {
+    int total = store_enabled_source_count(), ok_any = 0, row = -1;
+    for (int i = 0; i < store_source_count(); i++) {
+        if (store_source(i)->disabled)
+            continue;
+        row++;
         if (cancelled(st)) {
-            sync_status_set(st, row + i, SS_SKIPPED, 0, 0, 0, SE_NONE);
+            sync_status_set(st, row, SS_SKIPPED, 0, 0, 0, SE_NONE);
             res->skipped_sources++;
             continue;
         }
         sync_state_t final = SS_DONE;
-        int n = refresh_source(store_source(i), st, row + i, &final);
+        int n = refresh_source(store_source(i), st, row, &final);
         if (n > 0)
             res->new_articles += n;
         switch (final) {

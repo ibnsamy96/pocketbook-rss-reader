@@ -60,6 +60,7 @@ typedef enum {
     ACT_GUIDE_SKIP,
     ACT_REPORT_CLOSE,
     ACT_DELETE_MODE,
+    ACT_SOURCE_SWITCH,
     ACT_FILTERS,
     ACT_FILTER_CLEAR,
     ACT_FILTER_READ,
@@ -143,6 +144,8 @@ void draw_button(int lx, int y, int w, int h, const char *label, btn_style_t sty
 void draw_centered_text(const char *text, int y, int h, int size, uint8_t color);
 /* Square checkbox at physical x, y with side s. */
 void draw_checkbox(int x, int y, int s, int checked);
+/* An On/Off switch at screen position x (already mirrored by the caller). */
+void draw_switch(int x, int y, int w, int h, int on);
 /* Draws a grayscale image with clipping. */
 void draw_gray(int x, int y, int w, int h, const uint8_t *px_data);
 /* "21 Dec 2026, 14:30" in the interface language. */

@@ -14,6 +14,7 @@ typedef struct {
     char *name;
     int count;   /* saved articles */
     int deleted; /* the source is gone, only kept articles are left */
+    int off;     /* the source is turned off */
     int on;      /* ticked in the panel */
 } option_t;
 
@@ -55,6 +56,7 @@ static void add_option(const char *url, const char *name, int deleted)
     o->name = xstrdup(name && *name ? name : url);
     o->count = 0;
     o->deleted = deleted;
+    o->off = !deleted && store_source_url_disabled(url);
     o->on = store_filter_has_source(url);
 }
 
@@ -192,8 +194,9 @@ void filters_draw(void)
         if (i >= nopts)
             break;
         char note[96];
-        if (opts[i].deleted)
-            snprintf(note, sizeof(note), "%s  \xC2\xB7  %d", tr(S_FILTER_DELETED), opts[i].count);
+        if (opts[i].deleted || opts[i].off)
+            snprintf(note, sizeof(note), "%s  \xC2\xB7  %d", tr(opts[i].deleted ? S_FILTER_DELETED : S_FILTER_OFF_TAG),
+                     opts[i].count);
         else
             snprintf(note, sizeof(note), "%d", opts[i].count);
         draw_option_row(y + k * row_h, row_h, opts[i].name, note, opts[i].on, ACT_FILTER_SRC, i);
