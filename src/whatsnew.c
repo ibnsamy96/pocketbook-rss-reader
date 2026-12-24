@@ -9,6 +9,11 @@
  * short lines written for the reader's owner). scripts/release.sh checks
  * that the version being released is here. */
 const whatsnew_t whatsnew_table[] = {
+    {"1.5.1",
+     "• After you export a PDF or change Settings → Device Library, the app asks the reader to "
+     "update its Library, so you usually don't need to restart it.",
+     "• بعد تصدير ملف PDF أو تغيير الإعدادات ← مكتبة الجهاز، يطلب التطبيق من القارئ تحديث مكتبته، "
+     "فلا تحتاج عادةً إلى إعادة تشغيله."},
     {"1.5.0",
      "• Tags: group articles like folders, but an article can have several tags. Make tags and give "
      "each one a color. Color readers show the real color; other readers show a gray pattern.\n"
