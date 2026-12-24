@@ -18,6 +18,7 @@ static int s_bg, s_fg, s_invert_pics;
 static reading_prefs_t s_reading;
 static reading_mode_t s_mode;
 static int s_zen;
+static int s_tips; /* one-time tips already shown (bits) */
 static notes_view_t s_notes_view;
 static notes_export_prefs_t s_nexp;
 
@@ -31,7 +32,7 @@ void prefs_defaults(void)
     s_invert_pics = 0;
     s_reading = presets[RM_STANDARD];
     s_mode = RM_STANDARD;
-    s_zen = 0;
+    s_zen = 0; /* the tips seen are kept: not a display choice */
     s_notes_view = NOTES_BY_ARTICLE;
     s_nexp.format = NEXP_PDF;
     s_nexp.group = NGROUP_ARTICLE;
@@ -116,6 +117,7 @@ void prefs_load(const cJSON *root)
         s_mode = match_mode(&v);
     }
     s_zen = ji(root, "zen", 0) ? 1 : 0;
+    s_tips = ji(root, "tips", 0);
     const char *nv = js(root, "notes_view");
     s_notes_view = nv && !strcmp(nv, "all") ? NOTES_ALL : NOTES_BY_ARTICLE;
     const cJSON *ne = cJSON_GetObjectItemCaseSensitive(root, "notes_export");
@@ -153,6 +155,8 @@ void prefs_save(cJSON *root)
     cJSON_AddNumberToObject(r, "word", s_reading.word);
     cJSON_AddNumberToObject(r, "bold", s_reading.bold);
     cJSON_AddNumberToObject(root, "zen", s_zen);
+    if (s_tips)
+        cJSON_AddNumberToObject(root, "tips", s_tips);
     cJSON_AddStringToObject(root, "notes_view", s_notes_view == NOTES_ALL ? "all" : "article");
     cJSON *ne = cJSON_AddObjectToObject(root, "notes_export");
     cJSON_AddNumberToObject(ne, "format", s_nexp.format);
@@ -198,6 +202,9 @@ const reading_prefs_t *prefs_mode_preset(reading_mode_t m) { return m < RM_CUSTO
 
 int prefs_zen(void) { return s_zen; }
 void prefs_set_zen(int on) { s_zen = on ? 1 : 0; }
+int prefs_tip_seen(int bit) { return (s_tips & bit) != 0; }
+void prefs_set_tip_seen(int bit) { s_tips |= bit; }
+void prefs_set_tips(int bits) { s_tips = bits; }
 notes_view_t prefs_notes_view(void) { return s_notes_view; }
 void prefs_set_notes_view(notes_view_t v) { s_notes_view = v == NOTES_ALL ? NOTES_ALL : NOTES_BY_ARTICLE; }
 const notes_export_prefs_t *prefs_notes_export(void) { return &s_nexp; }

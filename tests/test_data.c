@@ -1,6 +1,7 @@
 /* 1.4 data: stars, reading position, excluded words, preferences, notes and
  * reading statistics. */
 #include "cJSON.h"
+#include "export.h"
 #include "check.h"
 #include "notes.h"
 #include "prefs.h"
@@ -138,6 +139,10 @@ static void test_prefs(const char *dir)
     store_shutdown();
 }
 
+/* export.c saves files there; only the text exports are tested here. */
+const char *platform_storage_root(void);
+const char *platform_storage_root(void) { return "/tmp"; }
+
 static void test_notes(const char *dir)
 {
     CHECK(store_init(dir) == 0);
@@ -164,6 +169,19 @@ static void test_notes(const char *dir)
     char id1[17];
     memcpy(id1, notes_get(1)->id, 17);
     CHECK(strcmp(notes_get(0)->id, id1) != 0);
+    /* Text and Markdown exports: in text order inside an article, with the
+     * parts asked for. */
+    {
+        int all[2] = {0, 1};
+        char *md = export_notes_text(all, 2, 1, NGROUP_ARTICLE, 1, NINC_QUOTES | NINC_NOTES | NINC_SOURCE);
+        CHECK(md && strstr(md, "## A noted article") && strstr(md, "> Hello") && strstr(md, "> wonderful"));
+        CHECK(md && strstr(md, "> Hello") < strstr(md, "> wonderful"));
+        CHECK(md && strstr(md, "a greeting") && strstr(md, "<https://"));
+        free(md);
+        char *txt = export_notes_text(all, 2, 0, NGROUP_NONE, 1, NINC_NOTES);
+        CHECK(txt && !strstr(txt, "wonderful") && strstr(txt, "a greeting") && !strstr(txt, "=="));
+        free(txt);
+    }
     CHECK(notes_save() == 0);
     /* Deleting the article keeps its notes. */
     char *ids[1] = {a.id};

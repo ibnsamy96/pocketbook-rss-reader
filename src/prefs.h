@@ -72,6 +72,10 @@ const reading_prefs_t *prefs_mode_preset(reading_mode_t m);
 /* ---- article zen mode, notes view, notes export */
 int prefs_zen(void);
 void prefs_set_zen(int on);
+enum { TIP_HOLD = 1 };
+int prefs_tip_seen(int bit);
+void prefs_set_tip_seen(int bit);
+void prefs_set_tips(int bits);
 notes_view_t prefs_notes_view(void);
 void prefs_set_notes_view(notes_view_t v);
 const notes_export_prefs_t *prefs_notes_export(void);

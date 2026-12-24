@@ -31,6 +31,10 @@ typedef enum {
     SCR_DISPLAY,   /* Settings > Appearance: colors and reading modes */
     SCR_READING,   /* Settings > Reading: font, sizes, spacing, preview */
     SCR_STATS,     /* Statistics: overview, time, sources, habits */
+    SCR_QR,        /* text as a QR code */
+    SCR_NOTE,      /* one highlight and its note */
+    SCR_NOTES,     /* all highlights and notes */
+    SCR_NOTES_EXPORT, /* export notes: file type, grouping, contents, PDF look */
     SCR_COUNT
 } screen_id;
 
@@ -81,6 +85,37 @@ typedef enum {
     ACT_GOTO,         /* param: screen_id */
     ACT_HL_EXCLUDED,  /* headlines: show or hide the excluded ones */
     ACT_STATS,        /* opens the statistics */
+    ACT_SEL_HIGHLIGHT, /* the selection bar */
+    ACT_SEL_NOTE,
+    ACT_SEL_QR,
+    ACT_SEL_CANCEL,
+    ACT_NOTE_OPEN,    /* param: note index */
+    ACT_NOTES_ARTICLE, /* the notes of the article shown */
+    ACT_NOTES,        /* opens the notes view */
+    ACT_NOTE_GO,      /* the note card */
+    ACT_NOTE_EDIT,
+    ACT_NOTE_QR,
+    ACT_NOTE_DELETE,
+    ACT_NOTES_VIEW,   /* the notes view; param: notes_view_t */
+    ACT_NOTES_SEARCH,
+    ACT_NOTES_CLEAR,
+    ACT_NOTES_FILTER,
+    ACT_NOTES_EXPORT,
+    ACT_NOTES_DELETE,
+    ACT_NF_TYPE,      /* notes filter panel */
+    ACT_NF_ART,
+    ACT_NF_DATE,
+    ACT_NF_SRC,
+    ACT_NF_RESET,
+    ACT_NF_APPLY,
+    ACT_NX_FORMAT,    /* notes export */
+    ACT_NX_GROUP,
+    ACT_NX_ORDER,
+    ACT_NX_INCLUDE,
+    ACT_NX_TEMPLATE,
+    ACT_NX_THEME,
+    ACT_NX_FONT,
+    ACT_NX_SAVE,
     ACT_STATS_TAB,    /* param: tab */
     ACT_EXCLUDED,     /* opens the excluded words */
     ACT_THEME,        /* param: theme_mode_t */
@@ -270,6 +305,28 @@ void article_set_index(int index);
 /* Saves the reading position and the time read; called when the article
  * screen is left or covered. */
 void article_leave(void);
+/* Text selection in the article (hold, drag, release). */
+int article_hold(int x, int y);
+void article_drag(int x, int y);
+void article_release(int x, int y);
+/* Redraws the screen, showing only rows [y0, y1) (fast: black and white). */
+void ui_refresh_band(int y0, int y1, int fast);
+void article_select_for_test(int c0, int c1);
+int article_test_line(int k, int *x0, int *x1, int *y, int *h, int *rtl);
+/* Shows text as a QR code (cut to what a code can hold). */
+void qr_show(const char *text);
+/* The card of one highlight (by note id); from_article: opened from it. */
+void note_open(const char *note_id, int from_article);
+/* The notes view: all, or one article's. */
+void notes_open(void);
+void notes_open_article(const char *article_id);
+void notes_back(void);
+void notes_search(const char *text);
+/* Export screen for these notes (ids). */
+void notes_export_open(const char (*ids)[17], int n);
+int article_back(void);
+void article_open_at(int index, int pos);
+extern const screen_t screen_qr, screen_note, screen_notes, screen_notes_export;
 int list_page_of(int article_index);
 /* The home header: title, count, Search, the filter button (filled when
  * filters are on) and a reset × next to it. */

@@ -98,6 +98,8 @@ int text_layout_range_rects(const text_layout_t *l, int i, int c0, int c1, int w
 void text_layout_word_at(const text_layout_t *l, int pos, const char *unused, int *ws, int *we);
 
 int text_layout_lines(const text_layout_t *l);
+/* Height of one line box (without paragraph gaps). */
+int text_layout_box_height(const text_layout_t *l);
 /* Height of line i including any paragraph gap before it. */
 int text_layout_line_height(const text_layout_t *l, int i);
 /* Total height of lines [from, from+count). */

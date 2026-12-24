@@ -2,6 +2,8 @@
  * paginated (no scrolling). */
 #include "icons.h"
 #include "img.h"
+#include "notes.h"
+#include "platform.h"
 #include "prefs.h"
 #include "stats.h"
 #include "store.h"
@@ -22,6 +24,7 @@ typedef struct {
     int img;             /* picture number (store_picture_path(id, img)) */
     int w, h;            /* picture size on screen */
     int base;            /* code point offset of the text in the article's body */
+    char *src;           /* the block's text (for quotes) */
 } block_t;
 
 typedef struct {
@@ -67,8 +70,10 @@ static void release(void)
 {
     text_layout_free(title_l);
     title_l = NULL;
-    for (int i = 0; i < nblocks; i++)
+    for (int i = 0; i < nblocks; i++) {
         text_layout_free(blocks[i].text);
+        free(blocks[i].src);
+    }
     free(blocks);
     blocks = NULL;
     nblocks = 0;
@@ -83,6 +88,7 @@ static void add_block(block_t b)
     block_t *nb = realloc(blocks, sizeof(block_t) * (size_t)(nblocks + 1));
     if (!nb) {
         text_layout_free(b.text);
+        free(b.src);
         return;
     }
     blocks = nb;
@@ -112,12 +118,13 @@ static void add_text_block(const char *text, size_t len, int cw)
     const reading_prefs_t *r = prefs_reading();
     text_opts_t o = {r->letter, r->word, r->align == ALIGN_JUSTIFY};
     text_layout_t *l = text_layout_ex(t, FS.body, TFONT_REGULAR, cw, 0, TDIR_AUTO, r->line, &o);
-    free(t);
-    if (!l)
+    if (!l) {
+        free(t);
         return;
+    }
     text_layout_set_paragraph_gap(l, px(26) * r->para / 100);
     int base = body_start && text >= body_start ? cp_count(body_start, (size_t)(text - body_start)) : 0;
-    add_block((block_t){l, 0, 0, 0, base});
+    add_block((block_t){l, 0, 0, 0, base, t});
 }
 
 /* Splits the body at picture markers into text and picture blocks. */
@@ -144,7 +151,7 @@ static void build_blocks(const char *id, const char *body, int cw)
                     h = page_h;
                 }
                 if (w > 0 && h > 0)
-                    add_block((block_t){NULL, k, w, h, 0});
+                    add_block((block_t){NULL, k, w, h, 0, NULL});
             }
         }
         p = next;
@@ -257,10 +264,447 @@ static void build(void)
     page = 0;
 }
 
-/* Highlights of the rows drawn (none yet: see the notes code). */
-static void article_draw_marks(const block_t *b, int line, int n, int x, int y, int w)
+/* ---- lines on screen, highlights and the selection
+ *
+ * While drawing, each text line shown is recorded with its box, so a press
+ * can be turned into a character. Highlights are drawn under the text (a
+ * light band); the selection is drawn over it, inverted. */
+
+typedef struct {
+    int block, line, y, h;
+} dline_t;
+#define MAX_DLINES 200
+static dline_t dl[MAX_DLINES];
+static int ndl;
+
+typedef struct {
+    int x, y, w, h, note;
+} hl_hit_t;
+#define MAX_HL_HITS 96
+static hl_hit_t hl_hits[MAX_HL_HITS];
+static int nhl_hits;
+
+static struct {
+    int active, block;
+    int s0, s1;    /* selected [s0, s1), offsets in the block */
+    int a0, a1;    /* the word first held */
+    int dragging;  /* the finger is down */
+    int moving;    /* 1: the start handle, 2: the end handle */
+    int bar;       /* released: the bar is shown */
+    int hx[2], hy[2]; /* the handles (start, end) on screen */
+    long long last_ms;
+} sel;
+
+static long long now_ms(void)
 {
-    (void)b, (void)line, (void)n, (void)x, (void)y, (void)w;
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+static void sel_cancel(void)
+{
+    memset(&sel, 0, sizeof(sel));
+}
+
+/* Spans of [c0, c1) on a recorded line, as screen rectangles; returns their count. */
+static int line_rects(const dline_t *d, int c0, int c1, int *rx, int *rw, int max)
+{
+    const block_t *b = &blocks[d->block];
+    const int m = margin(), cw = ui_W - 2 * m;
+    int ls = text_layout_line_start(b->text, d->line), le = text_layout_line_end(b->text, d->line);
+    if (c1 <= ls || c0 >= le + 1)
+        return 0;
+    int spans[16];
+    int n = text_layout_range_rects(b->text, d->line, c0, c1, cw, TALIGN_START, spans, 8);
+    int k = 0;
+    for (int i = 0; i < n && k < max; i++) {
+        if (spans[2 * i + 1] <= spans[2 * i])
+            continue;
+        rx[k] = m + spans[2 * i];
+        rw[k] = spans[2 * i + 1] - spans[2 * i];
+        k++;
+    }
+    return k;
+}
+
+/* Records the lines [first, first + n) of block b drawn from y, and draws the
+ * article's highlights under them. */
+static void article_draw_marks(int bi, int first, int n, int y)
+{
+    const block_t *b = &blocks[bi];
+    const article_t *a = store_article(index_);
+    int bh = text_layout_box_height(b->text);
+    for (int k = 0; k < n; k++) {
+        int i = first + k;
+        if (k > 0)
+            y += text_layout_line_height(b->text, i) - bh; /* a paragraph gap, as text_draw adds it */
+        if (ndl < MAX_DLINES)
+            dl[ndl++] = (dline_t){bi, i, y, bh};
+        y += bh;
+    }
+    if (!a || b->base < 0)
+        return;
+    for (int ni = 0; ni < notes_count(); ni++) {
+        const note_t *nt = notes_get(ni);
+        if (strcmp(nt->article_id, a->id))
+            continue;
+        int c0 = nt->start - b->base, c1 = nt->end - b->base;
+        if (c1 <= 0 || c0 >= text_layout_source_len(b->text))
+            continue;
+        int last_line = -1, last_y = 0;
+        for (int d = ndl - n; d < ndl; d++) {
+            if (d < 0 || dl[d].block != bi)
+                continue;
+            int rx[8], rw[8];
+            int nr = line_rects(&dl[d], c0, c1, rx, rw, 8);
+            for (int r = 0; r < nr; r++) {
+                gfx_fill(rx[r], dl[d].y, rw[r], dl[d].h, GFX_LIGHT);
+                if (nhl_hits < MAX_HL_HITS)
+                    hl_hits[nhl_hits++] = (hl_hit_t){rx[r], dl[d].y, rw[r], dl[d].h, ni};
+            }
+            if (nr) {
+                last_line = dl[d].line;
+                last_y = dl[d].y;
+            }
+        }
+        /* A note: a small mark in the margin at the end of its last line. */
+        if (nt->note && last_line >= 0 && c1 <= text_layout_line_end(b->text, last_line) + 1) {
+            const int m = margin(), is = px(30);
+            int rtl = text_layout_line_rtl(b->text, last_line);
+            int ix = rtl ? m - is - px(10) : ui_W - m + px(10);
+            if (ix < 0)
+                ix = 0;
+            icon_draw(ICON_NOTE, ix, last_y + (bh - is) / 2, is, GFX_BLACK);
+            if (nhl_hits < MAX_HL_HITS)
+                hl_hits[nhl_hits++] = (hl_hit_t){ix - px(10), last_y, is + px(20), bh, ni};
+        }
+    }
+}
+
+/* The selection over the lines of block bi just drawn: black bands with the
+ * text again in white, and a handle at each end. */
+static void draw_selection(int bi)
+{
+    if (!sel.active || sel.block != bi)
+        return;
+    const block_t *b = &blocks[bi];
+    const int m = margin(), cw = ui_W - 2 * m;
+    int first = 1;
+    for (int d = 0; d < ndl; d++) {
+        if (dl[d].block != bi)
+            continue;
+        int rx[8], rw[8];
+        int nr = line_rects(&dl[d], sel.s0, sel.s1, rx, rw, 8);
+        if (!nr)
+            continue;
+        int minx = rx[0], maxx = rx[0] + rw[0];
+        for (int r = 0; r < nr; r++) {
+            gfx_fill(rx[r], dl[d].y, rw[r], dl[d].h, GFX_BLACK);
+            gfx_set_clip(rx[r], dl[d].y, rw[r], dl[d].h);
+            text_draw(b->text, dl[d].line, 1, m, dl[d].y, cw, TALIGN_START, GFX_WHITE);
+            gfx_reset_clip();
+            if (rx[r] < minx)
+                minx = rx[r];
+            if (rx[r] + rw[r] > maxx)
+                maxx = rx[r] + rw[r];
+        }
+        int rtl = text_layout_line_rtl(b->text, dl[d].line);
+        if (first) {
+            sel.hx[0] = rtl ? maxx : minx;
+            sel.hy[0] = dl[d].y;
+            first = 0;
+        }
+        sel.hx[1] = rtl ? minx : maxx;
+        sel.hy[1] = dl[d].y + dl[d].h;
+    }
+    if (first)
+        return;
+    /* Handles: a bar down from the start's top, and up to the end's bottom, each with a knob. */
+    int r = px(13), t = px(5);
+    gfx_fill(sel.hx[0] - t / 2, sel.hy[0] - px(16), t, px(16), GFX_BLACK);
+    gfx_circle(sel.hx[0], sel.hy[0] - px(16), r, 0, GFX_BLACK);
+    gfx_fill(sel.hx[1] - t / 2, sel.hy[1], t, px(16), GFX_BLACK);
+    gfx_circle(sel.hx[1], sel.hy[1] + px(16), r, 0, GFX_BLACK);
+}
+
+/* The selected text, trimmed (malloc'd). */
+static char *selected_text(void)
+{
+    if (!sel.active || sel.block < 0 || sel.block >= nblocks || !blocks[sel.block].src)
+        return NULL;
+    const char *t = blocks[sel.block].src;
+    int cp = 0;
+    const char *p = t, *a = NULL, *e = NULL;
+    for (; *p; p++) {
+        if (((unsigned char)*p & 0xC0) == 0x80)
+            continue;
+        if (cp == sel.s0)
+            a = p;
+        if (cp == sel.s1) {
+            e = p;
+            break;
+        }
+        cp++;
+    }
+    if (!a)
+        return NULL;
+    if (!e)
+        e = p;
+    while (a < e && (*a == ' ' || *a == '\n' || *a == '\t'))
+        a++;
+    while (e > a && (e[-1] == ' ' || e[-1] == '\n' || e[-1] == '\t'))
+        e--;
+    if (e <= a)
+        return NULL;
+    char *out = malloc((size_t)(e - a) + 1);
+    if (!out)
+        return NULL;
+    memcpy(out, a, (size_t)(e - a));
+    out[e - a] = 0;
+    for (char *q = out; *q; q++)
+        if (*q == '\n' || *q == '\t')
+            *q = ' ';
+    return out;
+}
+
+/* The bar under or over the selection: Highlight, Note, Share as QR, Cancel. */
+static void draw_sel_bar(void)
+{
+    if (!sel.active || !sel.bar)
+        return;
+    hit_add(0, 0, ui_W, ui_H, ACT_SEL_CANCEL, 0); /* a tap elsewhere cancels */
+    const int bm = px(24), bw = ui_W - 2 * bm, bh = px(140);
+    int top = sel.hy[0] < sel.hy[1] ? sel.hy[0] : sel.hy[1];
+    int bottom = sel.hy[0] > sel.hy[1] ? sel.hy[0] : sel.hy[1];
+    int by = bottom + px(40);
+    if (by + bh > ui_H - px(10))
+        by = top - px(40) - bh;
+    if (by < px(10))
+        by = px(10);
+    gfx_fill(bm, by, bw, bh, GFX_WHITE);
+    gfx_frame(bm, by, bw, bh, px(4), GFX_BLACK);
+    static const int icons[4] = {ICON_HIGHLIGHT, ICON_NOTE, ICON_QR, ICON_CROSS};
+    static const str_id labels[4] = {S_SEL_HIGHLIGHT, S_SEL_NOTE, S_SEL_QR, S_CANCEL};
+    static const action_t acts[4] = {ACT_SEL_HIGHLIGHT, ACT_SEL_NOTE, ACT_SEL_QR, ACT_SEL_CANCEL};
+    int q = bw / 4, is = px(46);
+    for (int i = 0; i < 4; i++) {
+        int lx = bm + i * q, w = i == 3 ? bw - 3 * q : q;
+        int x = mx(lx, w);
+        icon_draw(icons[i], x + (w - is) / 2, by + px(20), is, GFX_BLACK);
+        text_draw_simple(tr(labels[i]), FS.small, TFONT_BOLD, x + px(6), by + px(20) + is + px(12), w - px(12), 1,
+                         TALIGN_CENTER, GFX_BLACK);
+        if (i > 0)
+            gfx_vline(mx(lx, 1), by + px(22), bh - px(44), px(2), GFX_GRAY);
+        hit_add(x, by, w, bh, acts[i], 0);
+    }
+}
+
+static const dline_t *line_at(int y, int block)
+{
+    const dline_t *best = NULL;
+    for (int d = 0; d < ndl; d++) {
+        if (block >= 0 && dl[d].block != block)
+            continue;
+        if (y >= dl[d].y && y < dl[d].y + dl[d].h)
+            return &dl[d];
+        if (block >= 0) { /* nearest line of that block */
+            if (!best || (y < dl[d].y ? dl[d].y - y : y - dl[d].y - dl[d].h) <
+                             (y < best->y ? best->y - y : y - best->y - best->h))
+                best = &dl[d];
+        }
+    }
+    return best;
+}
+
+/* Screen rows covering block offsets [c0, c1) on the page. */
+static void range_band(int c0, int c1, int *y0, int *y1)
+{
+    for (int d = 0; d < ndl; d++) {
+        if (dl[d].block != sel.block)
+            continue;
+        const block_t *b = &blocks[dl[d].block];
+        int ls = text_layout_line_start(b->text, dl[d].line), le = text_layout_line_end(b->text, dl[d].line);
+        if (c1 <= ls || c0 > le)
+            continue;
+        if (dl[d].y < *y0)
+            *y0 = dl[d].y;
+        if (dl[d].y + dl[d].h > *y1)
+            *y1 = dl[d].y + dl[d].h;
+    }
+}
+
+static int hit_char(const dline_t *d, int x)
+{
+    const int m = margin(), cw = ui_W - 2 * m;
+    return text_layout_hit(blocks[d->block].text, d->line, x - m, cw, TALIGN_START);
+}
+
+int article_hold(int x, int y)
+{
+    if (!store_article(index_))
+        return 0;
+    if (sel.active && sel.bar) {
+        /* Holding a handle moves that end. */
+        for (int k = 0; k < 2; k++) {
+            int hy = k == 0 ? sel.hy[0] - px(16) : sel.hy[1] + px(16);
+            if (abs(x - sel.hx[k]) < px(56) && abs(y - hy) < px(56)) {
+                sel.dragging = 1;
+                sel.moving = k + 1;
+                sel.bar = 0;
+                ui_refresh_screen(0);
+                return 1;
+            }
+        }
+    }
+    const dline_t *d = line_at(y, -1);
+    if (!d || !blocks[d->block].text || blocks[d->block].base < 0)
+        return 0;
+    int had_bar = sel.active;
+    int pos = hit_char(d, x), ws = pos, we = pos + 1;
+    text_layout_word_at(blocks[d->block].text, pos, NULL, &ws, &we);
+    if (we <= ws)
+        we = ws + 1;
+    sel_cancel();
+    sel.active = 1;
+    sel.block = d->block;
+    sel.s0 = sel.a0 = ws;
+    sel.s1 = sel.a1 = we;
+    sel.dragging = 1;
+    sel.last_ms = now_ms();
+    if (had_bar)
+        ui_refresh_screen(0);
+    else
+        ui_refresh_band(d->y - px(40), d->y + d->h + px(40), 1);
+    return 1;
+}
+
+void article_drag(int x, int y)
+{
+    if (!sel.active || !sel.dragging)
+        return;
+    const dline_t *d = line_at(y, sel.block);
+    if (!d)
+        return;
+    int pos = hit_char(d, x), ws = pos, we = pos + 1;
+    text_layout_word_at(blocks[d->block].text, pos, NULL, &ws, &we);
+    if (we <= ws)
+        we = ws + 1;
+    int s0 = sel.s0, s1 = sel.s1;
+    if (sel.moving == 1) {
+        s0 = ws < s1 ? ws : s1 - 1;
+    } else if (sel.moving == 2) {
+        s1 = we > s0 ? we : s0 + 1;
+    } else {
+        s0 = ws < sel.a0 ? ws : sel.a0;
+        s1 = we > sel.a1 ? we : sel.a1;
+    }
+    if (s0 == sel.s0 && s1 == sel.s1)
+        return;
+    int y0 = ui_H, y1 = 0;
+    range_band(sel.s0, sel.s1, &y0, &y1);
+    sel.s0 = s0;
+    sel.s1 = s1;
+    range_band(sel.s0, sel.s1, &y0, &y1);
+    long long t = now_ms();
+    if (t - sel.last_ms < 60)
+        return; /* at most one fast update every 60 ms; the release shows the rest */
+    sel.last_ms = t;
+    if (y1 > y0)
+        ui_refresh_band(y0 - px(40), y1 + px(40), 1);
+}
+
+void article_release(int x, int y)
+{
+    (void)x, (void)y;
+    if (!sel.active || !sel.dragging)
+        return;
+    sel.dragging = 0;
+    sel.moving = 0;
+    sel.bar = 1;
+    ui_refresh_screen(0); /* grays back, and the bar */
+}
+
+/* For the screenshots: the box of the k-th text line on screen. */
+int article_test_line(int k, int *x0, int *x1, int *y, int *h, int *rtl)
+{
+    if (k < 0 || k >= ndl)
+        return -1;
+    const block_t *b = &blocks[dl[k].block];
+    const int m = margin(), cw = ui_W - 2 * m;
+    int spans[16];
+    int ls = text_layout_line_start(b->text, dl[k].line), le = text_layout_line_end(b->text, dl[k].line);
+    int n = text_layout_range_rects(b->text, dl[k].line, ls, le, cw, TALIGN_START, spans, 8);
+    *x0 = m + (n ? spans[0] : 0);
+    *x1 = m + (n ? spans[2 * n - 1] : cw);
+    for (int i = 0; i < n; i++) {
+        if (m + spans[2 * i] < *x0)
+            *x0 = m + spans[2 * i];
+        if (m + spans[2 * i + 1] > *x1)
+            *x1 = m + spans[2 * i + 1];
+    }
+    *y = dl[k].y;
+    *h = dl[k].h;
+    *rtl = text_layout_line_rtl(b->text, dl[k].line);
+    return 0;
+}
+
+/* For the screenshots: select [c0, c1) of the first text block on the page. */
+void article_select_for_test(int c0, int c1)
+{
+    for (int d = 0; d < ndl; d++)
+        if (blocks[dl[d].block].text && blocks[dl[d].block].base >= 0) {
+            const block_t *b = &blocks[dl[d].block];
+            int ls = text_layout_line_start(b->text, dl[d].line);
+            sel_cancel();
+            sel.active = 1;
+            sel.block = dl[d].block;
+            sel.s0 = ls + c0;
+            sel.s1 = ls + c1;
+            sel.bar = 1;
+            ui_refresh_screen(0);
+            return;
+        }
+}
+
+int article_back(void)
+{
+    if (!sel.active)
+        return 0;
+    sel_cancel();
+    ui_refresh_screen(0);
+    return 1;
+}
+
+static int jump_pos = -1; /* open on the page holding this offset (a note) */
+
+void article_open_at(int index, int pos)
+{
+    article_set_index(index);
+    jump_pos = pos;
+    ui_goto(SCR_ARTICLE);
+}
+
+static void save_highlight(const char *note)
+{
+    const article_t *a = store_article(index_);
+    char *q = selected_text();
+    if (a && q && sel.block < nblocks) {
+        int base = blocks[sel.block].base;
+        if (notes_add(a->id, base + sel.s0, base + sel.s1, q, note) >= 0)
+            notes_save();
+    }
+    free(q);
+    sel_cancel();
+    ui_refresh_screen(0);
+}
+
+static void on_note_text(const char *text, void *ud)
+{
+    (void)ud;
+    if (!text) /* cancelled: the selection and the bar stay */
+        return;
+    save_highlight(*text ? text : NULL);
 }
 
 /* Draws the rows of a page from y; returns the y after them. */
@@ -289,8 +733,9 @@ static int draw_rows(int first, int count, int y)
         int n = 0;
         while (r + n < first + count && rows[r + n].block == rows[r].block)
             n++;
-        article_draw_marks(b, rows[r].line, n, m, y, cw); /* highlights, under the text */
+        article_draw_marks(rows[r].block, rows[r].line, n, y); /* highlights, under the text */
         y = text_draw(b->text, rows[r].line, n, m, y, cw, TALIGN_START, GFX_BLACK);
+        draw_selection(rows[r].block);
         r += n;
     }
     return y;
@@ -351,6 +796,7 @@ void article_leave(void)
 static void enter(void)
 {
     zen = prefs_zen();
+    sel_cancel();
     build();
     const article_t *a = store_article(index_);
     if (!a)
@@ -361,9 +807,17 @@ static void enter(void)
         time_t now = time(NULL);
         stats_opened(a->id, a->source_url, now);
         store_set_last_read(index_, now);
+        if (!prefs_tip_seen(TIP_HOLD)) { /* once: how to select text */
+            prefs_set_tip_seen(TIP_HOLD);
+            store_save_settings();
+            ui_message(tr(S_HOLD_TIP));
+        }
     }
     resumed = 0;
-    if (a->pos > 0 && !a->read) {
+    if (jump_pos >= 0) {
+        page = page_of_pos(jump_pos);
+        jump_pos = -1;
+    } else if (a->pos > 0 && !a->read) {
         page = page_of_pos(a->pos);
         if (page > 0 && fresh_open)
             resumed = page * 100 / (npages ? npages : 1); /* the part before this page */
@@ -422,6 +876,8 @@ static void draw(void)
     const article_t *a = store_article(index_);
     char pg[32];
     snprintf(pg, sizeof(pg), tr(S_PAGE_OF), page + 1, npages);
+    ndl = 0;
+    nhl_hits = 0;
     if (!a) {
         draw_header(NULL, 1, pg);
         return;
@@ -430,11 +886,15 @@ static void draw(void)
         /* Only the text and a small page number (the way out is drawn last). */
         text_draw_simple(pg, FS.small, TFONT_REGULAR, 0, ui_H - px(46), ui_W, 1, TALIGN_CENTER, GFX_GRAY);
     } else {
-        header_btn_t btns[4] = {{ICON_SHARE, NULL, ACT_SHARE, 0},
+        int nn = notes_count_for(a->id, NULL);
+        char ncount[16];
+        snprintf(ncount, sizeof(ncount), "%d", nn);
+        header_btn_t btns[5] = {{ICON_SHARE, NULL, ACT_SHARE, 0},
                                 {a->read ? ICON_CIRCLE : ICON_CHECK, NULL, ACT_TOGGLE_READ, 0},
                                 {a->starred ? ICON_STAR : ICON_STAR_OUTLINE, NULL, ACT_STAR, 0},
-                                {ICON_EXPAND, NULL, ACT_ZEN, 0}};
-        draw_header_buttons(a->source_name, 1, pg, btns, 4);
+                                {ICON_EXPAND, NULL, ACT_ZEN, 0},
+                                {ICON_NOTE, ncount, ACT_NOTES_ARTICLE, 0}};
+        draw_header_buttons(a->source_name, 1, pg, btns, nn ? 5 : 4);
     }
 
     const int m = margin(), cw = ui_W - 2 * m;
@@ -461,6 +921,8 @@ static void draw(void)
     int zone_y = zen ? 0 : px(116), zone_h = ui_H - zone_y, zw = ui_W / 3;
     hit_add(mx(0, zw), zone_y, zw, zone_h, ACT_PAGE_PREV, 0);
     hit_add(mx(ui_W - zw, zw), zone_y, zw, zone_h, ACT_PAGE_NEXT, 0);
+    for (int i = 0; i < nhl_hits; i++) /* a highlight opens its card (over the zones) */
+        hit_add(hl_hits[i].x, hl_hits[i].y, hl_hits[i].w, hl_hits[i].h, ACT_NOTE_OPEN, hl_hits[i].note);
     if (resumed) { /* a small black note in the page's bottom margin */
         char msg[96];
         snprintf(msg, sizeof(msg), tr(S_CONTINUE_FROM), resumed);
@@ -479,6 +941,7 @@ static void draw(void)
 
     if (page == finish_page)
         draw_finish_box(y + finish_gap(), a->read);
+    draw_sel_bar();
 }
 
 static void page_turn(int delta)
@@ -488,6 +951,7 @@ static void page_turn(int delta)
         return;
     note_page(); /* the time of the page left */
     resumed = 0;
+    sel_cancel();
     page = p;
     note_page();
     ui_refresh_screen(0);
@@ -507,6 +971,24 @@ static void action(action_t a, int param)
         store_set_starred(index_, !art->starred);
         store_save_index();
         ui_refresh_screen(0);
+    } else if (a == ACT_SEL_CANCEL) {
+        sel_cancel();
+        ui_refresh_screen(0);
+    } else if (a == ACT_SEL_HIGHLIGHT) {
+        save_highlight(NULL);
+    } else if (a == ACT_SEL_NOTE) {
+        platform_text_input(tr(S_NOTE_INPUT), "", 2000, 0, on_note_text, NULL);
+    } else if (a == ACT_SEL_QR) {
+        char *q = selected_text();
+        sel_cancel();
+        if (q)
+            qr_show(q);
+        free(q);
+    } else if (a == ACT_NOTE_OPEN) {
+        if (param >= 0 && param < notes_count())
+            note_open(notes_get(param)->id, 1);
+    } else if (a == ACT_NOTES_ARTICLE && art) {
+        notes_open_article(art->id);
     } else if (a == ACT_ZEN) {
         zen = !zen;
         prefs_set_zen(zen);

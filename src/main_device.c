@@ -28,10 +28,28 @@ static int ready;
 static char init_error[1400];
 
 /* ---- pointer: one press becomes a tap or a horizontal swipe */
-static int down_x, down_y, down_active;
+static int down_x, down_y, down_active, holding;
+
+/* A hold starts only if the finger stayed near where it went down. */
+static void pointer_hold(int x, int y)
+{
+    if (!down_active || holding)
+        return;
+    int near = ScreenWidth() / 16;
+    if (abs(x - down_x) > near || abs(y - down_y) > near)
+        return;
+    if (ui_hold(down_x, down_y))
+        holding = 1;
+}
 
 static void pointer_up(int x, int y)
 {
+    if (holding) {
+        holding = 0;
+        down_active = 0;
+        ui_release(x, y);
+        return;
+    }
     if (!down_active)
         return;
     down_active = 0;
@@ -262,6 +280,17 @@ static int handler(int type, int par1, int par2)
         down_x = par1;
         down_y = par2;
         down_active = 1;
+        holding = 0;
+        break;
+    case EVT_POINTERLONG:
+    case EVT_POINTERHOLD:
+        if (ready)
+            pointer_hold(par1, par2);
+        break;
+    case EVT_POINTERMOVE:
+    case EVT_POINTERDRAG:
+        if (ready && holding)
+            ui_drag(par1, par2);
         break;
     case EVT_POINTERUP:
         if (ready)

@@ -21,6 +21,12 @@ void ui_tap(int x, int y);
 /* Applies the display theme (Appearance and High contrast) to the output
  * palette; again when the reader's dark setting changes. */
 void ui_apply_theme(void);
+/* A finger held still (about half a second), then moved, then lifted.
+ * Used to select text in an article; elsewhere a hold does nothing and the
+ * press ends as usual. ui_hold returns 1 if the screen took the hold. */
+int ui_hold(int x, int y);
+void ui_drag(int x, int y);
+void ui_release(int x, int y);
 /* dir > 0: finger moved right; dir < 0: finger moved left. */
 void ui_swipe(int dir);
 void ui_key(ui_key_t key);

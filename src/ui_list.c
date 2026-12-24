@@ -139,8 +139,8 @@ static void enter(void)
 static void draw_toolbar(int y, int h)
 {
     gfx_hline(0, y, ui_W, px(4), GFX_BLACK);
-    static const str_id labels[3] = {S_REFRESH, S_SELECT, S_SETTINGS};
-    static const action_t acts[3] = {ACT_REFRESH, ACT_SELECT_MODE, ACT_SETTINGS};
+    static const str_id labels[4] = {S_REFRESH, S_SELECT, S_NOTES, S_SETTINGS};
+    static const action_t acts[4] = {ACT_REFRESH, ACT_SELECT_MODE, ACT_NOTES, ACT_SETTINGS};
     /* Select mode: Mark read or unread, and Star or Unstar, by what is ticked
      * (unread or unstarred ones first). */
     int any_unread = 0, any_unstarred = 0, any = 0;
@@ -156,7 +156,7 @@ static void draw_toolbar(int y, int h)
                                   S_DONE};
     const action_t sel_acts[4] = {to_read ? ACT_MARK_READ : ACT_MARK_UNREAD, to_star ? ACT_STAR : ACT_UNSTAR,
                                   ACT_DELETE_SELECTED, ACT_SELECT_DONE};
-    int n = selecting ? 4 : 3;
+    int n = 4;
     int bw = ui_W / n;
     for (int i = 0; i < n; i++) {
         int lx = i * bw, w = i == n - 1 ? ui_W - lx : bw;
@@ -326,6 +326,9 @@ static void action(action_t a, int param)
         break;
     case ACT_STATS:
         stats_open();
+        break;
+    case ACT_NOTES:
+        notes_open();
         break;
     case ACT_FILTERS:
         filters_open();

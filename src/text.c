@@ -1076,6 +1076,8 @@ void text_layout_set_paragraph_gap(text_layout_t *l, int gap) { l->para_gap = ga
 
 int text_layout_line_rtl(const text_layout_t *l, int i) { return l->lines[i].rtl; }
 
+int text_layout_box_height(const text_layout_t *l) { return l ? l->lh : 0; }
+
 int text_layout_line_height(const text_layout_t *l, int i)
 {
     return l->lh + (i > 0 && l->lines[i].para_start ? l->para_gap : 0);

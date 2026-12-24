@@ -30,6 +30,16 @@ int export_preview(int article_index, int tpl, int theme, export_font_t font, in
  * not be used, or -1 on failure. */
 int export_pdf(int article_index, int tpl, int theme, export_font_t font, char *out, size_t n);
 
+/* Notes: the notes with these indexes (notes_get), sorted and grouped as
+ * opt says, as a PDF (template, theme, font as for articles), plain text or
+ * Markdown, saved as Notes_<date>.<ext> next to the article PDFs. out gets
+ * the file's path. Returns 0, 1 (PDF saved with the Automatic font) or -1. */
+struct notes_export_prefs;
+int export_notes(const int *notes, int n, int format, int group, int newest, int include, int tpl, int theme,
+                 export_font_t font, char *out, size_t outn);
+/* The same text or Markdown, in a malloc'd string (for tests). */
+char *export_notes_text(const int *notes, int n, int markdown, int group, int newest, int include);
+
 /* The file name an article is saved under (no folder), exposed for tests. */
 void export_file_name(const char *title, int64_t t, char *buf, size_t n);
 

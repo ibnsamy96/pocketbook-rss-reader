@@ -579,8 +579,9 @@ static const screen_t *screens[SCR_COUNT] = {&screen_list, &screen_article, &scr
                                              &screen_edit, &screen_add_sources,  &screen_files, &screen_fonts,
                                              &screen_font_help, &screen_search, &screen_share, &screen_export,
                                              &screen_report, &screen_keywords, &screen_headlines, &screen_section,
-                                             &screen_display, &screen_reading, &screen_stats};
-static screen_id stack[8];
+                                             &screen_display, &screen_reading, &screen_stats, &screen_qr,
+                                             &screen_note, &screen_notes, &screen_notes_export};
+static screen_id stack[16];
 static int depth = 1; /* stack[0] = SCR_LIST */
 
 screen_id ui_current(void) { return stack[depth - 1]; }
@@ -785,6 +786,10 @@ static void dispatch(action_t a, int param)
             sources_delete_cancel(); /* the header Back leaves delete mode first */
         else if (ui_current() == SCR_HEADLINES)
             headlines_back();
+        else if (ui_current() == SCR_NOTES)
+            notes_back();
+        else if (ui_current() == SCR_ARTICLE && article_back())
+            ;
         else
             ui_go_back();
         break;
@@ -811,6 +816,49 @@ void ui_tap(int x, int y)
             return;
         }
     }
+}
+
+int ui_hold(int x, int y)
+{
+    if (ui_dialog_active() || guide_active() || filters_active() || refresh_overlay_active())
+        return 0;
+    if (ui_current() == SCR_ARTICLE)
+        return article_hold(x, y);
+    return 0;
+}
+
+void ui_drag(int x, int y)
+{
+    if (ui_current() == SCR_ARTICLE)
+        article_drag(x, y);
+}
+
+void ui_release(int x, int y)
+{
+    if (ui_current() == SCR_ARTICLE)
+        article_release(x, y);
+}
+
+/* Draws the screen again but shows only rows [y0, y1): fast (black and
+ * white, while a finger moves) or a normal partial update. */
+void ui_refresh_band(int y0, int y1, int fast)
+{
+    gfx_reset_clip();
+    gfx_clear(GFX_WHITE);
+    hits_clear();
+    screens[ui_current()]->draw();
+    if (dlg.type != DLG_NONE)
+        draw_dialog();
+    if (y0 < 0)
+        y0 = 0;
+    if (y1 > ui_H)
+        y1 = ui_H;
+    if (y1 <= y0)
+        return;
+    if (fast)
+        gfx_update_fast(0, y0, ui_W, y1 - y0);
+    else
+        gfx_update(0, y0, ui_W, y1 - y0, 0);
 }
 
 void ui_swipe(int dir)
@@ -860,6 +908,12 @@ void ui_key(ui_key_t key)
         headlines_back(); /* asks first when some are ticked */
         return;
     }
+    if (ui_current() == SCR_NOTES && key == UIK_BACK) {
+        notes_back(); /* closes the filters or select mode first */
+        return;
+    }
+    if (ui_current() == SCR_ARTICLE && key == UIK_BACK && article_back())
+        return; /* a selection was cancelled */
     if (ui_current() == SCR_LIST && list_selecting() && (key == UIK_BACK || key == UIK_MENU)) {
         list_select_cancel(); /* leaves select mode, never the app */
         return;

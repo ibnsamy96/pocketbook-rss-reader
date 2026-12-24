@@ -3,6 +3,8 @@
 #include "gfx.h"
 #include "i18n.h"
 #include "img.h"
+#include "notes.h"
+#include "prefs.h"
 #include "pdf.h"
 #include "platform.h"
 #include "store.h"
@@ -527,5 +529,355 @@ int export_pdf(int article_index, int tpl, int theme, export_font_t font, char *
     if (rc)
         return -1;
     snprintf(out, n, "%s", path);
+    return fallback;
+}
+
+/* ------------------------------------------------------------------ notes */
+
+static void note_date(int64_t t, char *buf, size_t n)
+{
+    time_t tt = (time_t)t;
+    struct tm tm;
+    localtime_r(&tt, &tm);
+    snprintf(buf, n, i18n_rtl() ? "%d %s %d، %02d:%02d" : "%d %s %d, %02d:%02d", tm.tm_mday, tr_month(tm.tm_mon),
+             tm.tm_year + 1900, tm.tm_hour, tm.tm_min);
+}
+
+static void day_text(int64_t t, char *buf, size_t n)
+{
+    time_t tt = (time_t)t;
+    struct tm tm;
+    localtime_r(&tt, &tm);
+    snprintf(buf, n, "%d %s %d", tm.tm_mday, tr_month(tm.tm_mon), tm.tm_year + 1900);
+}
+
+static int day_of(int64_t t)
+{
+    time_t tt = (time_t)t;
+    struct tm tm;
+    localtime_r(&tt, &tm);
+    return (tm.tm_year + 1900) * 1000 + tm.tm_yday;
+}
+
+/* The quote in quotation marks: curly ones, or « » for Arabic text. */
+static void quoted(const char *q, char *buf, size_t n, const char *tail)
+{
+    int rtl = text_is_rtl(q);
+    snprintf(buf, n, "%s%s%s%s", rtl ? "\xC2\xAB" : "\xE2\x80\x9C", q, rtl ? "\xC2\xBB" : "\xE2\x80\x9D", tail);
+}
+
+/* Sorting the notes to export. */
+static int s_group, s_newest;
+static int64_t group_newest(const char *aid, const int *idx, int n)
+{
+    int64_t best = 0;
+    for (int i = 0; i < n; i++) {
+        const note_t *x = notes_get(idx[i]);
+        if (!strcmp(x->article_id, aid) && (best == 0 || (s_newest ? x->created > best : x->created < best)))
+            best = x->created;
+    }
+    return best;
+}
+static const int *s_all;
+static int s_nall;
+
+static int cmp_export(const void *pa, const void *pb)
+{
+    const note_t *a = notes_get(*(const int *)pa), *b = notes_get(*(const int *)pb);
+    int dir = s_newest ? -1 : 1;
+    if (s_group == NGROUP_ARTICLE && strcmp(a->article_id, b->article_id)) {
+        int64_t ga = group_newest(a->article_id, s_all, s_nall), gb = group_newest(b->article_id, s_all, s_nall);
+        if (ga != gb)
+            return (ga < gb ? -1 : 1) * dir;
+        return strcmp(a->article_id, b->article_id);
+    }
+    if (s_group == NGROUP_ARTICLE)
+        return a->start - b->start; /* text order inside an article */
+    if (s_group == NGROUP_DATE && day_of(a->created) != day_of(b->created))
+        return (day_of(a->created) < day_of(b->created) ? -1 : 1) * dir;
+    if (a->created != b->created)
+        return (a->created < b->created ? -1 : 1) * dir;
+    return a->start - b->start;
+}
+
+static int *sorted_notes(const int *notes, int n, int group, int newest)
+{
+    int *idx = malloc(sizeof(int) * (size_t)(n ? n : 1));
+    if (!idx)
+        return NULL;
+    int k = 0;
+    for (int i = 0; i < n; i++)
+        if (notes[i] >= 0 && notes[i] < notes_count())
+            idx[k++] = notes[i];
+    s_group = group;
+    s_newest = newest;
+    s_all = idx;
+    s_nall = k;
+    qsort(idx, (size_t)k, sizeof(int), cmp_export);
+    return idx;
+}
+
+/* A growing string. */
+typedef struct {
+    char *s;
+    size_t n, cap;
+} sbuf_t;
+
+static void sb_add(sbuf_t *b, const char *t)
+{
+    size_t l = strlen(t);
+    if (b->n + l + 1 > b->cap) {
+        size_t nc = (b->cap ? b->cap * 2 : 1024) + l;
+        char *ns = realloc(b->s, nc);
+        if (!ns)
+            return;
+        b->s = ns;
+        b->cap = nc;
+    }
+    memcpy(b->s + b->n, t, l + 1);
+    b->n += l;
+}
+
+/* The heading of the group a note starts (or NULL if it continues one). */
+static int new_group(const note_t *prev, const note_t *x, int group)
+{
+    if (group == NGROUP_NONE)
+        return 0;
+    if (!prev)
+        return 1;
+    if (group == NGROUP_ARTICLE)
+        return strcmp(prev->article_id, x->article_id) != 0;
+    return day_of(prev->created) != day_of(x->created);
+}
+
+static void group_title(const note_t *x, int group, char *buf, size_t n)
+{
+    if (group == NGROUP_DATE) {
+        day_text(x->created, buf, n);
+        return;
+    }
+    if (notes_article_deleted(x))
+        snprintf(buf, n, "%s (%s)", x->article_title && *x->article_title ? x->article_title : "-",
+                 tr(S_DELETED_ARTICLE));
+    else
+        snprintf(buf, n, "%s", x->article_title && *x->article_title ? x->article_title : "-");
+}
+
+char *export_notes_text(const int *notes, int n, int md, int group, int newest, int include)
+{
+    int *idx = sorted_notes(notes, n, group, newest);
+    if (!idx)
+        return NULL;
+    int k = s_nall;
+    sbuf_t b = {0};
+    char line[4096], when[96];
+    note_date((int64_t)time(NULL), when, sizeof(when));
+    snprintf(line, sizeof(line), md ? "# %s\n\n_%s_\n\n" : "%s\n%s\n\n", tr(S_NOTES), when);
+    sb_add(&b, line);
+    const note_t *prev = NULL;
+    for (int i = 0; i < k; i++) {
+        const note_t *x = notes_get(idx[i]);
+        if (new_group(prev, x, group)) {
+            char gt[600];
+            group_title(x, group, gt, sizeof(gt));
+            if (md)
+                snprintf(line, sizeof(line), "## %s\n\n", gt);
+            else
+                snprintf(line, sizeof(line), "%s== %s ==\n", prev ? "\n" : "", gt);
+            sb_add(&b, line);
+            if (group == NGROUP_ARTICLE && (include & NINC_SOURCE)) {
+                const char *src = x->source_name ? x->source_name : "";
+                int has_link = x->link && *x->link;
+                if (has_link)
+                    snprintf(line, sizeof(line), md ? "*%s* · <%s>\n\n" : "%s · %s\n\n", src, x->link);
+                else
+                    snprintf(line, sizeof(line), md ? "*%s*\n\n" : "%s\n\n", src);
+                sb_add(&b, line);
+            } else if (!md) {
+                sb_add(&b, "\n");
+            }
+        } else if (prev) {
+            sb_add(&b, md ? "---\n\n" : "\n---\n\n");
+        }
+        if (include & NINC_QUOTES) {
+            if (md)
+                snprintf(line, sizeof(line), "> %s\n\n", x->quote);
+            else
+                quoted(x->quote, line, sizeof(line), "\n");
+            sb_add(&b, line);
+        }
+        if ((include & NINC_NOTES) && x->note) {
+            snprintf(line, sizeof(line), md ? "**%s:** %s\n\n" : "%s: %s\n", tr(S_SEL_NOTE), x->note);
+            sb_add(&b, line);
+        }
+        if ((include & NINC_SOURCE) && group != NGROUP_ARTICLE) {
+            char gt[600];
+            group_title(x, NGROUP_ARTICLE, gt, sizeof(gt));
+            snprintf(line, sizeof(line), md ? "*%s · %s*\n\n" : "%s · %s\n", gt, x->source_name ? x->source_name : "");
+            sb_add(&b, line);
+        }
+        if (include & NINC_DATES) {
+            char d[96];
+            note_date(x->created, d, sizeof(d));
+            snprintf(line, sizeof(line), md ? "_%s_\n\n" : "%s\n", d);
+            sb_add(&b, line);
+        }
+        prev = x;
+    }
+    free(idx);
+    if (!b.s)
+        sb_add(&b, "");
+    return b.s;
+}
+
+/* The PDF: the article export's page, with blocks made from the notes. */
+static void notes_build(doc_t *d, const int *idx, int k, int group, int include)
+{
+    const tpl_t *t = d->t;
+    d->pw = U(d, t->w);
+    d->ph = U(d, t->h);
+    d->m = U(d, t->margin);
+    d->cw = d->pw - 2 * d->m;
+    char when[96];
+    note_date((int64_t)time(NULL), when, sizeof(when));
+    const char *title = tr(S_NOTES);
+    add_text(d, title, strlen(title), t->title, TFONT_BOLD, 112, 0, TDIR_AUTO, TALIGN_START, TC_ACCENT, 0, 0);
+    add_text(d, when, strlen(when), t->meta, TFONT_REGULAR, 100, 0, TDIR_AUTO, TALIGN_START, TC_SECONDARY,
+             U(d, t->title * 0.4), 0);
+    int rule = U(d, 1.2) > 0 ? U(d, 1.2) : 1;
+    add_blk(d, (blk_t){B_RULE, NULL, TALIGN_LEFT, TC_ACCENT, 0, d->cw, rule, U(d, t->body * 0.9)});
+    const note_t *prev = NULL;
+    int gap_item = U(d, t->body * 1.4), gap_small = U(d, t->body * 0.4);
+    for (int i = 0; i < k; i++) {
+        const note_t *x = notes_get(idx[i]);
+        int gap = gap_item;
+        if (new_group(prev, x, group)) {
+            char gt[600];
+            group_title(x, group, gt, sizeof(gt));
+            add_text(d, gt, strlen(gt), t->meta * 1.5, TFONT_BOLD, 110, 0, TDIR_AUTO, TALIGN_START, TC_ACCENT,
+                     prev ? U(d, t->body * 2.2) : U(d, t->body * 1.2), 0);
+            if (group == NGROUP_ARTICLE && (include & NINC_SOURCE)) {
+                char src[1200];
+                snprintf(src, sizeof(src), "%s%s%s", x->source_name ? x->source_name : "",
+                         x->link && *x->link ? "  \xC2\xB7  " : "", x->link ? x->link : "");
+                add_text(d, src, strlen(src), t->meta * 0.9, TFONT_REGULAR, 105, 2, TDIR_AUTO, TALIGN_START,
+                         TC_SECONDARY, gap_small, 0);
+            }
+            gap = U(d, t->body);
+        } else if (prev) {
+            int r = U(d, 0.5) > 0 ? U(d, 0.5) : 1;
+            add_blk(d, (blk_t){B_RULE, NULL, TALIGN_LEFT, TC_SECONDARY, 0, d->cw / 4, r, gap_item});
+        }
+        if (include & NINC_QUOTES) {
+            char q[8192];
+            quoted(x->quote, q, sizeof(q), "");
+            add_text(d, q, strlen(q), t->body, TFONT_REGULAR, t->spacing, 0, TDIR_AUTO, TALIGN_START, TC_TEXT, gap,
+                     0);
+            gap = gap_small;
+        }
+        if ((include & NINC_NOTES) && x->note) {
+            add_text(d, x->note, strlen(x->note), t->body, TFONT_BOLD, t->spacing, 0, TDIR_AUTO, TALIGN_START,
+                     TC_ACCENT, gap, 0);
+            gap = gap_small;
+        }
+        char line[1500] = "";
+        if ((include & NINC_SOURCE) && group != NGROUP_ARTICLE) {
+            char gt[600];
+            group_title(x, NGROUP_ARTICLE, gt, sizeof(gt));
+            snprintf(line, sizeof(line), "%s  \xC2\xB7  %s", gt, x->source_name ? x->source_name : "");
+        }
+        if (include & NINC_DATES) {
+            char dd[96];
+            note_date(x->created, dd, sizeof(dd));
+            size_t l = strlen(line);
+            snprintf(line + l, sizeof(line) - l, "%s%s", l ? "  \xC2\xB7  " : "", dd);
+        }
+        if (line[0])
+            add_text(d, line, strlen(line), t->meta * 0.9, TFONT_REGULAR, 105, 0, TDIR_AUTO, TALIGN_START,
+                     TC_SECONDARY, gap, 0);
+        prev = x;
+    }
+    int total = 0;
+    for (int i = 0; i < d->nb; i++)
+        total += d->blk[i].kind == B_TEXT ? text_layout_lines(d->blk[i].l) : 1;
+    d->rows = calloc(total ? (size_t)total : 1, sizeof(row_t));
+    for (int i = 0; d->rows && i < d->nb; i++) {
+        int nl = d->blk[i].kind == B_TEXT ? text_layout_lines(d->blk[i].l) : 1;
+        for (int l = 0; l < nl; l++)
+            d->rows[d->nr++] = (row_t){i, l};
+    }
+}
+
+int export_notes(const int *notes, int n, int format, int group, int newest, int include, int tpl, int theme,
+                 export_font_t font, char *out, size_t outn)
+{
+    if (!outn)
+        return -1;
+    out[0] = 0;
+    if (!(include & (NINC_NOTES | NINC_QUOTES)))
+        include |= NINC_QUOTES;
+    char dir[1024], path[1400], date[16];
+    snprintf(dir, sizeof(dir), "%s/Articles", platform_storage_root());
+    if (mkdir_p(dir))
+        return -1;
+    time_t now = time(NULL);
+    struct tm tm;
+    localtime_r(&now, &tm);
+    strftime(date, sizeof(date), "%Y-%m-%d", &tm);
+    const char *ext = format == NEXP_TXT ? "txt" : format == NEXP_MD ? "md" : "pdf";
+    snprintf(path, sizeof(path), "%s/Notes_%s.%s", dir, date, ext);
+    for (int i = 2; file_exists(path) && i < 1000; i++)
+        snprintf(path, sizeof(path), "%s/Notes_%s (%d).%s", dir, date, i, ext);
+
+    if (format == NEXP_TXT || format == NEXP_MD) {
+        char *t = export_notes_text(notes, n, format == NEXP_MD, group, newest, include);
+        if (!t)
+            return -1;
+        FILE *f = fopen(path, "wb");
+        int ok = f && fwrite(t, 1, strlen(t), f) == strlen(t);
+        if (f && fclose(f))
+            ok = 0;
+        free(t);
+        if (!ok) {
+            remove(path);
+            return -1;
+        }
+        snprintf(out, outn, "%s", path);
+        return 0;
+    }
+
+    int *idx = sorted_notes(notes, n, group, newest);
+    if (!idx)
+        return -1;
+    int k = s_nall;
+    doc_t d;
+    memset(&d, 0, sizeof(d));
+    d.t = &TPL[clampi(tpl, 0, EXP_TEMPLATE_COUNT - 1)];
+    d.theme = clampi(theme, 0, THEME_COUNT - 1);
+    d.u = 20;
+    d.pdf = pdf_new();
+    if (!d.pdf) {
+        free(idx);
+        return -1;
+    }
+    int fallback = fonts_begin(font);
+    notes_build(&d, idx, k, group, include);
+    free(idx);
+    paginate(&d);
+    text_sink_t sink = {&d, sink_line, sink_glyph};
+    text_set_sink(&sink);
+    for (int pg = 0; pg < d.npages; pg++) {
+        pdf_page_begin(d.pdf, d.t->w, d.t->h);
+        draw_page(&d, pg);
+        pdf_page_end(d.pdf);
+    }
+    text_set_sink(NULL);
+    int rc = pdf_save(d.pdf, path, tr(S_NOTES));
+    pdf_free(d.pdf);
+    doc_free(&d);
+    text_preview_end();
+    if (rc)
+        return -1;
+    snprintf(out, outn, "%s", path);
     return fallback;
 }

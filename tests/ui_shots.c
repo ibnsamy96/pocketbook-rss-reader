@@ -12,6 +12,8 @@
 #include "platform.h"
 #include "prefs.h"
 #include "stats.h"
+#include "notes.h"
+#include "cJSON.h"
 #include "store.h"
 #include "sync.h"
 #include "text.h"
@@ -221,6 +223,8 @@ static void stage_stats(void)
     stats_deleted(23);
     stats_save();
 }
+
+static void notes_shots(lang_t lang);
 
 /* Check feeds, step 1 as staged lines; then the headlines page. */
 static void headlines_shots(lang_t lang)
@@ -901,6 +905,7 @@ static void run(lang_t lang)
     ui_open_screen(SCR_LIST);
     overlay_shots();
     headlines_shots(lang);
+    notes_shots(lang);
     ui_open_screen(SCR_LIST);
     ui_progress(tr(S_REFRESHING), "الجزيرة نت", 3, 7);
     shot("progress");
@@ -910,6 +915,193 @@ static void run(lang_t lang)
     ui_message(msg);
     shot("message");
     ui_key(UIK_BACK);
+}
+
+/* Hold on line k of the article at its start side, drag to line k2's end. */
+static int select_lines(int k, int k2)
+{
+    int x0, x1, y, h, rtl;
+    if (article_test_line(k, &x0, &x1, &y, &h, &rtl))
+        return -1;
+    int sx = rtl ? x1 - px(20) : x0 + px(20);
+    if (!ui_hold(sx, y + h / 2))
+        return -1;
+    if (article_test_line(k2, &x0, &x1, &y, &h, &rtl))
+        return -1;
+    ui_drag(rtl ? x0 + px(20) : x1 - px(20), y + h / 2);
+    return 0;
+}
+
+/* Highlights and notes: the first-hold tip, selecting, the bar, a highlight,
+ * a note, the card, the QR code, the notes view in both ways, a deleted
+ * article's note, search, filters, select, and the export screen and files. */
+static void notes_shots(lang_t lang)
+{
+    while (notes_count())
+        notes_remove(0);
+    int art = find_article(lang == LANG_AR);
+    prefs_set_tips(0);
+    ui_open_screen(SCR_LIST);
+    ui_open_article(art);
+    shot("hold_tip");
+    ui_key(UIK_BACK);
+    if (!prefs_tip_seen(TIP_HOLD))
+        fprintf(stderr, "notes-check: FAIL the tip is not remembered\n");
+    screen_article.page(1); /* page 2: text from the top */
+    screen_article.page(-1);
+    int k0 = 0;
+    {
+        /* The first lines of the body on page 1 (after the title). */
+        int x0, x1, y, h, rtl;
+        while (article_test_line(k0, &x0, &x1, &y, &h, &rtl) == 0 && y < px(400))
+            k0++;
+    }
+    if (select_lines(k0, k0) != 0)
+        fprintf(stderr, "notes-check: FAIL hold did not select\n");
+    shot("select_word");
+    select_lines(k0, k0 + 2);
+    shot("select_drag");
+    ui_release(0, 0);
+    shot("select_bar");
+    screen_article.action(ACT_SEL_HIGHLIGHT, 0);
+    if (notes_count() != 1)
+        fprintf(stderr, "notes-check: FAIL highlight not saved (%d)\n", notes_count());
+    select_lines(k0 + 4, k0 + 5);
+    ui_release(0, 0);
+    input_queue[0] = lang == LANG_AR ? "\xD9\x81\xD9\x83\xD8\xB1\xD8\xA9 \xD9\x85\xD9\x87\xD9\x85\xD8\xA9 \xD9\x84\xD9\x84\xD9\x85\xD9\x82\xD8\xA7\xD9\x84" /* فكرة مهمة للمقال */
+                                     : "Good point for the newsletter";
+    input_n = 1;
+    input_pos = 0;
+    screen_article.action(ACT_SEL_NOTE, 0);
+    shot("highlights");
+    if (notes_count() != 2 || !notes_get(1)->note)
+        fprintf(stderr, "notes-check: FAIL note not saved\n");
+    /* Tap the second highlight: its card. */
+    {
+        int hx, hy, hw, hh;
+        int found = -1;
+        for (int i = 0; i < 2 && found < 0; i++)
+            if (hit_rect(ACT_NOTE_OPEN, &hx, &hy, &hw, &hh) == 0)
+                found = i;
+        if (found < 0)
+            fprintf(stderr, "notes-check: FAIL no highlight to tap\n");
+        else
+            ui_tap(hx + hw / 2, hy + hh / 2);
+    }
+    if (ui_current() != SCR_NOTE)
+        fprintf(stderr, "notes-check: FAIL tapping a highlight did not open it\n");
+    shot("note_card");
+    screen_note.action(ACT_NOTE_QR, 0);
+    shot("note_qr");
+    ui_go_back();
+    ui_go_back();
+    /* A long selection as a QR code: cut, and said so. */
+    {
+        int last = k0, x0, x1, y, h, rtl;
+        while (article_test_line(last + 1, &x0, &x1, &y, &h, &rtl) == 0)
+            last++;
+        select_lines(k0, last);
+    }
+    ui_release(0, 0);
+    screen_article.action(ACT_SEL_QR, 0);
+    shot("select_qr");
+    ui_go_back();
+    screen_article.action(ACT_NOTES_ARTICLE, 0);
+    shot("notes_of_article");
+    ui_go_back();
+    ui_go_back();
+
+    /* Notes of other articles, one of them deleted. */
+    for (int i = 0, ai = 0; i < 4 && ai < store_article_count(); ai++) {
+        const article_t *a = store_article(ai);
+        if (ai == art || !a->title || text_is_rtl(a->title) != (lang == LANG_AR))
+            continue;
+        i++;
+        char *body = store_load_body(a->id);
+        if (!body)
+            continue;
+        char q[200];
+        snprintf(q, sizeof(q), "%.*s", 120, body);
+        utf8_truncate(q, 90);
+        char *sp = strrchr(q, ' ');
+        if (sp && sp > q + 40)
+            *sp = 0;
+        notes_add(a->id, 0, 90, q, i == 2 ? (lang == LANG_AR ? "\xD9\x84\xD9\x84\xD9\x85\xD8\xB1\xD8\xA7\xD8\xAC\xD8\xB9\xD8\xA9" /* للمراجعة */ : "Check this later") : NULL);
+        free(body);
+    }
+    notes_save();
+    {
+        cJSON *root = store_json_load("notes.json");
+        cJSON *list = root ? cJSON_GetObjectItem(root, "notes") : NULL;
+        if (list && cJSON_GetArraySize(list) > 0) {
+            cJSON *gone = cJSON_Duplicate(cJSON_GetArrayItem(list, cJSON_GetArraySize(list) - 1), 1);
+            cJSON_ReplaceItemInObject(gone, "id", cJSON_CreateString("00000000000000aa"));
+            cJSON_ReplaceItemInObject(gone, "article_id", cJSON_CreateString("ffffffffffffffff"));
+            cJSON_ReplaceItemInObject(gone, "article_title",
+                                      cJSON_CreateString(lang == LANG_AR ? "\xD9\x85\xD9\x82\xD8\xA7\xD9\x84 \xD9\x82\xD8\xAF\xD9\x8A\xD9\x85" /* مقال قديم */ : "An older article"));
+            cJSON_AddItemToArray(list, gone);
+            store_json_save("notes.json", root);
+        }
+        cJSON_Delete(root);
+        notes_load();
+    }
+    ui_open_screen(SCR_LIST);
+    shot("home_notes_button");
+    screen_list.action(ACT_NOTES, 0);
+    if (ui_current() != SCR_NOTES)
+        fprintf(stderr, "notes-check: FAIL the Notes button did not open the notes\n");
+    screen_notes.action(ACT_NOTES_VIEW, NOTES_BY_ARTICLE);
+    shot("notes_by_article");
+    screen_notes.action(ACT_NOTES_VIEW, NOTES_ALL);
+    shot("notes_all");
+    notes_search(lang == LANG_AR ? "\xD9\x81\xD9\x83\xD8\xB1\xD8\xA9" /* فكرة */ : "newsletter");
+    shot("notes_search");
+    screen_notes.action(ACT_NOTES_CLEAR, 0);
+    screen_notes.action(ACT_NOTES_FILTER, 0);
+    screen_notes.action(ACT_NF_TYPE, 1);
+    screen_notes.action(ACT_NF_ART, 0);
+    shot("notes_filters");
+    screen_notes.action(ACT_NF_APPLY, 0);
+    shot("notes_filtered");
+    screen_notes.action(ACT_NOTES_FILTER, 0);
+    screen_notes.action(ACT_NF_RESET, 0);
+    screen_notes.action(ACT_NF_APPLY, 0);
+    screen_notes.action(ACT_SELECT_MODE, 0);
+    screen_notes.action(ACT_SELECT_ALL, 0);
+    shot("notes_select");
+    screen_notes.action(ACT_NOTES_EXPORT, 0);
+    if (ui_current() != SCR_NOTES_EXPORT)
+        fprintf(stderr, "notes-check: FAIL Export did not open\n");
+    screen_notes_export.action(ACT_NX_FORMAT, NEXP_PDF);
+    shot("notes_export_pdf");
+    screen_notes_export.action(ACT_NX_SAVE, 0);
+    shot("notes_export_saved");
+    ui_key(UIK_BACK);
+    screen_notes_export.action(ACT_NX_FORMAT, NEXP_MD);
+    screen_notes_export.action(ACT_NX_GROUP, NGROUP_DATE);
+    shot("notes_export_md");
+    screen_notes_export.action(ACT_NX_SAVE, 0);
+    ui_key(UIK_BACK);
+    screen_notes_export.action(ACT_NX_FORMAT, NEXP_TXT);
+    screen_notes_export.action(ACT_NX_GROUP, NGROUP_ARTICLE);
+    screen_notes_export.action(ACT_NX_SAVE, 0);
+    ui_key(UIK_BACK);
+    screen_notes_export.action(ACT_NX_FORMAT, NEXP_PDF);
+    ui_go_back();
+    /* Delete two from select mode. */
+    screen_notes.action(ACT_SELECT_ALL, 0);
+    screen_notes.action(ACT_TOGGLE, 0);
+    screen_notes.action(ACT_TOGGLE, 1);
+    int before = notes_count();
+    screen_notes.action(ACT_NOTES_DELETE, 0);
+    shot("notes_delete_ask");
+    ui_tap(0, 0); /* misses the dialog's buttons: nothing */
+    screen_notes.action(ACT_SELECT_DONE, 0);
+    (void)before;
+    ui_go_back();
+    while (notes_count())
+        notes_remove(0);
+    notes_save();
 }
 
 /* All icons at a few sizes, black on white and white on black. */
@@ -952,6 +1144,7 @@ int main(int argc, char **argv)
         return 1;
     }
     text_set_font(NULL, NULL);
+    prefs_set_tip_seen(TIP_HOLD); /* the tip has its own scene */
     if (!fonts_arabic_ok())
         fprintf(stderr, "font-check: FAIL no Arabic font in %s\n", argv[1]);
     icon_sheet();
@@ -978,7 +1171,7 @@ int main(int argc, char **argv)
         text_set_font(NULL, NULL);
         i18n_set_lang(LANG_EN);
         ui_init();
-        shot_no = 86;
+        shot_no = 300;
         ui_goto(SCR_SETTINGS);
         shot("settings_no_arabic");
         screen_settings.action(ACT_LANG, LANG_AR);
@@ -1005,7 +1198,7 @@ int main(int argc, char **argv)
         i18n_set_lang((lang_t)l);
         ui_init();
         ui_open_screen(SCR_LIST);
-        shot_no = 90;
+        shot_no = 310;
         shot("empty");
         /* First start with no data: the short tour (buttons, then a card). */
         store_set_last_version("");
@@ -1057,7 +1250,7 @@ int main(int argc, char **argv)
             ui_init();
             ui_open_screen(SCR_LIST);
             screen_list.action(ACT_REFRESH, 0);
-            shot_no = 95;
+            shot_no = 320;
             shot("refresh_live");
             ui_key(UIK_BACK); /* Close */
             shot("refresh_live_closed");
