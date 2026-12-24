@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.1 - 2026-12-24
+
+- The app brings its own font again (IBM Plex Sans Arabic). Text no longer shows as boxes on readers whose fonts can't draw it.
+- Automatic uses this font; your reader's fonts can still be chosen in Settings → Reading → Font.
+
 ## 1.4.0 - 2026-12-24
 
 - Highlights and notes: hold a word in an article and drag to select. Highlight it, add a note, or show it as a QR code. The Notes page lists them all, with search, filters and export (PDF, text, Markdown). Notes stay after an article is deleted.
