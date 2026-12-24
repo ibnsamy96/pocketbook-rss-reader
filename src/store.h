@@ -113,6 +113,16 @@ void store_set_suggest_mode(suggest_mode_t m);
  * and diacritics (search_normalize). */
 int store_title_suggested(const char *title);
 
+/* ---- headlines already shown on a headlines page (seen.json), so the
+ * next check can mark the others as new */
+int store_seen(const char *id);
+void store_seen_mark(const char *id, const char *source_url);
+/* Drops the ids of source_url that are not in ids (its feed no longer has
+ * them). */
+void store_seen_prune_source(const char *source_url, const char (*ids)[17], int n);
+int store_seen_count(void);
+int store_save_seen(void);
+
 /* ---- sources */
 int store_source_count(void);
 const source_t *store_source(int i);

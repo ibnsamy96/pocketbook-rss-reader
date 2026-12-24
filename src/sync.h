@@ -1,7 +1,9 @@
-/* sync: the Refresh action, and syncing a sources file.
+/* sync: Check feeds, and syncing a sources file.
  *
- * Refresh downloads every feed (one failing feed never stops the others), saves new
- * articles with their full text and image, and prunes old ones.
+ * Check feeds works in two steps. sync_check downloads every turned-on feed
+ * (one failing feed never stops the others) and collects the headlines that
+ * are not saved yet. sync_download then saves the picked ones with their
+ * full text and pictures, and prunes old articles.
  *
  * The refresh runs in a worker thread; its progress is published in a
  * mutex-guarded status table that the screen reads. */
@@ -9,9 +11,12 @@
 #define SYNC_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 typedef struct {
-    int new_articles;
+    int new_articles;    /* sync_download: saved */
+    int headlines;       /* sync_check: headlines offered */
+    int new_headlines;   /* sync_check: of those, not seen before */
     int ok_sources;      /* done, with or without new articles */
     int partial_sources; /* some articles or images failed */
     int failed_sources;
@@ -25,6 +30,7 @@ typedef enum {
     SS_FEED,     /* downloading the feed */
     SS_ARTICLES, /* downloading articles: done of total */
     SS_DONE,     /* all total articles downloaded */
+    SS_HEADLINES, /* feed read: total headlines offered, done of them new */
     SS_NO_NEW,   /* done, no new articles */
     SS_PARTIAL,  /* done, but some articles or images failed: ok of total */
     SS_FAILED,   /* error says why */
@@ -73,11 +79,46 @@ void sync_status_finish(sync_status_t *st, const sync_result_t *res);
 int sync_import(const char *url);
 int sync_import_ex(const char *url, sync_error_t *err, int *added, int *removed);
 
-/* Runs a full refresh: every source (one
- * failing source never stops the others), saving as it goes. Progress and
- * the outcome are published in st. Returns 0, or -1 if nothing could be
- * downloaded. */
+/* Both steps, downloading every headline (command-line tools): progress
+ * of the check in st. Returns 0, or -1 if nothing could be downloaded. */
 int sync_run(sync_status_t *st, sync_result_t *res);
+
+/* One headline offered by sync_check. */
+typedef struct {
+    char *source_url, *source_name;
+    char id[17];
+    char *title, *link, *content, *summary, *image_url;
+    int64_t date;
+    int feed_pos;  /* position in its feed (keeps feed order for undated items) */
+    int is_new;    /* not shown on a headlines page before (seen.json) */
+    int suggested; /* the title has one of the suggested words */
+    int picked;    /* to download */
+} headline_t;
+
+typedef struct {
+    headline_t *items;
+    int n;
+    char **ok_sources; /* feeds read without error (for seen.json) */
+    int nok;
+} headlines_t;
+
+void headlines_free(headlines_t *h);
+
+/* Step 1: reads every turned-on feed, one status line each (SS_HEADLINES,
+ * SS_NO_NEW or SS_FAILED), and fills out with the headlines that are not
+ * saved and were not deleted by the user, up to STORE_MAX_PER_SOURCE per
+ * source, grouped by source (sources order), new ones first. Suggested
+ * ones are picked when the suggest mode is SUGGEST_TICK. Returns 0, or -1
+ * if no feed could be read. */
+int sync_check(sync_status_t *st, headlines_t *out, sync_result_t *res);
+
+/* A status with one line per source that has picked headlines (step 2). */
+sync_status_t *sync_status_new_download(const headlines_t *hl);
+
+/* Step 2: downloads and saves the picked headlines, publishing progress per
+ * source in st (from sync_status_new_download; NULL is fine), then prunes.
+ * Returns 0, or -1 if nothing could be saved. */
+int sync_download(sync_status_t *st, const headlines_t *hl, sync_result_t *res);
 
 /* Builds article text for one feed item (exposed for tests): uses the
  * feed's full content when it is substantial, else the page text if given. */

@@ -405,11 +405,49 @@ void sync_status_finish(sync_status_t *st, const sync_result_t *res)
 
 static int cancelled(const sync_status_t *st) { return st && __atomic_load_n(&st->cancel, __ATOMIC_RELAXED); }
 
-/* ------------------------------------------------------------ refresh */
+/* ------------------------------------------------------------ check feeds */
 
-/* Downloads one source, publishing its progress in line row.
- * Returns the number of new articles, or -1 if the feed failed. */
-static int refresh_source(const source_t *src, sync_status_t *st, int row, sync_state_t *final)
+void headlines_free(headlines_t *h)
+{
+    if (!h)
+        return;
+    for (int i = 0; i < h->n; i++) {
+        headline_t *x = &h->items[i];
+        free(x->source_url);
+        free(x->source_name);
+        free(x->title);
+        free(x->link);
+        free(x->content);
+        free(x->summary);
+        free(x->image_url);
+    }
+    free(h->items);
+    for (int i = 0; i < h->nok; i++)
+        free(h->ok_sources[i]);
+    free(h->ok_sources);
+    memset(h, 0, sizeof(*h));
+}
+
+static headline_t *headline_add(headlines_t *h)
+{
+    headline_t *n = realloc(h->items, sizeof(headline_t) * (size_t)(h->n + 1));
+    if (!n)
+        return NULL;
+    h->items = n;
+    headline_t *x = &h->items[h->n++];
+    memset(x, 0, sizeof(*x));
+    return x;
+}
+
+static void take(char **dst, char **src)
+{
+    *dst = *src;
+    *src = NULL;
+}
+
+/* Reads one feed into out, publishing its state in line row. Returns the
+ * number of headlines added, or -1 if the feed failed. */
+static int check_source(const source_t *src, sync_status_t *st, int row, headlines_t *out, sync_state_t *final)
 {
     sync_status_set(st, row, SS_FEED, 0, 0, 0, SE_NONE);
     http_resp_t r;
@@ -432,110 +470,66 @@ static int refresh_source(const source_t *src, sync_status_t *st, int row, sync_
         sync_status_set(st, row, SS_FAILED, 0, 0, 0, SE_INVALID_FEED);
         return -1;
     }
+    char **ok = realloc(out->ok_sources, sizeof(char *) * (size_t)(out->nok + 1));
+    if (ok) {
+        out->ok_sources = ok;
+        out->ok_sources[out->nok++] = xstrdup(src->url);
+    }
 
-    /* Newest items first, at most the per-source limit; count the new ones
-     * first so the line can show "0 of N". */
+    /* Newest items first, at most the per-source limit. New ones (not seen
+     * on a headlines page before) are listed first, each part in feed order. */
     int order_n = f.nitems < STORE_MAX_PER_SOURCE ? f.nitems : STORE_MAX_PER_SOURCE;
-    char (*ids)[17] = calloc(order_n ? (size_t)order_n : 1, sizeof(*ids));
-    int total = 0;
-    for (int i = 0; ids && i < order_n; i++) {
-        item_id(&f.items[i], src->url, ids[i]);
-        int dup = store_find_article(ids[i]) >= 0 || store_is_deleted(ids[i]); /* stored, or deleted by the user */
-        for (int j = 0; j < i && !dup; j++)
-            dup = strcmp(ids[j], ids[i]) == 0; /* repeated in the feed */
-        if (dup)
-            ids[i][0] = 0;
-        else
-            total++;
-    }
-    if (!ids || total == 0) {
-        free(ids);
-        feed_free(&f);
-        *final = SS_NO_NEW;
-        sync_status_set(st, row, SS_NO_NEW, 0, 0, 0, SE_NONE);
-        return 0;
-    }
-    sync_status_set(st, row, SS_ARTICLES, 0, 0, total, SE_NONE);
-
-    int added = 0, done = 0, ok = 0;
+    int first = out->n, added = 0, fresh = 0;
     int64_t now = (int64_t)time(NULL);
-    for (int i = 0; i < order_n && !cancelled(st); i++) {
-        feed_item_t *it = &f.items[i];
-        if (!ids[i][0])
-            continue;
-        article_t a;
-        memset(&a, 0, sizeof(a));
-        memcpy(a.id, ids[i], sizeof(a.id));
-        int failed = 0;
-
-        /* Fetch the page when the feed has no substantial full text. */
-        char *content_txt = it->content ? html_to_text(it->content, strlen(it->content)) : NULL;
-        int need_page = !content_txt || utf8_chars(content_txt) < FULL_CONTENT_MIN_CHARS;
-        free(content_txt);
-        char *page = NULL, *page_img = NULL, *page_url = NULL;
-        size_t page_len = 0;
-        if (need_page && it->link) {
-            http_resp_t pr;
-            if (net_get(it->link, PAGE_MAX_BYTES, 40, 0, &pr) == 0) {
-                page = page_to_utf8(&pr, &page_len);
-                page_url = xstrdup(pr.final_url ? pr.final_url : it->link);
-                page_img = html_find_image(page, page_len, page_url);
-                http_resp_free(&pr);
-            } else {
-                failed = 1;
-            }
-        }
-        char **iurls = NULL;
-        int ni = 0;
-        char *body = article_text(it->title, it->content, it->summary, page, page_len, 1,
-                                  it->link ? it->link : src->url, page_url, &iurls, &ni);
-        free(page);
-        free(page_url);
-
-        a.source_url = src->url;
-        a.source_name = src->name;
-        a.title = it->title && *it->title ? it->title : (char *)"";
-        a.link = it->link;
-        a.summary = make_summary(body);
-        /* The page's og:image is usually larger than the feed's thumbnail. */
-        a.image_url = page_img ? page_img : it->image_url;
-        a.date = it->date && it->date <= now + 86400 ? it->date : 0;
-        a.fetched = now - i; /* keeps feed order for undated items */
-        int img = fetch_image(a.id, a.image_url);
-        if (img <= 0 && page_img && it->image_url)
-            img = fetch_image(a.id, it->image_url);
-        a.has_image = img > 0;
-        if (img < 0)
-            failed = 1;
-        if (fetch_inline_images(a.id, &body, iurls, ni, &a.has_image, a.image_url, st) < 0)
-            failed = 1;
-        for (int k = 0; k < ni; k++)
-            free(iurls[k]);
-        free(iurls);
-        if (store_add_article(&a, body) == 0)
+    int tick = store_suggest_mode() == SUGGEST_TICK;
+    for (int pass = 0; pass < 2; pass++) {
+        for (int i = 0; i < order_n; i++) {
+            feed_item_t *it = &f.items[i];
+            char id[17];
+            item_id(it, src->url, id);
+            int is_new = !store_seen(id);
+            if (is_new != (pass == 0))
+                continue;
+            if (store_find_article(id) >= 0 || store_is_deleted(id)) /* saved, or deleted by the user */
+                continue;
+            int dup = 0;
+            for (int j = first; j < out->n && !dup; j++)
+                dup = strcmp(out->items[j].id, id) == 0; /* repeated in the feed */
+            if (dup)
+                continue;
+            headline_t *x = headline_add(out);
+            if (!x)
+                break;
+            memcpy(x->id, id, sizeof(x->id));
+            x->source_url = xstrdup(src->url);
+            x->source_name = xstrdup(src->name);
+            if (it->title && *it->title)
+                take(&x->title, &it->title);
+            else
+                x->title = xstrdup("");
+            take(&x->link, &it->link);
+            take(&x->content, &it->content);
+            take(&x->summary, &it->summary);
+            take(&x->image_url, &it->image_url);
+            x->date = it->date && it->date <= now + 86400 ? it->date : 0;
+            x->feed_pos = i;
+            x->is_new = is_new;
+            x->suggested = store_title_suggested(x->title);
+            x->picked = tick && x->suggested;
             added++;
-        else
-            failed = 1;
-        free(a.summary);
-        free(page_img);
-        free(body);
-        done++;
-        ok += !failed;
-        sync_status_set(st, row, SS_ARTICLES, done, ok, total, SE_NONE);
+            fresh += is_new;
+        }
     }
-    free(ids);
     feed_free(&f);
-    if (done < total && cancelled(st))
-        *final = SS_SKIPPED;
-    else
-        *final = ok == total ? SS_DONE : SS_PARTIAL;
-    sync_status_set(st, row, *final, done, ok, total, SE_NONE);
+    *final = added ? SS_HEADLINES : SS_NO_NEW;
+    sync_status_set(st, row, *final, fresh, 0, added, SE_NONE);
     return added;
 }
 
-int sync_run(sync_status_t *st, sync_result_t *res)
+int sync_check(sync_status_t *st, headlines_t *out, sync_result_t *res)
 {
     memset(res, 0, sizeof(*res));
+    memset(out, 0, sizeof(*out));
     net_set_abort_flag(st ? &st->cancel : NULL);
     int total = store_enabled_source_count(), ok_any = 0, row = -1;
     for (int i = 0; i < store_source_count(); i++) {
@@ -547,24 +541,195 @@ int sync_run(sync_status_t *st, sync_result_t *res)
             res->skipped_sources++;
             continue;
         }
-        sync_state_t final = SS_DONE;
-        int n = refresh_source(store_source(i), st, row, &final);
-        if (n > 0)
-            res->new_articles += n;
+        sync_state_t final = SS_NO_NEW;
+        int first = out->n;
+        int n = check_source(store_source(i), st, row, out, &final);
+        if (n > 0) {
+            res->headlines += n;
+            for (int k = first; k < out->n; k++)
+                res->new_headlines += out->items[k].is_new;
+        }
         switch (final) {
         case SS_FAILED: res->failed_sources++; break;
         case SS_SKIPPED: res->skipped_sources++; break;
-        case SS_PARTIAL: res->partial_sources++; ok_any = 1; break;
         default: res->ok_sources++; ok_any = 1; break;
         }
-        /* Save as we go, so an interrupted refresh keeps what it fetched. */
+    }
+    res->cancelled = cancelled(st);
+    net_set_abort_flag(NULL);
+    if (st)
+        sync_status_finish(st, res);
+    return (total == 0 || ok_any) ? 0 : -1;
+}
+
+/* ------------------------------------------------------------ download */
+
+/* Downloads one headline's page and pictures and saves it. Returns 1 if
+ * saved completely, 0 if saved with something missing, -1 if not saved. */
+static int download_item(const headline_t *h, sync_status_t *st, int64_t now)
+{
+    article_t a;
+    memset(&a, 0, sizeof(a));
+    memcpy(a.id, h->id, sizeof(a.id));
+    int failed = 0;
+
+    /* Fetch the page when the feed has no substantial full text. */
+    char *content_txt = h->content ? html_to_text(h->content, strlen(h->content)) : NULL;
+    int need_page = !content_txt || utf8_chars(content_txt) < FULL_CONTENT_MIN_CHARS;
+    free(content_txt);
+    char *page = NULL, *page_img = NULL, *page_url = NULL;
+    size_t page_len = 0;
+    if (need_page && h->link) {
+        http_resp_t pr;
+        if (net_get(h->link, PAGE_MAX_BYTES, 40, 0, &pr) == 0) {
+            page = page_to_utf8(&pr, &page_len);
+            page_url = xstrdup(pr.final_url ? pr.final_url : h->link);
+            page_img = html_find_image(page, page_len, page_url);
+            http_resp_free(&pr);
+        } else {
+            failed = 1;
+        }
+    }
+    char **iurls = NULL;
+    int ni = 0;
+    char *body = article_text(h->title, h->content, h->summary, page, page_len, 1, h->link ? h->link : h->source_url,
+                              page_url, &iurls, &ni);
+    free(page);
+    free(page_url);
+
+    a.source_url = h->source_url;
+    a.source_name = h->source_name;
+    a.title = h->title ? h->title : (char *)"";
+    a.link = h->link;
+    a.summary = make_summary(body);
+    /* The page's og:image is usually larger than the feed's thumbnail. */
+    a.image_url = page_img ? page_img : h->image_url;
+    a.date = h->date;
+    a.fetched = now - h->feed_pos; /* keeps feed order for undated items */
+    int img = fetch_image(a.id, a.image_url);
+    if (img <= 0 && page_img && h->image_url)
+        img = fetch_image(a.id, h->image_url);
+    a.has_image = img > 0;
+    if (img < 0)
+        failed = 1;
+    if (fetch_inline_images(a.id, &body, iurls, ni, &a.has_image, a.image_url, st) < 0)
+        failed = 1;
+    for (int k = 0; k < ni; k++)
+        free(iurls[k]);
+    free(iurls);
+    int saved = store_add_article(&a, body) == 0;
+    free(a.summary);
+    free(page_img);
+    free(body);
+    return saved ? !failed : -1;
+}
+
+/* The sources with picked headlines, in order of first appearance. */
+static int picked_sources(const headlines_t *hl, const char **urls, const char **names, int max)
+{
+    int n = 0;
+    for (int i = 0; i < hl->n; i++) {
+        if (!hl->items[i].picked)
+            continue;
+        int known = 0;
+        for (int k = 0; k < n && !known; k++)
+            known = !strcmp(urls[k], hl->items[i].source_url);
+        if (!known && n < max) {
+            urls[n] = hl->items[i].source_url;
+            names[n] = hl->items[i].source_name;
+            n++;
+        }
+    }
+    return n;
+}
+
+#define MAX_DL_SOURCES 512
+
+sync_status_t *sync_status_new_download(const headlines_t *hl)
+{
+    sync_status_t *st = calloc(1, sizeof(*st));
+    if (!st)
+        return NULL;
+    pthread_mutex_init(&st->lock, NULL);
+    static const char *urls[MAX_DL_SOURCES], *names[MAX_DL_SOURCES];
+    int n = picked_sources(hl, urls, names, MAX_DL_SOURCES);
+    pthread_mutex_lock(&st->lock);
+    for (int i = 0; i < n; i++)
+        add_row(st, names[i]);
+    st->version++;
+    pthread_mutex_unlock(&st->lock);
+    return st;
+}
+
+int sync_download(sync_status_t *st, const headlines_t *hl, sync_result_t *res)
+{
+    memset(res, 0, sizeof(*res));
+    net_set_abort_flag(st ? &st->cancel : NULL);
+    const char **urls = calloc(MAX_DL_SOURCES, sizeof(char *)), **names = calloc(MAX_DL_SOURCES, sizeof(char *));
+    int nsrc = urls && names ? picked_sources(hl, urls, names, MAX_DL_SOURCES) : 0, ok_any = 0;
+    int64_t now = (int64_t)time(NULL);
+    for (int row = 0; row < nsrc; row++) {
+        int total = 0;
+        for (int i = 0; i < hl->n; i++)
+            total += hl->items[i].picked && !strcmp(hl->items[i].source_url, urls[row]);
+        if (cancelled(st)) {
+            sync_status_set(st, row, SS_SKIPPED, 0, 0, total, SE_NONE);
+            res->skipped_sources++;
+            continue;
+        }
+        sync_status_set(st, row, SS_ARTICLES, 0, 0, total, SE_NONE);
+        int done = 0, ok = 0;
+        for (int i = 0; i < hl->n && !cancelled(st); i++) {
+            const headline_t *h = &hl->items[i];
+            if (!h->picked || strcmp(h->source_url, urls[row]))
+                continue;
+            int r = download_item(h, st, now);
+            if (r >= 0)
+                res->new_articles++;
+            done++;
+            ok += r == 1;
+            sync_status_set(st, row, SS_ARTICLES, done, ok, total, SE_NONE);
+        }
+        sync_state_t final;
+        if (done < total && cancelled(st)) {
+            final = SS_SKIPPED;
+            res->skipped_sources++;
+        } else if (ok == total) {
+            final = SS_DONE;
+            res->ok_sources++;
+        } else {
+            final = SS_PARTIAL;
+            res->partial_sources++;
+        }
+        ok_any |= ok > 0 || done > 0;
+        sync_status_set(st, row, final, done, ok, total, SE_NONE);
+        /* Save as we go, so an interrupted download keeps what it fetched. */
         store_save_index();
     }
+    free(urls);
+    free(names);
     store_prune(STORE_MAX_PER_SOURCE);
     store_save_index();
     res->cancelled = cancelled(st);
     net_set_abort_flag(NULL);
     if (st)
         sync_status_finish(st, res);
-    return (total == 0 || ok_any) ? 0 : -1;
+    return (nsrc == 0 || ok_any) ? 0 : -1;
+}
+
+int sync_run(sync_status_t *st, sync_result_t *res)
+{
+    headlines_t hl;
+    sync_result_t cr;
+    int rc = sync_check(st, &hl, &cr);
+    for (int i = 0; i < hl.n; i++)
+        hl.items[i].picked = 1;
+    int drc = sync_download(NULL, &hl, res);
+    res->headlines = cr.headlines;
+    res->new_headlines = cr.new_headlines;
+    res->failed_sources += cr.failed_sources;
+    res->skipped_sources += cr.skipped_sources;
+    res->cancelled = cr.cancelled || res->cancelled;
+    headlines_free(&hl);
+    return rc == 0 && drc == 0 ? 0 : -1;
 }

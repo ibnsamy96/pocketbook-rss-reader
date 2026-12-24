@@ -7,6 +7,7 @@
 #include "text.h"
 #include "ui.h"
 #include "update.h"
+#include "sync.h"
 
 #include <stdint.h>
 
@@ -25,6 +26,7 @@ typedef enum {
     SCR_EXPORT,   /* PDF export: template, colors, font, preview */
     SCR_REPORT,   /* debug report saved (rssreader-debug.app) */
     SCR_KEYWORDS, /* suggested articles: words and how suggestions show */
+    SCR_HEADLINES, /* Check feeds: pick the headlines to download */
     SCR_COUNT
 } screen_id;
 
@@ -66,6 +68,14 @@ typedef enum {
     ACT_KEYWORD_ADD,
     ACT_KEYWORD_REMOVE,
     ACT_SUGGEST_MODE,
+    ACT_SHOW_HEADLINES,
+    ACT_HL_TOGGLE,
+    ACT_HL_SOURCE,
+    ACT_HL_ALL,
+    ACT_HL_DOWNLOAD,
+    ACT_HL_DOWNLOAD_ALL,
+    ACT_HL_SEARCH,
+    ACT_HL_SEARCH_CLEAR,
     ACT_FILTERS,
     ACT_FILTER_CLEAR,
     ACT_FILTER_READ,
@@ -208,7 +218,7 @@ typedef struct {
 } screen_t;
 
 extern const screen_t screen_list, screen_article, screen_sources, screen_settings, screen_edit, screen_add_sources,
-    screen_files, screen_fonts, screen_font_help, screen_search, screen_share, screen_export, screen_report, screen_keywords;
+    screen_files, screen_fonts, screen_font_help, screen_search, screen_share, screen_export, screen_report, screen_keywords, screen_headlines;
 /* A QR code of text, centred, with its top at y; returns its side, or -1. */
 int draw_qr_code(const char *text, int y, int max_side);
 
@@ -239,6 +249,10 @@ void source_edit_open(int index);
 void headline_row_draw(int lx, int w, int y, int h, const char *title, const char *meta, int checked, int suggested,
                        int is_new, action_t action, int param);
 int headline_row_height(void);
+/* Back on the headlines page: drops them (after a confirm if some are ticked). */
+void headlines_back(void);
+/* Searches the headlines as if typed on the keyboard (screenshot tool). */
+void headlines_search(const char *text);
 /* Adds a suggested word as if typed on the keyboard (screenshot tool). */
 void keywords_add_word(const char *text);
 /* Opens the keyboard for a search, then shows the results. */
@@ -282,9 +296,14 @@ void refresh_overlay_draw(void);
 void refresh_overlay_action(action_t a);
 /* Back key: cancels a running refresh, or closes the finished overlay. */
 void refresh_overlay_back(void);
-/* Test hooks: show the overlay for a status staged with sync_status_set. */
-struct sync_status;
-void refresh_overlay_show(struct sync_status *staged);
+/* Downloads the headlines picked on the headlines page, with the overlay. */
+void refresh_overlay_start_download(void);
+/* The headlines of the last check (the headlines page works on them). */
+headlines_t *refresh_headlines(void);
+void refresh_headlines_drop(void);
+/* Test hooks: show the overlay for a status staged with sync_status_set:
+ * as a check (download 0) or a download (1). */
+void refresh_overlay_show(sync_status_t *staged, int download);
 void refresh_overlay_hide(void);
 
 #endif

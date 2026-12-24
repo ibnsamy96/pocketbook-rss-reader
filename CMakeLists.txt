@@ -125,6 +125,12 @@ else()
   add_executable(update_cli tests/update_cli.c)
   target_link_libraries(update_cli pbcore)
 
+  add_executable(test_sync tests/test_sync.c)
+  target_link_libraries(test_sync pbcore)
+  target_compile_options(test_sync PRIVATE -Wall -Wextra)
+  add_test(NAME sync COMMAND sh ${CMAKE_SOURCE_DIR}/tests/run_sync_test.sh $<TARGET_FILE:test_sync>
+           ${CMAKE_SOURCE_DIR}/tests/data)
+
   foreach(t store feed)
     add_executable(test_${t} tests/test_${t}.c)
     target_link_libraries(test_${t} pbcore)

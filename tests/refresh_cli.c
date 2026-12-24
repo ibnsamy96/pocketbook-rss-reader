@@ -13,7 +13,7 @@
 #include <time.h>
 #include <unistd.h>
 
-static const char *state_names[] = {"waiting", "loading feed", "articles", "done", "no new", "partly done",
+static const char *state_names[] = {"waiting", "loading feed", "articles", "done", "headlines", "no new", "partly done",
                                      "failed", "skipped"};
 static const char *error_names[] = {"", "no internet", "timeout", "not found", "invalid feed", "invalid sources file",
                                     "server error", "unknown error"};

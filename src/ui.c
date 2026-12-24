@@ -515,7 +515,7 @@ void ui_progress_note(const char *title, const char *line, const char *note, int
 static const screen_t *screens[SCR_COUNT] = {&screen_list, &screen_article, &screen_sources, &screen_settings,
                                              &screen_edit, &screen_add_sources,  &screen_files, &screen_fonts,
                                              &screen_font_help, &screen_search, &screen_share, &screen_export,
-                                             &screen_report, &screen_keywords};
+                                             &screen_report, &screen_keywords, &screen_headlines};
 static screen_id stack[8];
 static int depth = 1; /* stack[0] = SCR_LIST */
 
@@ -660,6 +660,8 @@ static void dispatch(action_t a, int param)
     case ACT_BACK:
         if (ui_current() == SCR_SOURCES && sources_deleting())
             sources_delete_cancel(); /* the header Back leaves delete mode first */
+        else if (ui_current() == SCR_HEADLINES)
+            headlines_back();
         else
             ui_go_back();
         break;
@@ -729,6 +731,10 @@ void ui_key(ui_key_t key)
     }
     if (ui_current() == SCR_SOURCES && sources_deleting() && (key == UIK_BACK || key == UIK_MENU)) {
         sources_delete_cancel(); /* leaves delete mode, stays on the page */
+        return;
+    }
+    if (ui_current() == SCR_HEADLINES && (key == UIK_BACK || key == UIK_MENU)) {
+        headlines_back(); /* asks first when some are ticked */
         return;
     }
     if (ui_current() == SCR_LIST && list_selecting() && (key == UIK_BACK || key == UIK_MENU)) {

@@ -220,6 +220,13 @@ static void clear_ignored(void)
 /* ------------------------------------------------------------ filters */
 
 static int s_filter_read;
+typedef struct {
+    char id[17];
+    char *src;
+} seen_t;
+static seen_t *s_seen;
+static int s_nseen;
+
 static char **s_keywords;
 static int s_nkeywords;
 static suggest_mode_t s_suggest = SUGGEST_HIGHLIGHT;
@@ -303,6 +310,85 @@ int store_article_matches(int i)
     if (s_filter_read == FILTER_READ_READ && !a->read)
         return 0;
     return s_nfilter_src == 0 || store_filter_has_source(a->source_url);
+}
+
+int store_seen(const char *id)
+{
+    for (int i = 0; id && i < s_nseen; i++)
+        if (!strcmp(s_seen[i].id, id))
+            return 1;
+    return 0;
+}
+
+void store_seen_mark(const char *id, const char *source_url)
+{
+    if (!id || !*id || store_seen(id))
+        return;
+    seen_t *n = realloc(s_seen, sizeof(seen_t) * (size_t)(s_nseen + 1));
+    if (!n)
+        return;
+    s_seen = n;
+    snprintf(s_seen[s_nseen].id, sizeof(s_seen[s_nseen].id), "%s", id);
+    s_seen[s_nseen].src = xstrdup(source_url ? source_url : "");
+    s_nseen++;
+}
+
+void store_seen_prune_source(const char *source_url, const char (*ids)[17], int n)
+{
+    if (!source_url)
+        return;
+    int j = 0;
+    for (int i = 0; i < s_nseen; i++) {
+        int keep = strcmp(s_seen[i].src, source_url) != 0;
+        for (int k = 0; k < n && !keep; k++)
+            keep = !strcmp(ids[k], s_seen[i].id);
+        if (keep)
+            s_seen[j++] = s_seen[i];
+        else
+            free(s_seen[i].src);
+    }
+    s_nseen = j;
+}
+
+int store_seen_count(void) { return s_nseen; }
+
+int store_save_seen(void)
+{
+    cJSON *root = cJSON_CreateObject();
+    cJSON *arr = cJSON_AddArrayToObject(root, "seen");
+    for (int i = 0; i < s_nseen; i++) {
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddStringToObject(o, "id", s_seen[i].id);
+        cJSON_AddStringToObject(o, "src", s_seen[i].src);
+        cJSON_AddItemToArray(arr, o);
+    }
+    int rc = save_json("seen.json", root);
+    cJSON_Delete(root);
+    return rc;
+}
+
+static void load_seen(void)
+{
+    cJSON *root = load_json("seen.json");
+    if (!root)
+        return;
+    const cJSON *it;
+    cJSON_ArrayForEach(it, cJSON_GetObjectItemCaseSensitive(root, "seen"))
+    {
+        const char *id = jstr(it, "id");
+        if (id && strlen(id) == 16)
+            store_seen_mark(id, jstr(it, "src"));
+    }
+    cJSON_Delete(root);
+}
+
+static void clear_seen(void)
+{
+    for (int i = 0; i < s_nseen; i++)
+        free(s_seen[i].src);
+    free(s_seen);
+    s_seen = NULL;
+    s_nseen = 0;
 }
 
 int store_keyword_count(void) { return s_nkeywords; }
@@ -1458,6 +1544,7 @@ int store_init(const char *dir)
     load_index();
     load_tombs();
     prune_tombs();
+    load_seen();
     if (store_filter_prune())
         store_save_settings();
     store_apply_library_visibility(); /* also moves files of older versions */
@@ -1498,6 +1585,7 @@ void store_shutdown(void)
     s_filter_read = FILTER_READ_ALL;
     filter_clear_sources();
     clear_keywords();
+    clear_seen();
 }
 
 const char *store_dir(void) { return data_dir; }

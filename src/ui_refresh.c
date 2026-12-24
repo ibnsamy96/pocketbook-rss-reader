@@ -1,5 +1,7 @@
-/* Refresh overlay: one line per source with its state, updated line by line
- * (partial e-ink updates) while the refresh runs in a worker thread. */
+/* Check feeds overlay: one line per source with its state, updated line by
+ * line (partial e-ink updates) while a worker thread runs. Two modes: checking
+ * the feeds (then the headlines page opens), and downloading the articles
+ * picked there. */
 #include "icons.h"
 #include "platform.h"
 #include "store.h"
@@ -21,6 +23,13 @@ static unsigned shown_version;
 static int shown_finished, shown_cancel;
 static int cancel_requested;
 static sync_result_t result;
+static int mode; /* 0 checking feeds, 1 downloading picked articles */
+static headlines_t hl; /* headlines of the last check, until downloaded or dropped */
+static int open_headlines_pending;
+
+headlines_t *refresh_headlines(void) { return &hl; }
+
+void refresh_headlines_drop(void) { headlines_free(&hl); }
 
 int refresh_overlay_active(void) { return active; }
 
@@ -62,6 +71,7 @@ static void status_text(const sync_row_t *r, char *buf, size_t n)
     case SS_FEED: snprintf(buf, n, "%s", tr(S_ST_LOADING_FEED)); break;
     case SS_ARTICLES: snprintf(buf, n, tr(S_ST_N_OF_M), r->done, r->total); break;
     case SS_DONE: snprintf(buf, n, tr(S_ST_N_OF_M), r->total, r->total); break;
+    case SS_HEADLINES: snprintf(buf, n, tr(S_ST_HEADLINES), r->total, r->done); break;
     case SS_NO_NEW: snprintf(buf, n, "%s", tr(S_ST_NO_NEW)); break;
     case SS_PARTIAL: snprintf(buf, n, tr(S_ST_N_OF_M), r->ok, r->total); break;
     case SS_FAILED: snprintf(buf, n, "%s", error_text(r->error)); break;
@@ -84,6 +94,7 @@ static icon_t state_icon(sync_state_t s)
     case SS_FEED:
     case SS_ARTICLES: return ICON_HOURGLASS;
     case SS_DONE:
+    case SS_HEADLINES:
     case SS_NO_NEW: return ICON_CHECK;
     case SS_PARTIAL: return ICON_WARNING;
     case SS_FAILED: return ICON_CROSS;
@@ -125,16 +136,26 @@ static void draw_footer(void)
                     cancel_requested ? ACT_NONE : ACT_REFRESH_CANCEL, 0);
         return;
     }
-    /* Summary, then Close. */
+    /* Summary, then Close (or, after a check, Show headlines). */
     char l1[128], l2[256];
-    snprintf(l1, sizeof(l1), tr(S_NEW_ARTICLES), result.new_articles);
+    if (mode == 0)
+        snprintf(l1, sizeof(l1), tr(S_HEADLINES_FOUND), result.headlines, result.new_headlines);
+    else
+        snprintf(l1, sizeof(l1), tr(S_NEW_ARTICLES), result.new_articles);
     snprintf(l2, sizeof(l2), tr(S_SOURCES_SUMMARY), result.ok_sources, result.partial_sources, result.failed_sources);
     int ty = y + px(22);
     ty += text_draw_simple(l1, FS.button, TFONT_BOLD, m, ty, w, 1, TALIGN_CENTER, GFX_BLACK);
     ty += px(4);
     text_draw_simple(l2, FS.meta + px(2), TFONT_REGULAR, m, ty, w, 1, TALIGN_CENTER, GFX_BLACK);
+    int by = y + footer_h() - bh - px(26);
+    if (mode == 0 && hl.n > 0) {
+        int bw = px(380), gap = px(30), x0 = (ui_W - 2 * bw - gap) / 2;
+        draw_button(x0, by, bw, bh, tr(S_CLOSE), BTN_OUTLINE, ACT_REFRESH_CLOSE, 0);
+        draw_button(x0 + bw + gap, by, bw, bh, tr(S_SHOW_HEADLINES), BTN_FILLED, ACT_SHOW_HEADLINES, 0);
+        return;
+    }
     int bw = px(420);
-    draw_button((ui_W - bw) / 2, y + footer_h() - bh - px(26), bw, bh, tr(S_CLOSE), BTN_FILLED, ACT_REFRESH_CLOSE, 0);
+    draw_button((ui_W - bw) / 2, by, bw, bh, tr(S_CLOSE), BTN_FILLED, ACT_REFRESH_CLOSE, 0);
 }
 
 static void draw_pager_area(void)
@@ -151,7 +172,7 @@ static void draw_header_area(void)
         finished_rows += shown[i].state >= SS_DONE;
     if (nshown)
         snprintf(count, sizeof(count), "%d / %d", finished_rows, nshown);
-    draw_header(shown_finished ? tr(S_REFRESH_FINISHED) : tr(S_REFRESHING), 0, count);
+    draw_header(shown_finished ? tr(S_REFRESH_FINISHED) : tr(mode == 0 ? S_REFRESHING : S_DOWNLOADING), 0, count);
 }
 
 /* Draws the whole overlay (called from ui_refresh_screen). */
@@ -223,7 +244,10 @@ static int snapshot(int force, sync_row_t **old, int *nold)
     result = res;
     if (finished && running) {
         running = 0;
-        list_reset(); /* new articles are at the top */
+        if (mode == 1)
+            list_reset(); /* new articles are at the top */
+        else if (hl.n > 0 && !res.failed_sources && !res.cancelled)
+            open_headlines_pending = 1; /* every feed read: straight to the headlines */
     }
     return whole;
 }
@@ -255,11 +279,18 @@ static void apply(int force)
     free(old);
 }
 
+static void show_headlines(void);
+
 static void tick(void)
 {
     if (!active || !st)
         return;
     apply(0);
+    if (open_headlines_pending) {
+        open_headlines_pending = 0;
+        show_headlines();
+        return;
+    }
     if (running)
         platform_timer(TICK_MS, tick);
 }
@@ -267,16 +298,19 @@ static void tick(void)
 static void worker(void *ud)
 {
     sync_result_t res;
-    sync_run((sync_status_t *)ud, &res);
+    if (mode == 0)
+        sync_check((sync_status_t *)ud, &hl, &res);
+    else
+        sync_download((sync_status_t *)ud, &hl, &res);
 }
 
-void refresh_overlay_start(void)
+static void start(void)
 {
-    st = sync_status_new();
     if (!st) {
         ui_message(tr(S_ERR_UNKNOWN));
         return;
     }
+    open_headlines_pending = 0;
     active = running = 1;
     page = 0;
     cancel_requested = shown_cancel = 0;
@@ -298,6 +332,21 @@ void refresh_overlay_start(void)
     tick();
 }
 
+void refresh_overlay_start(void)
+{
+    headlines_free(&hl);
+    mode = 0;
+    st = sync_status_new();
+    start();
+}
+
+void refresh_overlay_start_download(void)
+{
+    mode = 1;
+    st = sync_status_new_download(&hl);
+    start();
+}
+
 static void close_overlay(void)
 {
     if (running)
@@ -308,7 +357,26 @@ static void close_overlay(void)
     free(shown);
     shown = NULL;
     nshown = 0;
+    if (mode == 1)
+        headlines_free(&hl); /* downloaded: done with them */
     ui_refresh_screen(1);
+}
+
+/* After a check: the overlay closes and the headlines page opens. */
+static void show_headlines(void)
+{
+    if (running)
+        return;
+    active = 0;
+    sync_status_free(st);
+    st = NULL;
+    free(shown);
+    shown = NULL;
+    nshown = 0;
+    if (hl.n > 0)
+        ui_goto(SCR_HEADLINES);
+    else
+        ui_refresh_screen(1);
 }
 
 static void cancel(void)
@@ -327,7 +395,12 @@ void refresh_overlay_action(action_t a)
         cancel();
         break;
     case ACT_REFRESH_CLOSE:
+        if (mode == 0)
+            headlines_free(&hl); /* closed without looking at them */
         close_overlay();
+        break;
+    case ACT_SHOW_HEADLINES:
+        show_headlines();
         break;
     case ACT_PAGE_PREV:
     case ACT_PAGE_NEXT: {
@@ -348,7 +421,7 @@ void refresh_overlay_back(void)
     if (running)
         cancel();
     else
-        close_overlay();
+        refresh_overlay_action(ACT_REFRESH_CLOSE);
 }
 
 void ui_shutdown(void)
@@ -369,8 +442,9 @@ void ui_shutdown(void)
 }
 
 /* ---- test hook: shows the overlay for a staged status, without running */
-void refresh_overlay_show(sync_status_t *staged)
+void refresh_overlay_show(sync_status_t *staged, int download)
 {
+    mode = download ? 1 : 0;
     st = staged;
     active = 1;
     running = 0;

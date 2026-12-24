@@ -123,6 +123,123 @@ static int make_picture_article(void)
 }
 
 /* The refresh overlay in every state, from a staged status table. */
+/* Staged headlines (no network): three sources, new and seen ones, two
+ * suggested by the words added earlier (climate / Apple, المناخ / غزة). */
+static void stage_headlines(lang_t lang)
+{
+    headlines_t *h = refresh_headlines();
+    headlines_free(h);
+    static const char *en[][3] = {
+        {"0", "1", "UN climate talks reach a late deal on funding"},
+        {"0", "1", "Train strike planned for next week"},
+        {"0", "0", "Museum returns stolen paintings to Italy"},
+        {"0", "0", "How the city plans to cut traffic by 2030"},
+        {"1", "1", "Apple shows a new e-ink tablet for students"},
+        {"1", "0", "A beginner's guide to home networking"},
+        {"1", "0", "The best books of the year, picked by readers"},
+        {"2", "1", "Local team wins the cup after penalties"},
+        {"2", "0", "Rain expected over the weekend"},
+    };
+    static const char *ar[][3] = {
+        {"0", "1", "\xD9\x82\xD9\x85\xD8\xA9 \xD8\xA7\xD9\x84\xD9\x85\xD9\x86\xD8\xA7\xD8\xAE "
+                   "\xD8\xAA\xD8\xB5\xD9\x84 \xD8\xA5\xD9\x84\xD9\x89 \xD8\xA7\xD8\xAA\xD9\x81\xD8\xA7\xD9\x82 "
+                   "\xD9\x85\xD8\xAA\xD8\xA3\xD8\xAE\xD8\xB1"}, /* قمة المناخ تصل إلى اتفاق متأخر */
+        {"0", "1", "\xD8\xA5\xD8\xB6\xD8\xB1\xD8\xA7\xD8\xA8 \xD9\x84\xD9\x84\xD9\x82\xD8\xB7\xD8\xA7\xD8\xB1\xD8\xA7\xD8\xAA "
+                   "\xD8\xA7\xD9\x84\xD8\xA3\xD8\xB3\xD8\xA8\xD9\x88\xD8\xB9 \xD8\xA7\xD9\x84\xD9\x85\xD9\x82\xD8\xA8\xD9\x84"}, /* إضراب للقطارات الأسبوع المقبل */
+        {"0", "0", "\xD9\x85\xD8\xAA\xD8\xAD\xD9\x81 \xD9\x8A\xD8\xB9\xD9\x8A\xD8\xAF \xD9\x84\xD9\x88\xD8\xAD\xD8\xA7\xD8\xAA "
+                   "\xD9\x85\xD8\xB3\xD8\xB1\xD9\x88\xD9\x82\xD8\xA9"}, /* متحف يعيد لوحات مسروقة */
+        {"0", "0", "\xD8\xAE\xD8\xB7\xD8\xA9 \xD9\x84\xD8\xAA\xD8\xAE\xD9\x81\xD9\x8A\xD9\x81 \xD8\xA7\xD9\x84\xD8\xB2\xD8\xAD\xD8\xA7\xD9\x85 "
+                   "\xD9\x81\xD9\x8A \xD8\xA7\xD9\x84\xD9\x85\xD8\xAF\xD9\x8A\xD9\x86\xD8\xA9"}, /* خطة لتخفيف الزحام في المدينة */
+        {"1", "1", "\xD9\x85\xD8\xB3\xD8\xA7\xD8\xB9\xD8\xAF\xD8\xA7\xD8\xAA \xD8\xAC\xD8\xAF\xD9\x8A\xD8\xAF\xD8\xA9 "
+                   "\xD8\xA5\xD9\x84\xD9\x89 \xD8\xBA\xD8\xB2\xD8\xA9"}, /* مساعدات جديدة إلى غزة */
+        {"1", "0", "\xD8\xAF\xD9\x84\xD9\x8A\xD9\x84 \xD8\xA7\xD9\x84\xD9\x85\xD8\xA8\xD8\xAA\xD8\xAF\xD8\xA6\xD9\x8A\xD9\x86 "
+                   "\xD8\xA5\xD9\x84\xD9\x89 \xD8\xA7\xD9\x84\xD8\xB4\xD8\xA8\xD9\x83\xD8\xA7\xD8\xAA"}, /* دليل المبتدئين إلى الشبكات */
+        {"1", "0", "\xD8\xA3\xD9\x81\xD8\xB6\xD9\x84 \xD9\x83\xD8\xAA\xD8\xA8 \xD8\xA7\xD9\x84\xD8\xB9\xD8\xA7\xD9\x85"}, /* أفضل كتب العام */
+        {"2", "1", "\xD8\xA7\xD9\x84\xD9\x81\xD8\xB1\xD9\x8A\xD9\x82 \xD8\xA7\xD9\x84\xD9\x85\xD8\xAD\xD9\x84\xD9\x8A "
+                   "\xD9\x8A\xD9\x81\xD9\x88\xD8\xB2 \xD8\xA8\xD8\xA7\xD9\x84\xD9\x83\xD8\xA3\xD8\xB3"}, /* الفريق المحلي يفوز بالكأس */
+        {"2", "0", "\xD8\xA3\xD9\x85\xD8\xB7\xD8\xA7\xD8\xB1 \xD9\x85\xD8\xAA\xD9\x88\xD9\x82\xD8\xB9\xD8\xA9 "
+                   "\xD9\x86\xD9\x87\xD8\xA7\xD9\x8A\xD8\xA9 \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB3\xD8\xA8\xD9\x88\xD8\xB9"}, /* أمطار متوقعة نهاية الأسبوع */
+    };
+    const char *(*rows)[3] = lang == LANG_AR ? ar : en;
+    int n = 9;
+    h->items = calloc((size_t)n, sizeof(headline_t));
+    for (int i = 0; i < n && h->items; i++) {
+        headline_t *x = &h->items[h->n++];
+        const source_t *src = store_source(atoi(rows[i][0]) % store_source_count());
+        x->source_url = xstrdup(src->url);
+        x->source_name = xstrdup(src->name);
+        snprintf(x->id, sizeof(x->id), "%016x", 0xabc0 + i);
+        x->title = xstrdup(rows[i][2]);
+        x->link = xstrdup("https://example.invalid/a");
+        x->date = 1766300000 - i * 2400;
+        x->feed_pos = i;
+        x->is_new = rows[i][1][0] == '1';
+        x->suggested = store_title_suggested(x->title);
+        x->picked = x->suggested && store_suggest_mode() == SUGGEST_TICK;
+    }
+}
+
+/* Check feeds, step 1 as staged lines; then the headlines page. */
+static void headlines_shots(lang_t lang)
+{
+    sync_status_t *st = sync_status_new();
+    sync_status_set(st, 0, SS_HEADLINES, 2, 0, 4, SE_NONE);
+    sync_status_set(st, 1, SS_FEED, 0, 0, 0, SE_NONE);
+    refresh_overlay_show(st, 0);
+    shot("check_running");
+    for (int i = 1; i < store_enabled_source_count(); i++)
+        sync_status_set(st, i, i == 3 ? SS_FAILED : i % 2 ? SS_HEADLINES : SS_NO_NEW, 1, 0, 3, SE_TIMEOUT);
+    stage_headlines(lang);
+    sync_result_t res;
+    memset(&res, 0, sizeof(res));
+    res.headlines = 9;
+    res.new_headlines = 4;
+    res.ok_sources = store_enabled_source_count() - 1;
+    res.failed_sources = 1;
+    sync_status_finish(st, &res);
+    refresh_overlay_show(st, 0);
+    shot("check_finished");
+    int bx, by, bw, bh;
+    if (hit_rect(ACT_SHOW_HEADLINES, &bx, &by, &bw, &bh) != 0)
+        fprintf(stderr, "headlines-check: FAIL no Show headlines button\n");
+    refresh_overlay_hide();
+    sync_status_free(st);
+
+    ui_open_screen(SCR_LIST);
+    ui_goto(SCR_HEADLINES);
+    shot("headlines");
+    int picked = 0;
+    for (int i = 0; i < refresh_headlines()->n; i++)
+        picked += refresh_headlines()->items[i].picked;
+    if (picked != 2)
+        fprintf(stderr, "headlines-check: FAIL %d suggested ticked, expected 2\n", picked);
+    if (!store_seen(refresh_headlines()->items[0].id))
+        fprintf(stderr, "headlines-check: FAIL shown headlines not marked seen\n");
+    /* Tick all of the first source with its header, then untick one. */
+    screen_headlines.action(ACT_HL_SOURCE, 0);
+    screen_headlines.action(ACT_HL_TOGGLE, 2);
+    shot("headlines_source_ticked");
+    headlines_search(lang == LANG_AR ? "\xD8\xA7\xD9\x84\xD9\x83\xD8\xA3\xD8\xB3" /* الكأس */ : "cup");
+    shot("headlines_search");
+    screen_headlines.action(ACT_HL_ALL, 0);
+    headlines_search("zzzz");
+    shot("headlines_search_none");
+    screen_headlines.action(ACT_HL_SEARCH_CLEAR, 0);
+    ui_key(UIK_BACK);
+    shot("headlines_leave_q");
+    ui_key(UIK_BACK); /* cancel: stays */
+    if (ui_current() != SCR_HEADLINES)
+        fprintf(stderr, "headlines-check: FAIL cancel left the page\n");
+    for (int i = 0; i < refresh_headlines()->n; i++)
+        refresh_headlines()->items[i].picked = 0;
+    screen_headlines.action(ACT_HL_DOWNLOAD, 0);
+    shot("headlines_none_ticked");
+    ui_key(UIK_BACK);
+    ui_key(UIK_BACK); /* nothing ticked: leaves at once */
+    if (ui_current() != SCR_LIST || refresh_headlines()->n != 0)
+        fprintf(stderr, "headlines-check: FAIL Back did not drop the headlines\n");
+}
+
 static void overlay_shots(void)
 {
     static const char *extra[][2] = {
@@ -146,7 +263,7 @@ static void overlay_shots(void)
     sync_status_set(st, r + 3, SS_FAILED, 0, 0, 0, SE_TIMEOUT);
     sync_status_set(st, r + 4, SS_ARTICLES, 3, 3, 10, SE_NONE);
     sync_status_set(st, r + 5, SS_FEED, 0, 0, 0, SE_NONE);
-    refresh_overlay_show(st);
+    refresh_overlay_show(st, 1);
     shot("refresh_running");
 
     /* The line being loaded is on page 2: the overlay follows it. */
@@ -155,7 +272,7 @@ static void overlay_shots(void)
     sync_status_set(st, r + 6, SS_FAILED, 0, 0, 0, SE_INVALID_FEED);
     sync_status_set(st, r + 7, SS_FAILED, 0, 0, 0, SE_SERVER);
     sync_status_set(st, r + 8, SS_ARTICLES, 0, 0, 7, SE_NONE);
-    refresh_overlay_show(st);
+    refresh_overlay_show(st, 1);
     shot("refresh_follow");
 
     /* Cancelled: the rest skipped; then the summary. */
@@ -173,7 +290,7 @@ static void overlay_shots(void)
     res.skipped_sources = before + nextra - 11;
     res.cancelled = 1;
     sync_status_finish(st, &res);
-    refresh_overlay_show(st);
+    refresh_overlay_show(st, 1);
     shot("refresh_finished");
     refresh_overlay_action(ACT_PAGE_NEXT);
     shot("refresh_finished_p2");
@@ -563,6 +680,7 @@ static void run(lang_t lang)
 
     ui_open_screen(SCR_LIST);
     overlay_shots();
+    headlines_shots(lang);
     ui_open_screen(SCR_LIST);
     ui_progress(tr(S_REFRESHING), "الجزيرة نت", 3, 7);
     shot("progress");
