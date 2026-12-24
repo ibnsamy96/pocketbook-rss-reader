@@ -32,7 +32,7 @@ automatically).
 | --- | --- |
 | `rssreader.app` | stripped `build-arm/rssreader.app` |
 | `rssreader-debug.app` | `packaging/rssreader-debug.app` (shell script) |
-| `rssreader/fonts/` | `fonts/` (IBM Plex Sans Arabic + OFL) |
+| `rssreader/NOTICES` | `packaging/NOTICES` (notices of the libraries built into the app) |
 | `rssreader/sources-sample.json` | `packaging/sources-sample.json` |
 | `rssreader/cacert.pem` | `assets/cacert.pem` (see TLS notes in architecture.md) |
 | `rssreader-pocketbook.zip` | all of the above |
@@ -65,7 +65,7 @@ Tools:
 | `update_cli <releases-url> <apps_dir> [version]` | runs the in-app update against a release server (see releasing.md) |
 | `ui_shots <fonts_dir> <data_dir> <out_dir> [live_dir]` | renders every screen in EN and AR to PNG, including the font list (using `/usr/share/fonts/truetype/dejavu` as the reader's fonts), search, share, select mode, an article with pictures, the Add sources page, the PDF export screen and the refresh overlay in every state. It also writes sample PDFs (every template, every theme) into `<data_dir>/Articles`. Pass a copy of the data dir, because it is modified. With `live_dir`, it also taps Refresh for real on that data dir and saves the overlay |
 | `feed_dump <file>` / `page_dump <file>` | shows what the feed parser / page extractor sees |
-| `render_text <fonts_dir> <out.png> [font.ttf [bold.ttf]]` | Arabic/bidi text rendering test page; with a font file, shows fallback to the bundled font |
+| `render_text <fonts_dir> <out.png> [font.ttf [bold.ttf]]` | Arabic/bidi text rendering test page; `fonts_dir` stands in for the reader's font folder (Automatic is picked from it); with a font file, shows fallback to Automatic |
 
 `build-arm/ui_shots_arm`, `refresh_cli_arm`, `update_cli_arm` and `render_text_arm` are the same tools
 built for the reader's ARM CPU. Run them with

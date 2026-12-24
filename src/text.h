@@ -26,26 +26,34 @@ typedef enum {
 
 typedef struct text_layout text_layout_t;
 
-/* Loads the bundled fonts from font_dir. They are the default font and the
- * fallback for characters another font lacks. Returns 0 on success. */
-int text_init(const char *font_dir);
+/* Starts FreeType. No font is loaded yet: call text_set_fallback (and
+ * usually text_set_auto_main) before drawing. Returns 0 on success. */
+int text_init(void);
 void text_shutdown(void);
 
+/* The base font: used for characters the main font lacks, and for all text
+ * when no main font is set. Paths of TTF/OTF files; bold may be NULL (the
+ * regular face is drawn bolder). Returns -1 if it cannot be loaded. */
+int text_set_fallback(const char *regular, const char *bold);
+/* The main font of "Automatic" (regular NULL: the fallback font alone).
+ * Takes effect at the next text_set_font(NULL). */
+void text_set_auto_main(const char *regular, const char *bold);
+
 /* Uses a TTF/OTF font for all text. bold may be NULL (the regular font is
- * drawn bolder). regular NULL returns to the bundled font. Characters the
- * font lacks are drawn with the bundled font. Returns -1 (and uses the
- * bundled font) if the file cannot be loaded. */
+ * drawn bolder). regular NULL selects Automatic. Characters the font lacks
+ * are drawn with the fallback font. Returns -1 (and uses Automatic) if the
+ * file cannot be loaded. */
 int text_set_font(const char *regular, const char *bold);
 
 /* Temporarily draws everything with another font (font list previews),
- * until text_preview_end(). NULL previews the bundled font. Returns -1 if
+ * until text_preview_end(). NULL previews Automatic. Returns -1 if
  * the file cannot be loaded (nothing to end then). */
 int text_preview_begin(const char *regular);
 /* Same, with an optional bold file (PDF export). Ended by text_preview_end. */
 int text_temp_font_begin(const char *regular, const char *bold);
 void text_preview_end(void);
-/* Family name of the bundled font. */
-const char *text_default_family(void);
+/* 1 once a fallback font is loaded. */
+int text_ready(void);
 
 /* 1 if the first strong character of s is right-to-left. */
 int text_is_rtl(const char *utf8);

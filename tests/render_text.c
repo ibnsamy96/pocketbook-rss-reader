@@ -3,6 +3,7 @@
  * Usage: render_text <fonts_dir> <out.png> [font.ttf [bold.ttf]]
  * With a font file, text is drawn in that font, falling back to the bundled
  * one for characters it lacks. */
+#include "fonts.h"
 #include "gfx.h"
 #include "text.h"
 
@@ -22,12 +23,16 @@ int main(int argc, char **argv)
 {
     if (argc < 3) {
         fprintf(stderr, "usage: %s <fonts_dir> <out.png> [font.ttf [bold.ttf]]\n", argv[0]);
+        fprintf(stderr, "  fonts_dir stands in for the reader's font folder (Automatic is picked from it)\n");
         return 2;
     }
-    if (gfx_init(1072, 1448) || text_init(argv[1])) {
-        fprintf(stderr, "init failed\n");
+    fonts_add_dir(argv[1], FONT_DEVICE);
+    fonts_scan();
+    if (gfx_init(1072, 1448) || text_init() || fonts_apply()) {
+        fprintf(stderr, "init failed (no usable font in %s?)\n", argv[1]);
         return 1;
     }
+    text_set_font(NULL, NULL);
     if (argc > 3 && text_set_font(argv[3], argc > 4 ? argv[4] : NULL)) {
         fprintf(stderr, "cannot load %s\n", argv[3]);
         return 1;

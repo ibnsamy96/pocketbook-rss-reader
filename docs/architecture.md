@@ -14,7 +14,7 @@ and PC tools that render the same screens to PNG.
 | `src/sha256.c` | SHA-256 for update checks |
 | `src/whatsnew.c` | each version's "What's new" bullets (EN/AR), shown once after an update |
 | `src/version.h` | `APP_VERSION` (from `VERSION`) and the releases URL |
-| `src/fonts.c` | font registry: scans font folders, groups TTF/OTF files into families |
+| `src/fonts.c` | font registry: scans the reader's font folders, groups TTF/OTF files into families, finds Arabic support, picks Automatic |
 | `src/search.c` | text folding (case, Arabic letter variants, tashkeel) and article search |
 | `src/gfx.c` | 8-bit canvas, shown via InkView `DrawBitmap` + partial/full updates (saved as PNG on the PC); anti-aliased lines, circles, triangles |
 | `src/icons.c` | icons drawn with gfx shapes (status icons, search, share) |
@@ -50,7 +50,7 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 
 | Path | Contents |
 | --- | --- |
-| `settings.json` | language, `library_visible` (0/1), `last_version`, font (`{"family","regular","bold"}` file paths, absent = default), `sync_files` (`[{"url","last_sync","count"}]`), `pdf` (`{"template","theme","font"}`, font absent = the app's font), deleted synced sources ("ignored"), `filter` (`{"read":0 all/1 unread/2 read,"sources":[urls]}`, absent = no filters) |
+| `settings.json` | language, `library_visible` (0/1), `last_version`, font (`{"family","regular","bold"}` file paths, absent = Automatic), `sync_files` (`[{"url","last_sync","count"}]`), `pdf` (`{"template","theme","font"}`, font absent = the app's font), deleted synced sources ("ignored"), `filter` (`{"read":0 all/1 unread/2 read,"sources":[urls]}`, absent = no filters) |
 | `sources.json` | `{"sources":[{"name","url","sync"}]}`, `sync` = the sources file a source came from |
 | `deleted.json` | tombstones of deleted articles `[{"id","source_url","time"}]`, kept 90 days or until the source is removed |
 | `articles/index.json` | article metadata (with `"read":true`; `"kept":true` for articles kept when their source was deleted, never pruned; `"words"`, counted when saved or the first time shown), newest first |
@@ -120,15 +120,26 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 
 ## Fonts
 
-- Folders, in priority order: the app's `rssreader/fonts` (bundled), `/mnt/ext1/system/fonts`
+- The app ships no font. Folders, in priority order: `/mnt/ext1/system/fonts`
   (InkView's `USERFONTDIR`, where users add fonts), `/mnt/ext2/system/fonts` (SD card),
   `/ebrmain/fonts` (`SYSTEMFONTDIR`, firmware fonts). A family found twice keeps the first.
 - `fonts_scan` opens each file with `FT_New_Face` (header only), skips files without a
   Unicode charmap or without Latin/Arabic letters, and picks per family the face closest
-  to weight 400 (regular) and to 700 (bold, from OS/2 `usWeightClass`).
-- `text.c` has three font roles: **main** (the chosen font), **fallback** (bundled IBM
-  Plex, always loaded) and **preview** (font list rows only). Glyph and HarfBuzz caches are
-  keyed by face id.
+  to weight 400 (regular) and to 700 (bold, from OS/2 `usWeightClass`). A family has
+  **Arabic** when its regular face has ا ب ل م ي ه and a GSUB table (HarfBuzz needs it to
+  join the letters).
+- **Automatic** (`pick_auto`, the first entry of the list, `FONT_AUTO`): the fallback is
+  the best family with Arabic and Latin (names preferred: Noto Sans Arabic (UI), Noto
+  Naskh Arabic, DejaVu Sans, …; then a real bold face). With no such family it is the best
+  Arabic-only family plus the best Latin family as the main font, or the best Latin family
+  alone. `fonts_apply` hands it to `text.c`; `settings.json` without a font means
+  Automatic. `run.log` names the pick.
+- **No font with Arabic** (`fonts_arabic_ok` false): Settings shows a notice in English,
+  tapping العربية shows it as a message, and a saved Arabic setting is shown in English
+  until a font is found. No usable font at all: the startup error (firmware font).
+- `text.c` has three font roles: **main** (the chosen font, or Automatic's main font),
+  **fallback** (Automatic's fallback, always loaded) and **preview** (font list rows and
+  PDF export). Glyph and HarfBuzz caches are keyed by face id.
 - **Fallback**: each paragraph is split into script runs (HarfBuzz script property;
   common and inherited characters join the run around them). A run uses the main font
   only if it has a glyph for every non-ignorable character, otherwise the fallback. The
@@ -174,8 +185,8 @@ text file only when those don't match. It is a substring match.
   id, 26.6 position, size, the characters of its cluster) and each line's logical text
   to the sink instead of rasterizing.
 - The PDF font is loaded in the text engine's preview role for the export
-  (`text_temp_font_begin`), so the fallback to the bundled font works as on screen. A
-  font file over 8 MB, or one that can't be loaded, is replaced by the bundled font.
+  (`text_temp_font_begin`), so the fallback works as on screen. A font file over 8 MB,
+  or one that can't be loaded, is replaced by Automatic.
 - `pdf.c` embeds each face used as a whole file: TrueType as CIDFontType2/FontFile2,
   CFF OpenType as CIDFontType0/FontFile3 `/OpenType`, Identity-H, `/W` for the glyphs
   used, and a ToUnicode CMap from HarfBuzz clusters. Each line is a `/Span` with

@@ -409,7 +409,7 @@ static int usable_file(const char *path)
     return path && stat(path, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0 && st.st_size <= MAX_FONT_BYTES;
 }
 
-/* Switches the text engine to the PDF font. Returns 0, or 1 if the bundled
+/* Switches the text engine to the PDF font. Returns 0, or 1 if Automatic
  * font is used instead of the chosen one. */
 static int fonts_begin(export_font_t f)
 {

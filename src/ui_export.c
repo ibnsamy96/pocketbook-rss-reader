@@ -29,8 +29,11 @@ static export_font_t pdf_font(void)
 static const char *font_name(void)
 {
     const char *r = store_pdf_font_regular();
-    if (!r || !*r)
-        return text_default_family();
+    if (!r || !*r) {
+        static char autoname[160];
+        snprintf(autoname, sizeof(autoname), tr(S_FONT_AUTO), fonts_auto_name());
+        return autoname;
+    }
     const char *fam = store_pdf_font_family();
     return fam && *fam ? fam : r;
 }

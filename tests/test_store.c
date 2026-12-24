@@ -1,4 +1,5 @@
 #define _GNU_SOURCE /* memmem */
+#include "fonts.h"
 #include "check.h"
 #include "search.h"
 #include "export.h"
@@ -690,6 +691,52 @@ static void test_update(void)
     CHECK(system(p) == 0);
 }
 
+/* The automatic font pick: Arabic first, Latin-only when nothing has Arabic. */
+static void test_fonts_auto(void)
+{
+    const char *dv = "/usr/share/fonts/truetype/dejavu";
+    if (access(dv, F_OK) != 0) {
+        fprintf(stderr, "skip fonts test: %s missing\n", dv);
+        return;
+    }
+    fonts_add_dir(dv, FONT_DEVICE);
+    CHECK(fonts_scan() >= 3);
+    CHECK(fonts_get(0) && fonts_get(0)->origin == FONT_AUTO);
+    CHECK(fonts_find(NULL) == 0);
+    CHECK(fonts_arabic_ok());
+    CHECK(fonts_fallback() && !strcmp(fonts_fallback()->family, "DejaVu Sans"));
+    CHECK(fonts_fallback() && fonts_fallback()->bold != NULL);
+    CHECK(fonts_auto_main() == NULL); /* DejaVu Sans has Latin too */
+    CHECK_STR(fonts_auto_name(), "DejaVu Sans");
+    for (int i = 1; i < fonts_count(); i++)
+        if (!strcmp(fonts_get(i)->family, "DejaVu Serif"))
+            CHECK(!fonts_get(i)->arabic && fonts_get(i)->latin);
+    fonts_shutdown();
+
+    /* Only a font without Arabic letters. */
+    char tdir[] = "/tmp/pbrss-fonts-XXXXXX";
+    CHECK(mkdtemp(tdir) != NULL);
+    char p[1200];
+    snprintf(p, sizeof(p), "%s/DejaVuSerif.ttf", tdir);
+    CHECK(symlink("/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf", p) == 0);
+    fonts_add_dir(tdir, FONT_DEVICE);
+    CHECK(fonts_scan() == 2);
+    CHECK(!fonts_arabic_ok());
+    CHECK(fonts_fallback() && !strcmp(fonts_fallback()->family, "DejaVu Serif"));
+    CHECK_STR(fonts_auto_name(), "DejaVu Serif");
+    fonts_shutdown();
+    unlink(p);
+    rmdir(tdir);
+
+    /* No font at all. */
+    fonts_add_dir("/tmp/pbrss-no-such-dir", FONT_DEVICE);
+    CHECK(fonts_scan() == 0);
+    CHECK(fonts_fallback() == NULL);
+    CHECK(fonts_apply() == -1);
+    CHECK_STR(fonts_auto_name(), "");
+    fonts_shutdown();
+}
+
 /* Bodies and pictures move between Library-hidden and visible extensions. */
 static void test_library(const char *dir)
 {
@@ -873,6 +920,7 @@ int main(void)
         return 1;
     test_util();
     test_update();
+    test_fonts_auto();
     test_whatsnew();
     test_parse_json();
     test_store(dir);

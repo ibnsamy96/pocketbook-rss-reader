@@ -40,15 +40,23 @@ static void show_current_page(void)
     page = cur > 0 ? cur / per_page : 0;
 }
 
+/* Rescans the font folders and applies the (maybe new) automatic pick. */
+static void rescan(void)
+{
+    fonts_scan();
+    if (fonts_apply() == 0)
+        text_set_font(store_font_regular(), store_font_bold());
+}
+
 static void enter(void)
 {
-    fonts_scan(); /* fonts copied while the app was closed show up at once */
+    rescan(); /* fonts copied while the app was closed show up at once */
     show_current_page();
 }
 
 static const char *origin_label(font_origin_t o)
 {
-    return tr(o == FONT_BUNDLED ? S_ORIGIN_BUNDLED : o == FONT_ADDED ? S_ORIGIN_ADDED : S_ORIGIN_DEVICE);
+    return tr(o == FONT_AUTO ? S_ORIGIN_AUTO : o == FONT_ADDED ? S_ORIGIN_ADDED : S_ORIGIN_DEVICE);
 }
 
 static void draw_row(int i, int y, int h)
@@ -60,9 +68,14 @@ static void draw_row(int i, int y, int h)
         icon_draw(ICON_CHECK, mx(m, mark), y + (h - mark) / 2, mark, GFX_BLACK);
 
     /* Name and sample in the font itself; characters it lacks fall back. */
-    int ok = text_preview_begin(f->origin == FONT_BUNDLED ? NULL : f->regular) == 0;
+    int ok = text_preview_begin(f->origin == FONT_AUTO ? NULL : f->regular) == 0;
     int cy = y + px(24);
-    cy += text_draw_simple(f->family, FS.title_list + px(4), TFONT_REGULAR, mx(tx, tw), cy, tw, 1, align_start(),
+    char name[160];
+    if (f->origin == FONT_AUTO)
+        snprintf(name, sizeof(name), tr(S_FONT_AUTO), f->family);
+    else
+        snprintf(name, sizeof(name), "%s", f->family);
+    cy += text_draw_simple(name, FS.title_list + px(4), TFONT_REGULAR, mx(tx, tw), cy, tw, 1, align_start(),
                            GFX_BLACK);
     cy += px(4);
     if (ok)
@@ -92,7 +105,7 @@ static void draw(void)
     if (page >= pages())
         page = pages() - 1;
     char count[64];
-    snprintf(count, sizeof(count), tr(S_FONTS_FOUND), fonts_count());
+    snprintf(count, sizeof(count), tr(S_FONTS_FOUND), fonts_count() > 0 ? fonts_count() - 1 : 0); /* not Automatic */
     draw_header(tr(for_pdf ? S_PDF_FONT_TITLE : S_FONT), 1, count);
     const int m = px(40);
     for (int k = 0; k < per_page; k++) {
@@ -114,7 +127,7 @@ static void pick(int i)
     const font_family_t *f = fonts_get(i);
     if (f && for_pdf) {
         /* Only remembered: the PDF export loads it, or falls back. */
-        if (f->origin == FONT_BUNDLED)
+        if (f->origin == FONT_AUTO)
             store_set_pdf_font(NULL, NULL, NULL);
         else
             store_set_pdf_font(f->family, f->regular, f->bold);
@@ -124,13 +137,13 @@ static void pick(int i)
     }
     if (!f || i == current())
         return;
-    if (f->origin == FONT_BUNDLED) {
+    if (f->origin == FONT_AUTO) {
         text_set_font(NULL, NULL);
         store_set_font(NULL, NULL, NULL);
     } else if (text_set_font(f->regular, f->bold) == 0) {
         store_set_font(f->family, f->regular, f->bold);
     } else {
-        /* text_set_font fell back to the bundled font: restore the saved one. */
+        /* text_set_font fell back to Automatic: restore the saved one. */
         text_set_font(store_font_regular(), store_font_bold());
         ui_message(tr(S_FONT_NOT_LOADED));
         return;
@@ -146,7 +159,7 @@ static void action(action_t a, int param)
         pick(param);
         break;
     case ACT_RESCAN_FONTS:
-        fonts_scan();
+        rescan();
         ui_refresh_screen(1);
         break;
     case ACT_FONT_HELP:

@@ -16,7 +16,7 @@
 
 /* Three font roles, each with a regular and a bold face:
  *   MAIN      the font the user chose (empty when the default is used)
- *   FALLBACK  the bundled IBM Plex Sans Arabic: always loaded, draws whatever
+ *   FALLBACK  Automatic's font (fonts_apply): always loaded, draws whatever
  *             the main font has no glyphs for
  *   PREVIEW   a font shown in the font list, loaded only while drawing it
  * A face id ("fid") is role * TFONT_COUNT + style. */
@@ -35,10 +35,6 @@ typedef struct {
 /* Synthetic bold strength, as a fraction of the em (FreeType uses 1/24). */
 #define SYNTH_BOLD 0.04f
 
-static const char *font_files[TFONT_COUNT] = {
-    "IBMPlexSansArabic-Regular.ttf",
-    "IBMPlexSansArabic-Bold.ttf",
-};
 
 static FT_Library ftlib;
 static font_t fonts[NFID];
@@ -284,7 +280,9 @@ static int role_load(int role, const char *regular, const char *bold)
     return -1;
 }
 
-int text_init(const char *font_dir)
+static char *auto_regular, *auto_bold; /* main font of Automatic, or NULL */
+
+int text_init(void)
 {
     if (FT_Init_FreeType(&ftlib))
         return -1;
@@ -292,29 +290,62 @@ int text_init(const char *font_dir)
         double v = pow(i / 255.0, 0.75) * 255.0;
         coverage_lut[i] = (uint8_t)(v > 255 ? 255 : v + 0.5);
     }
-    char path[1024];
-    for (int i = 0; i < TFONT_COUNT; i++) {
-        snprintf(path, sizeof(path), "%s/%s", font_dir, font_files[i]);
-        if (load_font(&fonts[fid_of(ROLE_FALLBACK, i)], path)) {
-            fprintf(stderr, "text: cannot load font %s\n", path);
-            return -1;
-        }
-    }
     primary_role = saved_primary_role = ROLE_FALLBACK;
     hbbuf = hb_buffer_create();
     return 0;
 }
 
+int text_ready(void) { return fonts[fid_of(ROLE_FALLBACK, TFONT_REGULAR)].ft != NULL; }
+
+static int same_path(const char *a, const char *b) { return (!a && !b) || (a && b && !strcmp(a, b)); }
+
+static char *fallback_regular, *fallback_bold;
+
+int text_set_fallback(const char *regular, const char *bold)
+{
+    if (!regular || !*regular)
+        return -1;
+    if (text_ready() && same_path(regular, fallback_regular) && same_path(bold, fallback_bold))
+        return 0;
+    if (role_load(ROLE_FALLBACK, regular, bold)) {
+        fprintf(stderr, "text: cannot load font %s\n", regular);
+        return -1;
+    }
+    free(fallback_regular);
+    free(fallback_bold);
+    fallback_regular = strdup(regular);
+    fallback_bold = bold ? strdup(bold) : NULL;
+    return 0;
+}
+
+void text_set_auto_main(const char *regular, const char *bold)
+{
+    free(auto_regular);
+    free(auto_bold);
+    auto_regular = regular && *regular ? strdup(regular) : NULL;
+    auto_bold = auto_regular && bold && *bold ? strdup(bold) : NULL;
+}
+
+/* Automatic as the main font: the auto main font, or the fallback alone. */
+static void use_auto(void)
+{
+    if (auto_regular && role_load(ROLE_MAIN, auto_regular, auto_bold) == 0) {
+        primary_role = saved_primary_role = ROLE_MAIN;
+        return;
+    }
+    role_free(ROLE_MAIN);
+    primary_role = saved_primary_role = ROLE_FALLBACK;
+}
+
 int text_set_font(const char *regular, const char *bold)
 {
     if (!regular || !*regular) {
-        role_free(ROLE_MAIN);
-        primary_role = saved_primary_role = ROLE_FALLBACK;
+        use_auto();
         return 0;
     }
     if (role_load(ROLE_MAIN, regular, bold)) {
         fprintf(stderr, "text: cannot load font %s\n", regular);
-        primary_role = saved_primary_role = ROLE_FALLBACK;
+        use_auto();
         return -1;
     }
     primary_role = saved_primary_role = ROLE_MAIN;
@@ -327,9 +358,13 @@ int text_temp_font_begin(const char *regular, const char *bold)
 {
     if (primary_role != ROLE_PREVIEW)
         saved_primary_role = primary_role;
-    if (!regular) { /* the bundled font */
-        primary_role = ROLE_FALLBACK;
-        return 0;
+    if (!regular) { /* Automatic */
+        regular = auto_regular;
+        bold = auto_bold;
+        if (!regular) {
+            primary_role = ROLE_FALLBACK;
+            return 0;
+        }
     }
     if (role_load(ROLE_PREVIEW, regular, bold)) {
         primary_role = saved_primary_role;
@@ -382,12 +417,6 @@ int text_glyph_advance(int face, uint32_t gid)
 
 float text_synth_bold_strength(void) { return SYNTH_BOLD; }
 
-const char *text_default_family(void)
-{
-    FT_Face f = fonts[fid_of(ROLE_FALLBACK, TFONT_REGULAR)].ft;
-    return f && f->family_name ? f->family_name : "";
-}
-
 void text_shutdown(void)
 {
     gcache_drop(-1);
@@ -397,6 +426,10 @@ void text_shutdown(void)
     for (int i = 0; i < NFID; i++)
         font_free(&fonts[i]);
     primary_role = saved_primary_role = ROLE_FALLBACK;
+    text_set_auto_main(NULL, NULL);
+    free(fallback_regular);
+    free(fallback_bold);
+    fallback_regular = fallback_bold = NULL;
     if (hbbuf)
         hb_buffer_destroy(hbbuf);
     hbbuf = NULL;

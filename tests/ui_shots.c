@@ -18,6 +18,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 /* ---- platform hooks */
 static const char *input_queue[8];
@@ -553,18 +554,59 @@ int main(int argc, char **argv)
     }
     out_dir = argv[3];
     storage_root = argv[2];
-    if (gfx_init(1072, 1448) || text_init(argv[1]) || store_init(argv[2])) {
+    /* The device's folders; fonts_dir (the host's DejaVu fonts) stands in
+     * for the reader's own fonts. */
+    fonts_add_dir("/mnt/ext1/system/fonts", FONT_ADDED);
+    fonts_add_dir(argv[1], FONT_DEVICE);
+    fonts_scan();
+    if (gfx_init(1072, 1448) || text_init() || fonts_apply() || store_init(argv[2])) {
         fprintf(stderr, "init failed\n");
         return 1;
     }
+    text_set_font(NULL, NULL);
+    if (!fonts_arabic_ok())
+        fprintf(stderr, "font-check: FAIL no Arabic font in %s\n", argv[1]);
     icon_sheet();
-    /* The device's folders; the host's DejaVu fonts stand in for the
-     * reader's own fonts. */
-    fonts_add_dir(argv[1], FONT_BUNDLED);
-    fonts_add_dir("/mnt/ext1/system/fonts", FONT_ADDED);
-    fonts_add_dir("/usr/share/fonts/truetype/dejavu", FONT_DEVICE);
     run(LANG_EN);
     run(LANG_AR);
+
+    /* A reader with no font that has Arabic letters (DejaVu Serif only):
+     * the notice in Settings, and the message when Arabic is tapped. */
+    {
+        char fdir[1100], fpath[1200];
+        snprintf(fdir, sizeof(fdir), "%s/no-arabic-fonts", out_dir);
+        mkdir_p(fdir);
+        snprintf(fpath, sizeof(fpath), "%s/DejaVuSerif.ttf", fdir);
+        unlink(fpath);
+        char src[1200];
+        snprintf(src, sizeof(src), "%s/DejaVuSerif.ttf", argv[1]);
+        if (symlink(src, fpath) != 0)
+            fprintf(stderr, "font-check: FAIL cannot link %s\n", src);
+        fonts_shutdown();
+        fonts_add_dir(fdir, FONT_DEVICE);
+        fonts_scan();
+        if (fonts_apply() || fonts_arabic_ok())
+            fprintf(stderr, "font-check: FAIL no-Arabic folder\n");
+        text_set_font(NULL, NULL);
+        i18n_set_lang(LANG_EN);
+        ui_init();
+        shot_no = 80;
+        ui_goto(SCR_SETTINGS);
+        shot("settings_no_arabic");
+        screen_settings.action(ACT_LANG, LANG_AR);
+        shot("settings_no_arabic_tap");
+        if (i18n_lang() != LANG_EN)
+            fprintf(stderr, "font-check: FAIL switched to Arabic without a font\n");
+        ui_key(UIK_BACK);
+        fonts_shutdown();
+        unlink(fpath);
+        rmdir(fdir);
+        fonts_add_dir("/mnt/ext1/system/fonts", FONT_ADDED);
+        fonts_add_dir(argv[1], FONT_DEVICE);
+        fonts_scan();
+        fonts_apply();
+        text_set_font(NULL, NULL);
+    }
 
     /* Empty state with no data. */
     store_shutdown();

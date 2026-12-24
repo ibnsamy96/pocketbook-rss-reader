@@ -1,4 +1,5 @@
 /* Settings: interface language, font, sources, device Library, version, updates and the guide. */
+#include "fonts.h"
 #include "platform.h"
 #include "store.h"
 #include "ui_internal.h"
@@ -30,12 +31,21 @@ static void draw(void)
     draw_button(m + half - px(3), y, w - half + px(3), bh, tr(S_LANG_NAME_AR), cur == LANG_AR ? BTN_FILLED : BTN_OUTLINE,
                 ACT_LANG, LANG_AR);
     y += bh + px(56);
+    if (!fonts_arabic_ok()) {
+        /* Always in English: without such a font Arabic letters can't be drawn. */
+        y -= px(40);
+        y += text_draw_simple(tr(S_NO_ARABIC_FONT), FS.meta, TFONT_REGULAR, mx(m, w), y, w, 3, align_start(),
+                              GFX_DARK);
+        y += px(40);
+    }
 
     /* Font: the current family, drawn in itself. */
     draw_label(tr(S_FONT), y);
     y += text_line_height(FS.label) + px(18);
     {
-        const char *fam = store_font_regular() ? store_font_family() : text_default_family();
+        char autoname[160];
+        snprintf(autoname, sizeof(autoname), tr(S_FONT_AUTO), fonts_auto_name());
+        const char *fam = store_font_regular() ? store_font_family() : autoname;
         int fx = mx(m, w);
         gfx_frame(fx, y, w, bh, px(3), GFX_BLACK);
         int lh2 = text_line_height(FS.button);
@@ -213,6 +223,10 @@ static void action(action_t a, int param)
 {
     switch (a) {
     case ACT_LANG:
+        if ((lang_t)param == LANG_AR && !fonts_arabic_ok()) {
+            ui_message(tr(S_NO_ARABIC_FONT));
+            break;
+        }
         if ((lang_t)param != i18n_lang()) {
             store_set_lang((lang_t)param);
             i18n_set_lang((lang_t)param);

@@ -161,17 +161,8 @@ static const char *report_path; /* --report-saved <file> */
 
 static int init_app(void)
 {
-    char fonts[1100];
-    snprintf(fonts, sizeof(fonts), "%s/fonts", data_dir);
-    if (gfx_init(ScreenWidth(), ScreenHeight())) {
+    if (gfx_init(ScreenWidth(), ScreenHeight()) || text_init()) {
         snprintf(init_error, sizeof(init_error), "RSS Reader: not enough memory.");
-        return -1;
-    }
-    if (text_init(fonts)) {
-        snprintf(init_error, sizeof(init_error),
-                 "RSS Reader cannot load its fonts from:\n%s\n\nCopy the \"rssreader\" folder (with fonts inside) "
-                 "into the applications folder, next to rssreader.app.\n\nPress any key to close.",
-                 fonts);
         return -1;
     }
     if (store_init(data_dir)) {
@@ -180,15 +171,32 @@ static int init_app(void)
         return -1;
     }
     store_add_defaults_if_new();
-    i18n_set_lang(store_lang());
-    /* Font folders: the app's own, the folder users copy fonts into (also
-     * used by the reader's book app), the SD card, then the firmware's. */
-    fonts_add_dir(fonts, FONT_BUNDLED);
+    /* The app ships no font: it uses the reader's. Folders: the one users
+     * copy fonts into (also used by the reader's book app), the SD card,
+     * then the firmware's. */
     fonts_add_dir(USERFONTDIR, FONT_ADDED);
     fonts_add_dir(USERDATA2 "/fonts", FONT_ADDED);
     fonts_add_dir(SYSTEMFONTDIR, FONT_DEVICE);
+    fonts_scan();
+    if (fonts_apply()) {
+        snprintf(init_error, sizeof(init_error),
+                 "RSS Reader found no font it can use in:\n%s\n%s\n\nCopy a .ttf font into %s and open the app "
+                 "again.\n\nPress any key to close.",
+                 SYSTEMFONTDIR, USERFONTDIR, USERFONTDIR);
+        return -1;
+    }
     if (store_font_regular() && text_set_font(store_font_regular(), store_font_bold()))
-        fprintf(stderr, "rssreader: saved font not found, using the default\n");
+        fprintf(stderr, "rssreader: saved font not found, using Automatic\n");
+    else if (!store_font_regular())
+        text_set_font(NULL, NULL);
+    {
+        const font_family_t *fb = fonts_fallback(), *am = fonts_auto_main();
+        fprintf(stderr, "rssreader: fonts: %d found, fallback %s, automatic main %s, Arabic %s\n",
+                fonts_count() - 1, fb ? fb->regular : "-", am ? am->regular : "(fallback)",
+                fonts_arabic_ok() ? "yes" : "NO");
+    }
+    /* Arabic needs a font with Arabic letters: show English until one is found. */
+    i18n_set_lang(store_lang() == LANG_AR && !fonts_arabic_ok() ? LANG_EN : store_lang());
     /* Newer firmware builds curl with OpenSSL, which needs a CA bundle when
      * the system one is missing; NSS builds ignore it. */
     char ca[1100];

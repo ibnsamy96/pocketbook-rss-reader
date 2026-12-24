@@ -70,7 +70,7 @@ if(PB_DEVICE)
 
   # ARM build of the host test tool (no InkView), run under qemu-arm to check
   # that the device's FreeType/FriBidi plus our HarfBuzz render correctly.
-  add_executable(render_text_arm tests/render_text.c src/gfx.c src/text.c)
+  add_executable(render_text_arm tests/render_text.c src/gfx.c src/text.c src/fonts.c src/util.c)
   target_include_directories(render_text_arm PRIVATE src "${PB_SYSROOT}/usr/include/freetype2"
                              "${PB_SYSROOT}/usr/include/fribidi")
   target_link_libraries(render_text_arm harfbuzz freetype fribidi png z m)
@@ -87,7 +87,7 @@ if(PB_DEVICE)
 
   # ARM build of the refresh tool: checks HTTPS with the SDK's libcurl/OpenSSL.
   set(CLI_SOURCES ${CORE_SOURCES})
-  list(REMOVE_ITEM CLI_SOURCES src/gfx.c src/text.c src/pdf.c src/export.c)
+  list(REMOVE_ITEM CLI_SOURCES src/gfx.c src/text.c src/fonts.c src/pdf.c src/export.c)
   add_executable(refresh_cli_arm tests/refresh_cli.c ${CLI_SOURCES})
   target_include_directories(refresh_cli_arm PRIVATE src third_party/cjson third_party/stb third_party/qrcodegen
                              "${PB_SYSROOT}/usr/include/freetype2" "${PB_SYSROOT}/usr/include/fribidi")

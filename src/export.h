@@ -16,7 +16,7 @@ void export_page_size(int tpl, double *w, double *h);
 uint32_t export_theme_color(int theme, int which);
 uint8_t export_theme_gray(int theme, int which);
 
-/* The font used for PDFs: regular NULL is the bundled font. */
+/* The font used for PDFs: regular NULL is Automatic. */
 typedef struct {
     const char *regular, *bold;
 } export_font_t;
@@ -26,7 +26,7 @@ typedef struct {
 int export_preview(int article_index, int tpl, int theme, export_font_t font, int x, int y, int w, int h);
 
 /* Writes the PDF into <storage root>/Articles. out gets the file's path.
- * Returns 0, 1 if saved with the bundled font because the chosen font could
+ * Returns 0, 1 if saved with the Automatic font because the chosen font could
  * not be used, or -1 on failure. */
 int export_pdf(int article_index, int tpl, int theme, export_font_t font, char *out, size_t n);
 

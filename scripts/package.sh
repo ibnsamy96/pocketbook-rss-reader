@@ -8,7 +8,7 @@ PB_SDK="${PB_SDK:-$HOME/pocketbook-sdk/sdk-6.5/SDK-B288}"
 scripts/build-device.sh
 
 rm -rf dist
-mkdir -p dist/rssreader/fonts
+mkdir -p dist/rssreader
 podman run --rm --userns=keep-id -v "$PWD":/src:Z -v "$PB_SDK":/sdk:ro,Z pbrss-build \
     /sdk/usr/bin/arm-obreey-linux-gnueabi-strip -o dist/rssreader.app build-arm/rssreader.app
 cp packaging/rssreader-debug.app dist/
@@ -16,7 +16,6 @@ chmod +x dist/rssreader-debug.app
 cp packaging/sources-sample.json dist/rssreader/
 cp assets/cacert.pem dist/rssreader/
 cp packaging/NOTICES dist/rssreader/NOTICES
-cp fonts/IBMPlexSansArabic-Regular.ttf fonts/IBMPlexSansArabic-Bold.ttf fonts/OFL.txt dist/rssreader/fonts/
 
 python3 - <<'PY'
 import os, zipfile

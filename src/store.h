@@ -67,7 +67,7 @@ int store_find_sync_file(const char *url); /* index or -1 */
 int store_add_sync_file(const char *url);
 /* Removes a sources file link; its sources become the user's own. */
 void store_remove_sync_file(int i);
-/* Chosen font: NULL family/regular means the bundled default. bold may be
+/* Chosen font: NULL family/regular means Automatic. bold may be
  * NULL (the regular file is then drawn bolder). */
 const char *store_font_family(void);
 const char *store_font_regular(void);
@@ -87,7 +87,7 @@ int store_settings_existed(void);
 const char *store_last_version(void);
 void store_set_last_version(const char *v);
 /* PDF export choices. The PDF font follows the app's font until one is
- * picked for PDFs (store_pdf_font_set); regular NULL there is the bundled font. */
+ * picked for PDFs (store_pdf_font_set); regular NULL there is Automatic. */
 int store_pdf_template(void);
 int store_pdf_theme(void);
 void store_set_pdf_style(int template_, int theme);
