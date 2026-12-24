@@ -291,7 +291,11 @@ int tag_chip(int lx, int y, int h, const tag_t *tag, const char *text, int size,
     }
     const char *label = tag ? tag->name : text ? text : "";
     int lh = text_line_height(size);
-    text_draw_simple(label, size, TFONT_REGULAR, mx(tx, tw), y + (h - lh) / 2, tw, 1, align_start(), GFX_BLACK);
+    if (!tag && label[0] == '+' && label[1] >= '0' && label[1] <= '9') /* "+3": left to right */
+        text_draw_dir(label, size, TFONT_REGULAR, mx(tx, tw), y + (h - lh) / 2, tw, 1, TALIGN_CENTER, GFX_BLACK,
+                      TDIR_LTR);
+    else
+        text_draw_simple(label, size, TFONT_REGULAR, mx(tx, tw), y + (h - lh) / 2, tw, 1, align_start(), GFX_BLACK);
     return w;
 }
 
@@ -424,6 +428,30 @@ void draw_article_row(int idx, int y, int h, action_t action, int param, int che
         int fw = bw * art->progress / 100;
         gfx_fill(rtl ? lx + bw - fw : lx, cy, fw, bh, GFX_DARK);
         cy += bh + px(8);
+    }
+    if (art->ntags) { /* up to 3 small tag chips, then "+N", in the article's direction */
+        int ch = px(42), cur = 0, shown = 0, same = rtl == i18n_rtl();
+        cy += px(4);
+        for (int k = 0; k < art->ntags; k++) {
+            const tag_t *t = tags_by_id(art->tags[k]);
+            if (!t)
+                continue;
+            char more[32];
+            int rest = art->ntags - k;
+            if (shown == 3 && rest > 0) {
+                snprintf(more, sizeof(more), "+%d", rest);
+                int w = tag_chip_width(ch, NULL, more, FS.small, tw);
+                tag_chip(same ? tx + cur : tx + tw - cur - w, cy, ch, NULL, more, FS.small, tw);
+                break;
+            }
+            int w = tag_chip_width(ch, t, NULL, FS.small, tw / 3);
+            if (cur + w > tw)
+                break;
+            tag_chip(same ? tx + cur : tx + tw - cur - w, cy, ch, t, NULL, FS.small, tw / 3);
+            cur += w + px(12);
+            shown++;
+        }
+        cy += ch + px(10);
     }
 
     int remaining = y + h - px(18) - cy;

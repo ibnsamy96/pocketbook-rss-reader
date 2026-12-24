@@ -1165,9 +1165,6 @@ static void tag_shots(lang_t lang)
         tags_add(ar ? ar_names[i] : en_names[i], colors[i], &ids[i + 1]);
     int k = 0;
     for (int i = 0; i < store_article_count(); i++) {
-        const article_t *a = store_article(i);
-        if (text_is_rtl(a->title) != ar)
-            continue;
         store_article_set_tag(i, ids[k % 3], 1);
         if (k % 2 == 0)
             store_article_set_tag(i, ids[2], 1);
@@ -1210,6 +1207,69 @@ static void tag_shots(lang_t lang)
     tag_pick_articles(sel, ns);
     shot("tag_pick_many");
     ui_key(UIK_BACK);
+
+    /* An article's tags on its first page; the list rows. */
+    ui_open_screen(SCR_LIST);
+    store_set_position(one, 0, 0);
+    ui_open_article(one);
+    shot("article_tags");
+    screen_article.action(ACT_TAG_ARTICLE, 0);
+    if (ui_current() != SCR_TAG_PICK)
+        fprintf(stderr, "tags-check: FAIL the chips did not open the picker\n");
+    ui_go_home();
+    ui_open_screen(SCR_LIST);
+    shot("list_tags");
+    /* Select mode with the Tag button. */
+    screen_list.action(ACT_SELECT_MODE, 0);
+    screen_list.action(ACT_TOGGLE, sel[0]);
+    screen_list.action(ACT_TOGGLE, sel[1]);
+    shot("select_tag");
+    screen_list.action(ACT_TAG_SELECTED, 0);
+    if (ui_current() != SCR_TAG_PICK)
+        fprintf(stderr, "tags-check: FAIL select mode did not open the picker\n");
+    ui_key(UIK_BACK);
+    screen_list.action(ACT_SELECT_DONE, 0);
+
+    /* A source's tag: the details row, the picker, the question. */
+    int si = -1;
+    for (int i = 0; i < store_source_count() && si < 0; i++)
+        if (text_is_rtl(store_source(i)->name) == ar && store_source_articles(store_source(i)->url, NULL) > 0)
+            si = i;
+    if (si < 0)
+        si = 0;
+    const char *surl = store_source(si)->url;
+    ui_goto(SCR_SOURCES);
+    screen_sources.action(ACT_OPEN_SOURCE, si);
+    screen_edit.action(ACT_TAG_PICK, 0);
+    shot("source_tag_pick");
+    screen_tag_pick.action(ACT_TAG_PICK, ids[1]);
+    shot("source_tag_question");
+    if (store_source(si)->tag != ids[1])
+        fprintf(stderr, "tags-check: FAIL the source did not get the tag\n");
+    ui_key(UIK_BACK); /* Only new ones */
+    int n_src = store_source_articles(surl, NULL), n_tagged = 0;
+    for (int i = 0; i < store_article_count(); i++)
+        n_tagged += !strcmp(store_article(i)->source_url, surl) && store_article_has_tag(i, ids[1]);
+    if (n_tagged == n_src && n_src > 1)
+        fprintf(stderr, "tags-check: FAIL 'only new ones' tagged the old articles\n");
+    shot("source_details_tag");
+    ui_key(UIK_BACK);
+    shot("sources_tags");
+    ui_go_home();
+
+    /* The filter panel's Tags group; a tag filter on the list. */
+    ui_open_screen(SCR_LIST);
+    screen_list.action(ACT_FILTERS, 0);
+    filters_action(ACT_FILTER_TAG, ids[3]);
+    shot("filters_tags");
+    filters_action(ACT_FILTER_APPLY, 0);
+    shot("list_filtered_tag");
+    for (int i = 0; i < store_article_count(); i++)
+        if (store_article_matches(i) && !store_article_has_tag(i, ids[3]))
+            fprintf(stderr, "tags-check: FAIL the tag filter let an untagged article through\n");
+    screen_list.action(ACT_FILTER_CLEAR, 0);
+    store_set_source_tag(si, 0);
+    store_save_sources();
 
     /* Deleting a tag takes it off the articles. */
     int del = ids[4], had = store_tag_article_count(ids[4]);

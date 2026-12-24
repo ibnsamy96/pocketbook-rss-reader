@@ -3,6 +3,7 @@
  * Bottom bar: Add, Delete, Export. Delete switches to delete mode: checkboxes, Select all, and a bar
  * to delete the ticked sources with or without their downloaded articles. */
 #include "store.h"
+#include "tags.h"
 #include "ui_internal.h"
 #include "util.h"
 
@@ -141,8 +142,14 @@ static void draw(void)
             hit_add(mx(sx - px(20), sw_w + px(40)), y, sw_w + px(40), row_h, ACT_SOURCE_SWITCH, i);
         }
 
-        int cy = y + px(22);
-        cy += text_draw_simple(s->name, FS.title_list, TFONT_BOLD, mx(tx, tw), cy, tw, 1, align_start(),
+        int cy = y + px(22), nw = tw;
+        const tag_t *tg = tags_by_id(s->tag);
+        if (tg) { /* its tag, at the end of the name line */
+            int ch = px(44), cw = tag_chip_width(ch, tg, NULL, FS.small, tw / 3);
+            tag_chip(tx + tw - cw, cy + (text_line_height(FS.title_list) - ch) / 2, ch, tg, NULL, FS.small, tw / 3);
+            nw = tw - cw - px(16);
+        }
+        cy += text_draw_simple(s->name, FS.title_list, TFONT_BOLD, mx(tx, nw), cy, nw, 1, align_start(),
                                s->disabled ? GFX_DARK : GFX_BLACK);
         cy += px(4);
         /* URLs are always left-to-right. */

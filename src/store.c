@@ -275,7 +275,7 @@ void store_set_filter_tags(const int *ids, int n, int untagged)
 {
     s_nfilter_tags = 0;
     for (int i = 0; ids && i < n && s_nfilter_tags < TAGS_MAX; i++)
-        if (ids[i] > 0 && !store_filter_has_tag(ids[i]))
+        if (ids[i] > 0 && tags_index(ids[i]) >= 0 && !store_filter_has_tag(ids[i]))
             s_filter_tags[s_nfilter_tags++] = ids[i];
     s_filter_untagged = untagged ? 1 : 0;
 }

@@ -3,6 +3,7 @@
 #include "icons.h"
 #include "platform.h"
 #include "store.h"
+#include "tags.h"
 #include "ui_internal.h"
 #include "util.h"
 
@@ -15,6 +16,7 @@
 
 static char ed_name[FIELD_MAX], ed_url[FIELD_MAX];
 static int ed_index = -1; /* -1: new source */
+static int ed_tag;          /* the source's tag (a new source gets it when added) */
 static char new_link[FIELD_MAX];
 static int links_page, links_per_page = 1;
 
@@ -90,6 +92,7 @@ void source_edit_open(int index)
     ed_index = s ? index : -1;
     snprintf(ed_name, sizeof(ed_name), "%s", s ? s->name : "");
     snprintf(ed_url, sizeof(ed_url), "%s", s ? s->url : "");
+    ed_tag = s ? s->tag : 0;
     ui_goto(SCR_EDIT);
 }
 
@@ -98,7 +101,24 @@ static void ed_draw(void)
     draw_header(tr(ed_index >= 0 ? S_SOURCE_DETAILS : S_ADD_SOURCE), 1, NULL);
     int y = px(116) + px(50);
     y = draw_field(y, tr(S_SOURCE_NAME), ed_name, 0, 0) + px(44);
-    y = draw_field(y, tr(S_FEED_URL), ed_url, 1, 1) + px(50);
+    y = draw_field(y, tr(S_FEED_URL), ed_url, 1, 1) + px(44);
+
+    /* The tag its new articles get: a chip (or "No tag") and a chevron. */
+    {
+        const int m = px(48), w = ui_W - 2 * m, fh = px(100);
+        text_draw_simple(tr(S_TAG_ROW), FS.label, TFONT_BOLD, mx(m, w), y, w, 1, align_start(), GFX_DARK);
+        y += text_line_height(FS.label) + px(14);
+        gfx_frame(m, y, w, fh, px(3), GFX_BLACK);
+        const tag_t *t = tags_by_id(ed_tag);
+        if (t)
+            tag_chip(m + px(20), y + (fh - px(64)) / 2, px(64), t, NULL, FS.field, w - px(120));
+        else
+            text_draw_simple(tr(S_TAG_NONE), FS.field, TFONT_REGULAR, mx(m + px(24), w - px(120)),
+                             y + (fh - text_line_height(FS.field)) / 2, w - px(120), 1, align_start(), GFX_GRAY);
+        draw_chevron_forward(m + w - px(60), y + (fh - px(34)) / 2, px(34), GFX_DARK);
+        hit_add(m, y, w, fh, ACT_TAG_PICK, 0);
+        y += fh + px(50);
+    }
 
     const source_t *s = store_source(ed_index);
     if (s) {
@@ -154,6 +174,8 @@ static void ed_save(void)
         return;
     }
     src_result r = s ? store_update_source(ed_index, ed_name, ed_url) : store_add_source(ed_name, ed_url, 0);
+    if (!s && r == SRC_ADDED && ed_tag)
+        store_set_source_tag(store_source_count() - 1, ed_tag);
     if (r == SRC_DUPLICATE) {
         ui_message(tr(S_SOURCE_EXISTS));
     } else if (r == SRC_INVALID) {
@@ -168,8 +190,49 @@ static void ed_save(void)
     }
 }
 
+static void on_tag_existing(int yes, void *ud)
+{
+    (void)ud;
+    const source_t *s = store_source(ed_index);
+    if (yes && s && ed_tag) {
+        store_tag_source_articles(s->url, ed_tag);
+        store_save_index();
+        ui_refresh_screen(0);
+    }
+}
+
+/* After the picker: a saved source takes the tag now, and is asked about
+ * the articles it already has. */
+static void on_tag_chosen(int tag)
+{
+    ed_tag = tag;
+    const source_t *s = store_source(ed_index);
+    if (!s) {
+        ui_refresh_screen(0);
+        return;
+    }
+    int changed = s->tag != tag;
+    store_set_source_tag(ed_index, tag);
+    store_save_sources();
+    int untagged = 0;
+    for (int i = 0; tag && i < store_article_count(); i++)
+        if (!strcmp(store_article(i)->source_url, s->url) && !store_article_has_tag(i, tag))
+            untagged++;
+    if (changed && untagged) {
+        char msg[300];
+        snprintf(msg, sizeof(msg), tr(S_TAG_EXISTING_Q), untagged);
+        ui_choice(msg, tr(S_TAG_ONLY_NEW), tr(S_TAG_THEM_TOO), on_tag_existing, NULL);
+    } else {
+        ui_refresh_screen(0);
+    }
+}
+
 static void ed_action(action_t a, int param)
 {
+    if (a == ACT_TAG_PICK) {
+        tag_pick_source(ed_index, ed_tag, on_tag_chosen);
+        return;
+    }
     if (a == ACT_EDIT_FIELD) {
         if (param == 0)
             platform_text_input(tr(S_SOURCE_NAME), ed_name, FIELD_MAX - 1, 0, on_input, ed_name);

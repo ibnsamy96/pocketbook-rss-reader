@@ -4,6 +4,7 @@
 #include "check.h"
 #include "net.h"
 #include "store.h"
+#include "tags.h"
 #include "sync.h"
 #include "util.h"
 
@@ -135,11 +136,16 @@ int main(int argc, char **argv)
     CHECK(store_init(dir) == 0);
     CHECK(store_seen_count() == 1 && store_seen(keep[0]));
 
-    /* Both steps at once (command-line tools): all of them. */
+    /* Both steps at once (command-line tools): all of them. The source's
+     * tag goes on every article it downloads. */
+    int tag = 0;
+    CHECK(tags_add("Feed A", TAG_BLUE, &tag) == TAG_OK);
+    store_set_source_tag(0, tag); /* "A" */
     CHECK(sync_run(NULL, &res) == 0); /* -1 only when nothing could be read */
     CHECK(res.new_articles == 2 && res.failed_sources == 1);
     CHECK(res.new_articles == 2);
     CHECK(store_article_count() == 2);
+    CHECK(store_tag_article_count(tag) == 2);
     headlines_free(&hl);
     store_shutdown();
     net_shutdown();

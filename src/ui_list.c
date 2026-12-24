@@ -153,11 +153,11 @@ static void draw_toolbar(int y, int h)
             any_unstarred |= a && !a->starred;
         }
     int to_read = !any || any_unread, to_star = !any || any_unstarred;
-    const str_id sel_labels[4] = {to_read ? S_MARK_READ : S_MARK_UNREAD, to_star ? S_STAR : S_UNSTAR, S_DELETE,
-                                  S_DONE};
-    const action_t sel_acts[4] = {to_read ? ACT_MARK_READ : ACT_MARK_UNREAD, to_star ? ACT_STAR : ACT_UNSTAR,
-                                  ACT_DELETE_SELECTED, ACT_SELECT_DONE};
-    int n = 4;
+    const str_id sel_labels[5] = {to_read ? S_MARK_READ : S_MARK_UNREAD, to_star ? S_STAR : S_UNSTAR, S_TAG_BTN,
+                                  S_DELETE, S_DONE};
+    const action_t sel_acts[5] = {to_read ? ACT_MARK_READ : ACT_MARK_UNREAD, to_star ? ACT_STAR : ACT_UNSTAR,
+                                  ACT_TAG_SELECTED, ACT_DELETE_SELECTED, ACT_SELECT_DONE};
+    int n = selecting ? 5 : 4;
     int bw = ui_W / n;
     for (int i = 0; i < n; i++) {
         int lx = i * bw, w = i == n - 1 ? ui_W - lx : bw;
@@ -309,6 +309,19 @@ static void action(action_t a, int param)
         rebuild_view(); /* with a star filter, they may leave the list */
         ui_refresh_screen(0);
         break;
+    case ACT_TAG_SELECTED: {
+        if (sel_count() == 0) {
+            ui_message(tr(S_SELECT_ARTICLES_FIRST));
+            break;
+        }
+        int *idx = malloc(sizeof(int) * (size_t)sel_count()), k = 0;
+        for (int i = 0; idx && i < sel_n; i++)
+            if (sel[i])
+                idx[k++] = i;
+        tag_pick_articles(idx, k);
+        free(idx);
+        break;
+    }
     case ACT_DELETE_SELECTED: {
         if (sel_count() == 0) {
             ui_message(tr(S_SELECT_ARTICLES_FIRST));

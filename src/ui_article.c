@@ -7,6 +7,7 @@
 #include "prefs.h"
 #include "stats.h"
 #include "store.h"
+#include "tags.h"
 #include "ui_internal.h"
 #include "util.h"
 
@@ -160,6 +161,38 @@ static void build_blocks(const char *id, const char *body, int cw)
     body_start = NULL;
 }
 
+/* ---- tag chips on page 1, under the meta line, in the article's direction */
+#define CHIP_H px(58)
+#define CHIP_GAP px(14)
+static int chips_y, chips_h; /* their band on page 1, for the tap */
+
+/* Lays out the article's tag chips and "+ Tag" at y (drawing them with
+ * draw); returns the height used. */
+static int tag_chips(int y, int draw)
+{
+    const article_t *a = store_article(index_);
+    if (!a)
+        return 0;
+    const int m = margin(), cw = ui_W - 2 * m;
+    int same = meta_rtl == i18n_rtl(), cur = 0, line = 0;
+    for (int k = 0; k <= a->ntags; k++) {
+        const tag_t *t = k < a->ntags ? tags_by_id(a->tags[k]) : NULL;
+        if (k < a->ntags && !t)
+            continue;
+        const char *text = t ? NULL : tr(S_TAG_ADD_CHIP);
+        int w = tag_chip_width(CHIP_H, t, text, FS.meta, cw);
+        if (cur > 0 && cur + w > cw) {
+            line++;
+            cur = 0;
+        }
+        if (draw)
+            tag_chip(same ? m + cur : ui_W - m - cur - w, y + line * (CHIP_H + CHIP_GAP), CHIP_H, t, text, FS.meta,
+                     cw);
+        cur += w + px(14);
+    }
+    return (line + 1) * (CHIP_H + CHIP_GAP) - CHIP_GAP;
+}
+
 /* Height a row adds to a page: first says it starts the page. */
 static int row_height(int r, int first)
 {
@@ -225,6 +258,7 @@ static void build(void)
     if (title_l)
         header_block_h += text_layout_height(title_l, 0, text_layout_lines(title_l)) + px(14);
     header_block_h += text_line_height(FS.meta) + px(26) + px(3) + px(30);
+    header_block_h += px(18) + tag_chips(0, 0);
 
     /* Paginate by row heights; a picture that does not fit moves on. */
     npages = 0;
@@ -910,7 +944,10 @@ static void draw(void)
         }
         y += text_draw_dir(meta, FS.meta, TFONT_REGULAR, m, y, cw, 1, meta_rtl ? TALIGN_RIGHT : TALIGN_LEFT,
                            GFX_DARK, meta_rtl ? TDIR_RTL : TDIR_LTR);
-        y += px(26);
+        y += px(18);
+        chips_y = y;
+        chips_h = tag_chips(y, 1);
+        y += chips_h + px(26);
         gfx_hline(m, y, cw, px(3), GFX_BLACK);
         y += px(3) + px(30);
     }
@@ -921,6 +958,8 @@ static void draw(void)
     int zone_y = zen ? 0 : px(116), zone_h = ui_H - zone_y, zw = ui_W / 3;
     hit_add(mx(0, zw), zone_y, zw, zone_h, ACT_PAGE_PREV, 0);
     hit_add(mx(ui_W - zw, zw), zone_y, zw, zone_h, ACT_PAGE_NEXT, 0);
+    if (page == 0 && chips_h > 0) /* the tags open the tag picker (over the zones) */
+        hit_add(0, chips_y - px(8), ui_W, chips_h + px(16), ACT_TAG_ARTICLE, 0);
     for (int i = 0; i < nhl_hits; i++) /* a highlight opens its card (over the zones) */
         hit_add(hl_hits[i].x, hl_hits[i].y, hl_hits[i].w, hl_hits[i].h, ACT_NOTE_OPEN, hl_hits[i].note);
     if (resumed) { /* a small black note in the page's bottom margin */
@@ -963,6 +1002,8 @@ static void action(action_t a, int param)
     const article_t *art = store_article(index_);
     if (a == ACT_SHARE)
         share_open(index_);
+    else if (a == ACT_TAG_ARTICLE && art)
+        tag_pick_articles(&index_, 1);
     else if (a == ACT_TOGGLE_READ && art)
         set_read(!art->read);
     else if (a == ACT_FINISH_READ && art)

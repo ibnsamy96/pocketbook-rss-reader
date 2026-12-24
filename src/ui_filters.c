@@ -3,6 +3,7 @@
  * sources, then Reset or Apply. The filter
  * button or Back closes it without changing anything. */
 #include "store.h"
+#include "tags.h"
 #include "ui_internal.h"
 #include "util.h"
 
@@ -24,6 +25,27 @@ static int draft_read, draft_star;
 static option_t *opts;
 static int nopts;
 static int page, per_page = 1;
+static int draft_tags[TAGS_MAX], ndraft_tags, draft_untagged;
+static int tag_first; /* the first tag chip shown (when they don't all fit) */
+
+static int draft_has_tag(int id)
+{
+    for (int i = 0; i < ndraft_tags; i++)
+        if (draft_tags[i] == id)
+            return 1;
+    return 0;
+}
+
+static void draft_toggle_tag(int id)
+{
+    for (int i = 0; i < ndraft_tags; i++)
+        if (draft_tags[i] == id) {
+            draft_tags[i] = draft_tags[--ndraft_tags];
+            return;
+        }
+    if (ndraft_tags < TAGS_MAX)
+        draft_tags[ndraft_tags++] = id;
+}
 
 int filters_active(void) { return open_; }
 
@@ -92,6 +114,11 @@ void filters_open(void)
     build_options();
     draft_read = store_filter_read();
     draft_star = store_filter_star();
+    ndraft_tags = 0;
+    for (int i = 0; i < store_filter_tag_count(); i++)
+        draft_tags[ndraft_tags++] = store_filter_tag(i);
+    draft_untagged = store_filter_untagged();
+    tag_first = 0;
     page = 0;
     open_ = 1;
     ui_refresh_screen(1);
@@ -108,6 +135,7 @@ void filters_clear(void)
 {
     store_set_filter(FILTER_READ_ALL, NULL, 0);
     store_set_filter_star(FILTER_STAR_ALL);
+    store_set_filter_tags(NULL, 0, 0);
     store_save_settings();
     list_filters_changed();
     if (open_)
@@ -127,6 +155,7 @@ static void apply(void)
             urls[k++] = opts[i].url;
     store_set_filter(draft_read, urls, k);
     store_set_filter_star(draft_star);
+    store_set_filter_tags(draft_tags, ndraft_tags, draft_untagged);
     free(urls);
     store_save_settings();
     list_filters_changed();
@@ -140,6 +169,53 @@ static void draw_label(const char *text, int y)
 }
 
 static int pages(void) { return nopts ? (nopts + per_page - 1) / per_page : 1; }
+
+/* The Tags group: "No tag", then a chip per tag, in up to two rows; a
+ * ticked chip is framed thick. When they don't all fit, a last "›" chip
+ * shows the next ones. Returns the height used. */
+#define TAG_ROWS 2
+static int draw_tag_chips(int y)
+{
+    const int m = px(48), w = ui_W - 2 * m, ch = px(72), gap = px(16);
+    int more_w = tag_chip_width(ch, NULL, i18n_rtl() ? "\xE2\x80\xB9" : "\xE2\x80\xBA", FS.meta, w);
+    int lx = m, row = 0;
+    /* Item -1 is "No tag", shown on the first page only. */
+    int first = tag_first > 0 ? tag_first : -1;
+    for (int i = first; i < tags_count(); i++) {
+        const tag_t *t = i >= 0 ? tags_get(i) : NULL;
+        const char *text = t ? NULL : tr(S_TAG_NONE);
+        int cw = tag_chip_width(ch, t, text, FS.meta, w / 2);
+        int last_row = row == TAG_ROWS - 1, rest = i + 1 < tags_count();
+        int room = m + w - lx - (last_row && rest ? more_w + gap : 0);
+        if (cw > room) {
+            if (!last_row && lx > m) {
+                row++;
+                lx = m;
+                i--;
+                continue;
+            }
+            /* Out of room: "›" shows the next ones. */
+            int cy = y + row * (ch + gap);
+            tag_chip(lx, cy, ch, NULL, i18n_rtl() ? "\xE2\x80\xB9" : "\xE2\x80\xBA", FS.meta, w);
+            hit_add(mx(lx, more_w), cy, more_w, ch, ACT_FILTER_TAG, -1 - i); /* next first: i */
+            return TAG_ROWS * (ch + gap);
+        }
+        int cy = y + row * (ch + gap), on = t ? draft_has_tag(t->id) : draft_untagged;
+        tag_chip(lx, cy, ch, t, text, FS.meta, w / 2);
+        if (on) {
+            gfx_frame(mx(lx, cw), cy, cw, ch, px(6), GFX_BLACK);
+            gfx_frame(mx(lx - px(6), cw + px(12)), cy - px(6), cw + px(12), ch + px(12), px(2), GFX_BLACK);
+        }
+        hit_add(mx(lx, cw), cy, cw, ch, ACT_FILTER_TAG, t ? t->id : 0);
+        lx += cw + gap;
+    }
+    if (tag_first > 0 && lx + more_w <= m + w) { /* back to the first ones */
+        int cy = y + row * (ch + gap);
+        tag_chip(lx, cy, ch, NULL, i18n_rtl() ? "\xE2\x80\xBA" : "\xE2\x80\xB9", FS.meta, w);
+        hit_add(mx(lx, more_w), cy, more_w, ch, ACT_FILTER_TAG, -1 - 0x7fff);
+    }
+    return (row + 1) * (ch + gap);
+}
 
 static void draw_option_row(int y, int h, const char *name, const char *note, int checked, action_t act, int param)
 {
@@ -185,6 +261,13 @@ void filters_draw(void)
         draw_button(lx, y, bw, bh, tr(sl[k]), draft_star == k ? BTN_FILLED : BTN_OUTLINE, ACT_FILTER_STAR, k);
     }
     y += bh + px(40);
+
+    /* Tags (when there are any). */
+    if (tags_count()) {
+        draw_label(tr(S_TAGS), y);
+        y += text_line_height(FS.label) + px(18);
+        y += draw_tag_chips(y) + px(20);
+    }
 
     /* Sources: "All sources", then one row each. */
     draw_label(tr(S_FILTER_SOURCES), y);
@@ -264,9 +347,19 @@ void filters_action(action_t a, int param)
             opts[param].on = !opts[param].on;
         ui_refresh_screen(0);
         break;
+    case ACT_FILTER_TAG:
+        if (param == 0)
+            draft_untagged = !draft_untagged;
+        else if (param > 0)
+            draft_toggle_tag(param);
+        else /* the "›" chip: the next tags, or back to the first */
+            tag_first = param == -1 - 0x7fff ? 0 : -1 - param;
+        ui_refresh_screen(0);
+        break;
     case ACT_FILTER_RESET:
         draft_read = FILTER_READ_ALL;
         draft_star = FILTER_STAR_ALL;
+        ndraft_tags = draft_untagged = 0;
         for (int i = 0; i < nopts; i++)
             opts[i].on = 0;
         ui_refresh_screen(0);
