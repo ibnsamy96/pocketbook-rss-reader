@@ -3,6 +3,7 @@
 #include "notes.h"
 #include "prefs.h"
 #include "stats.h"
+#include "tags.h"
 #include "search.h"
 
 #include "cJSON.h"
@@ -241,6 +242,7 @@ static suggest_mode_t s_suggest = SUGGEST_HIGHLIGHT;
 
 static char **s_filter_src;
 static int s_nfilter_src;
+static int s_filter_tags[TAGS_MAX], s_nfilter_tags, s_filter_untagged;
 
 static void filter_clear_sources(void)
 {
@@ -256,7 +258,26 @@ int store_filter_source_count(void) { return s_nfilter_src; }
 const char *store_filter_source(int i) { return i >= 0 && i < s_nfilter_src ? s_filter_src[i] : NULL; }
 int store_filter_active(void)
 {
-    return s_filter_read != FILTER_READ_ALL || s_filter_star != FILTER_STAR_ALL || s_nfilter_src > 0;
+    return s_filter_read != FILTER_READ_ALL || s_filter_star != FILTER_STAR_ALL || s_nfilter_src > 0 ||
+           s_nfilter_tags > 0 || s_filter_untagged;
+}
+int store_filter_tag_count(void) { return s_nfilter_tags; }
+int store_filter_tag(int i) { return i >= 0 && i < s_nfilter_tags ? s_filter_tags[i] : 0; }
+int store_filter_untagged(void) { return s_filter_untagged; }
+int store_filter_has_tag(int id)
+{
+    for (int i = 0; i < s_nfilter_tags; i++)
+        if (s_filter_tags[i] == id)
+            return 1;
+    return 0;
+}
+void store_set_filter_tags(const int *ids, int n, int untagged)
+{
+    s_nfilter_tags = 0;
+    for (int i = 0; ids && i < n && s_nfilter_tags < TAGS_MAX; i++)
+        if (ids[i] > 0 && !store_filter_has_tag(ids[i]))
+            s_filter_tags[s_nfilter_tags++] = ids[i];
+    s_filter_untagged = untagged ? 1 : 0;
 }
 int store_filter_star(void) { return s_filter_star; }
 void store_set_filter_star(int star)
@@ -313,6 +334,14 @@ int store_filter_prune(void)
         }
     }
     s_nfilter_src = j;
+    j = 0;
+    for (int i = 0; i < s_nfilter_tags; i++) {
+        if (tags_index(s_filter_tags[i]) >= 0)
+            s_filter_tags[j++] = s_filter_tags[i];
+        else
+            changed = 1;
+    }
+    s_nfilter_tags = j;
     return changed;
 }
 
@@ -329,6 +358,13 @@ int store_article_matches(int i)
         return 0;
     if (s_filter_star == FILTER_STAR_NOT && a->starred)
         return 0;
+    if (s_nfilter_tags > 0 || s_filter_untagged) {
+        int ok = s_filter_untagged && a->ntags == 0;
+        for (int k = 0; !ok && k < a->ntags; k++)
+            ok = store_filter_has_tag(a->tags[k]);
+        if (!ok)
+            return 0;
+    }
     return s_nfilter_src == 0 || store_filter_has_source(a->source_url);
 }
 
@@ -539,6 +575,13 @@ static void load_settings(void)
         }
         store_set_filter((int)jint(flt, "read"), urls, n);
         store_set_filter_star((int)jint(flt, "star"));
+        int tg[TAGS_MAX], nt = 0;
+        cJSON_ArrayForEach(fu, cJSON_GetObjectItemCaseSensitive(flt, "tags"))
+        {
+            if (cJSON_IsNumber(fu) && nt < TAGS_MAX)
+                tg[nt++] = (int)fu->valuedouble;
+        }
+        store_set_filter_tags(tg, nt, cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(flt, "untagged")));
     }
     const cJSON *kw;
     cJSON_ArrayForEach(kw, cJSON_GetObjectItemCaseSensitive(root, "keywords"))
@@ -604,6 +647,13 @@ int store_save_settings(void)
         cJSON *fs = cJSON_AddArrayToObject(flt, "sources");
         for (int i = 0; i < s_nfilter_src; i++)
             cJSON_AddItemToArray(fs, cJSON_CreateString(s_filter_src[i]));
+        if (s_nfilter_tags) {
+            cJSON *ft = cJSON_AddArrayToObject(flt, "tags");
+            for (int i = 0; i < s_nfilter_tags; i++)
+                cJSON_AddItemToArray(ft, cJSON_CreateNumber(s_filter_tags[i]));
+        }
+        if (s_filter_untagged)
+            cJSON_AddTrueToObject(flt, "untagged");
     }
     cJSON *kws = cJSON_AddArrayToObject(root, "keywords");
     for (int i = 0; i < s_nwords[KW_SUGGEST]; i++)
@@ -769,6 +819,7 @@ src_result store_add_source(const char *name, const char *url, const char *sync_
     s_sources[s_nsources].url = u;
     s_sources[s_nsources].sync_url = sync_url ? xstrdup(sync_url) : NULL;
     s_sources[s_nsources].disabled = 0;
+    s_sources[s_nsources].tag = 0;
     s_nsources++;
     return SRC_ADDED;
 }
@@ -987,9 +1038,13 @@ static void load_sources(void)
         const char *sync = jstr(it, "sync");
         if (!sync && cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(it, "imported")))
             sync = s_legacy_import; /* older versions: the one sources file */
-        if (store_add_source(jstr(it, "name"), jstr(it, "url"), sync) == SRC_ADDED &&
-            cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(it, "disabled")))
-            s_sources[s_nsources - 1].disabled = 1;
+        if (store_add_source(jstr(it, "name"), jstr(it, "url"), sync) == SRC_ADDED) {
+            if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(it, "disabled")))
+                s_sources[s_nsources - 1].disabled = 1;
+            int tag = (int)jint(it, "tag");
+            if (tag > 0 && tags_index(tag) >= 0)
+                s_sources[s_nsources - 1].tag = tag;
+        }
     }
     cJSON_Delete(root);
 }
@@ -1028,6 +1083,8 @@ int store_save_sources(void)
             cJSON_AddStringToObject(o, "sync", s_sources[i].sync_url);
         if (s_sources[i].disabled)
             cJSON_AddTrueToObject(o, "disabled");
+        if (s_sources[i].tag)
+            cJSON_AddNumberToObject(o, "tag", s_sources[i].tag);
         cJSON_AddItemToArray(arr, o);
     }
     int rc = save_json("sources.json", root);
@@ -1241,6 +1298,9 @@ static int push_article(const article_t *a)
     d->pos = a->pos;
     d->progress = a->progress;
     d->last_read = a->last_read;
+    for (int k = 0; k < a->ntags && d->ntags < ARTICLE_TAGS_MAX; k++)
+        if (a->tags[k] > 0)
+            d->tags[d->ntags++] = a->tags[k];
     return 0;
 }
 
@@ -1251,6 +1311,12 @@ int store_add_article(const article_t *a, const char *body)
     if (push_article(a))
         return -1;
     s_articles[s_narticles - 1].words = body ? count_words(body) : 0;
+    {
+        /* New articles get their source's tag. */
+        int si = find_source(a->source_url);
+        if (si >= 0 && s_sources[si].tag && tags_index(s_sources[si].tag) >= 0)
+            store_article_set_tag(s_narticles - 1, s_sources[si].tag, 1);
+    }
     if (body) {
         char path[1024];
         body_path(path, sizeof(path), a->id);
@@ -1445,6 +1511,12 @@ static void load_index(void)
         if (a.progress < 0 || a.progress > 100)
             a.progress = 0;
         a.last_read = jint(it, "last_read");
+        const cJSON *tg;
+        cJSON_ArrayForEach(tg, cJSON_GetObjectItemCaseSensitive(it, "tags"))
+        {
+            if (cJSON_IsNumber(tg) && a.ntags < ARTICLE_TAGS_MAX && tags_index((int)tg->valuedouble) >= 0)
+                a.tags[a.ntags++] = (int)tg->valuedouble;
+        }
         if (!a.source_url)
             continue;
         push_article(&a);
@@ -1486,6 +1558,11 @@ int store_save_index(void)
             cJSON_AddNumberToObject(o, "progress", a->progress);
         if (a->last_read > 0)
             cJSON_AddNumberToObject(o, "last_read", (double)a->last_read);
+        if (a->ntags) {
+            cJSON *tg = cJSON_AddArrayToObject(o, "tags");
+            for (int k = 0; k < a->ntags; k++)
+                cJSON_AddItemToArray(tg, cJSON_CreateNumber(a->tags[k]));
+        }
         cJSON_AddItemToArray(arr, o);
     }
     int rc = save_json("articles/index.json", root);
@@ -1629,6 +1706,7 @@ int store_init(const char *dir)
     store_path(path, sizeof(path), "images");
     if (mkdir_p(path))
         return -1;
+    tags_load(); /* first: settings, sources and articles refer to tags */
     load_settings();
     load_sources();
     if (s_legacy_import) {
@@ -1689,6 +1767,81 @@ void store_shutdown(void)
     prefs_defaults();
     notes_clear();
     stats_clear();
+    tags_clear();
+    s_nfilter_tags = s_filter_untagged = 0;
+}
+
+/* ------------------------------------------------------------------ tags */
+
+int store_article_has_tag(int i, int tag)
+{
+    if (i < 0 || i >= s_narticles)
+        return 0;
+    for (int k = 0; k < s_articles[i].ntags; k++)
+        if (s_articles[i].tags[k] == tag)
+            return 1;
+    return 0;
+}
+
+int store_article_set_tag(int i, int tag, int on)
+{
+    if (i < 0 || i >= s_narticles || tag <= 0)
+        return 0;
+    article_t *a = &s_articles[i];
+    for (int k = 0; k < a->ntags; k++) {
+        if (a->tags[k] != tag)
+            continue;
+        if (on)
+            return 0;
+        memmove(&a->tags[k], &a->tags[k + 1], sizeof(int) * (size_t)(a->ntags - k - 1));
+        a->ntags--;
+        return 1;
+    }
+    if (!on || a->ntags >= ARTICLE_TAGS_MAX)
+        return 0;
+    a->tags[a->ntags++] = tag;
+    return 1;
+}
+
+int store_tag_article_count(int tag)
+{
+    int n = 0;
+    for (int i = 0; i < s_narticles; i++)
+        n += store_article_has_tag(i, tag);
+    return n;
+}
+
+void store_set_source_tag(int i, int tag)
+{
+    if (i >= 0 && i < s_nsources)
+        s_sources[i].tag = tag > 0 && tags_index(tag) >= 0 ? tag : 0;
+}
+
+int store_tag_source_count(int tag)
+{
+    int n = 0;
+    for (int i = 0; i < s_nsources; i++)
+        n += s_sources[i].tag == tag;
+    return n;
+}
+
+int store_tag_source_articles(const char *url, int tag)
+{
+    int n = 0;
+    for (int i = 0; url && i < s_narticles; i++)
+        if (!strcmp(s_articles[i].source_url, url))
+            n += store_article_set_tag(i, tag, 1);
+    return n;
+}
+
+void store_untag_all(int tag)
+{
+    for (int i = 0; i < s_narticles; i++)
+        store_article_set_tag(i, tag, 0);
+    for (int i = 0; i < s_nsources; i++)
+        if (s_sources[i].tag == tag)
+            s_sources[i].tag = 0;
+    store_filter_prune();
 }
 
 const char *store_dir(void) { return data_dir; }

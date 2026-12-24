@@ -7,6 +7,7 @@
 #include "prefs.h"
 #include "stats.h"
 #include "store.h"
+#include "tags.h"
 #include "util.h"
 
 #include <stdio.h>
@@ -265,6 +266,96 @@ static char *tmpdir(void)
     return mkdtemp(d) ? d : NULL;
 }
 
+static void test_tags(const char *dir)
+{
+    CHECK(store_init(dir) == 0);
+    CHECK(tags_count() == 0);
+    int football = 0, news = 0, x = 0;
+    CHECK(tags_add("  Football ", TAG_GREEN, &football) == TAG_OK && football == 1);
+    CHECK(tags_add("football", TAG_RED, &x) == TAG_DUPLICATE);
+    CHECK(tags_add("   ", TAG_RED, &x) == TAG_EMPTY);
+    CHECK(tags_add("\xD8\xA3\xD8\xAE\xD8\xA8\xD8\xA7\xD8\xB1", TAG_BLUE, &news) == TAG_OK); /* أخبار */
+    CHECK(tags_add("\xD8\xA7\xD8\xAE\xD8\xA8\xD8\xA7\xD8\xB1", TAG_BLUE, &x) == TAG_DUPLICATE); /* اخبار */
+    CHECK_STR(tags_by_id(football)->name, "Football");
+    CHECK(tags_rename(football, "Sport") == TAG_OK && !strcmp(tags_by_id(football)->name, "Sport"));
+    CHECK(tags_rename(football, "\xD8\xA7\xD8\xAE\xD8\xA8\xD8\xA7\xD8\xB1") == TAG_DUPLICATE);
+    CHECK(tags_set_color(news, TAG_TEAL) == TAG_OK);
+    char longname[200];
+    memset(longname, 'a', 60);
+    longname[60] = 0;
+    int lid = 0;
+    CHECK(tags_add(longname, TAG_GRAY, &lid) == TAG_OK && strlen(tags_by_id(lid)->name) == TAG_NAME_MAX);
+    tags_delete(lid);
+    for (int i = tags_count(); i < TAGS_MAX; i++) {
+        char nm[16];
+        snprintf(nm, sizeof(nm), "t%d", i);
+        CHECK(tags_add(nm, TAG_GRAY, &x) == TAG_OK);
+    }
+    CHECK(tags_add("one more", TAG_GRAY, &x) == TAG_TOO_MANY);
+    while (tags_count() > 2) /* keep Sport and news */
+        for (int i = 0; i < tags_count(); i++)
+            if (tags_get(i)->id != football && tags_get(i)->id != news) {
+                tags_delete(tags_get(i)->id);
+                break;
+            }
+    CHECK(tag_color_from_key("teal") == TAG_TEAL && tag_color_from_key("nope") == TAG_GRAY);
+
+    /* Articles and sources. */
+    const char *src = "https://t.example/rss", *src2 = "https://u.example/rss";
+    store_add_source("T", src, NULL);
+    store_add_source("U", src2, NULL);
+    article_t a = mk("tagged-1", src, 1000), b = mk("tagged-2", src, 2000), c = mk("other", src2, 3000);
+    CHECK(store_add_article(&a, "x") == 0 && store_add_article(&b, "y") == 0);
+    int ia = store_find_article(a.id);
+    CHECK(store_article_set_tag(ia, football, 1) == 1);
+    CHECK(store_article_set_tag(ia, football, 1) == 0); /* already */
+    CHECK(store_article_set_tag(ia, news, 1) == 1 && store_article(ia)->ntags == 2);
+    CHECK(store_tag_article_count(football) == 1);
+    /* A source's tag: new articles get it; existing ones only when asked. */
+    store_set_source_tag(1, news);
+    CHECK(store_add_article(&c, "z") == 0);
+    CHECK(store_article_has_tag(store_find_article(c.id), news));
+    CHECK(!store_article_has_tag(store_find_article(b.id), news));
+    CHECK(store_tag_source_articles(src, news) == 1); /* b; a had it */
+    CHECK(store_article_has_tag(store_find_article(b.id), news));
+    store_set_source_tag(0, 999); /* no such tag */
+    CHECK(store_source(0)->tag == 0);
+    /* Filters: any of, No tag, with the other filters. */
+    int ib = store_find_article(b.id), ic = store_find_article(c.id);
+    store_article_set_tag(ib, news, 0);
+    int ft[1] = {football};
+    store_set_filter_tags(ft, 1, 0);
+    CHECK(store_filter_active() && store_article_matches(store_find_article(a.id)) && !store_article_matches(ic));
+    store_set_filter_tags(ft, 1, 1);
+    CHECK(store_article_matches(ib) && !store_article_matches(ic));
+    store_set_filter(FILTER_READ_UNREAD, NULL, 0);
+    store_set_read(store_find_article(a.id), 1);
+    CHECK(!store_article_matches(store_find_article(a.id)));
+    store_set_filter(FILTER_READ_ALL, NULL, 0);
+    CHECK(tags_save() == 0 && store_save_index() == 0 && store_save_sources() == 0 && store_save_settings() == 0);
+    store_shutdown();
+
+    /* Everything comes back. */
+    CHECK(store_init(dir) == 0);
+    CHECK(tags_count() == 2 && tags_by_id(news) && tags_by_id(news)->color == TAG_TEAL);
+    CHECK(store_article_has_tag(store_find_article(a.id), football));
+    CHECK(store_source(1)->tag == news);
+    CHECK(store_filter_has_tag(football) && store_filter_untagged());
+    /* Deleting a tag takes it off everything; its id isn't reused. */
+    tags_delete(football);
+    CHECK(!store_article_has_tag(store_find_article(a.id), football) && store_tag_article_count(football) == 0);
+    CHECK(!store_filter_has_tag(football) && store_filter_untagged());
+    tags_delete(news);
+    CHECK(store_source(1)->tag == 0);
+    CHECK(tags_add("Fresh", TAG_RED, &x) == TAG_OK && x > news);
+    tags_save();
+    store_save_index();
+    store_shutdown();
+    CHECK(store_init(dir) == 0);
+    CHECK(tags_count() == 1 && store_article(0)->ntags == 0);
+    store_shutdown();
+}
+
 int main(void)
 {
     setenv("TZ", "UTC", 1);
@@ -283,5 +374,6 @@ int main(void)
     RUN(test_prefs);
     RUN(test_notes);
     RUN(test_stats);
+    RUN(test_tags);
     CHECK_DONE();
 }

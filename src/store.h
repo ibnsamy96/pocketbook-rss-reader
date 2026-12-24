@@ -26,6 +26,7 @@ typedef struct {
     char *url;
     char *sync_url; /* the sources file it came from, NULL if added by the user */
     int disabled;   /* not checked by Check feeds; its articles stay */
+    int tag;        /* tag id given to its new articles, 0: none */
 } source_t;
 
 /* A sources file the user syncs with (only when they tap its Sync). */
@@ -34,6 +35,8 @@ typedef struct {
     int64_t last_sync; /* 0: never synced */
     int count;         /* sources in the file at the last sync */
 } sync_file_t;
+
+#define ARTICLE_TAGS_MAX 8
 
 typedef struct {
     char id[17];
@@ -53,6 +56,8 @@ typedef struct {
     int pos;         /* char offset of the first text on the page the user left */
     int progress;    /* 0-100: the furthest point reached */
     int64_t last_read; /* last time it was open, 0 never */
+    int ntags;
+    int tags[ARTICLE_TAGS_MAX]; /* tag ids (tags.h) */
 } article_t;
 
 typedef enum { SRC_ADDED = 0, SRC_DUPLICATE, SRC_INVALID } src_result;
@@ -170,6 +175,13 @@ void store_set_filter(int read, const char *const *urls, int n);
 /* Drops sources that have neither a source entry nor articles any more;
  * returns 1 if the filters changed. */
 int store_filter_prune(void);
+/* Tag filter: articles with any of these tags (and/or, with untagged, no
+ * tag at all). n = 0 and !untagged: every article. */
+int store_filter_tag_count(void);
+int store_filter_tag(int i);
+int store_filter_has_tag(int id);
+int store_filter_untagged(void);
+void store_set_filter_tags(const int *ids, int n, int untagged);
 /* Whether article i passes the filters. */
 int store_article_matches(int i);
 
@@ -237,5 +249,19 @@ void store_image_path(char *buf, size_t n, const char *id, const char *suffix);
 /* A downloaded picture: k < 0 for the article's main picture, else picture k
  * in the text. The extension follows store_library_visible. */
 void store_picture_path(char *buf, size_t n, const char *id, int k);
+
+/* ---- tags (the tags themselves are in tags.h) */
+int store_article_has_tag(int i, int tag);
+/* Adds (on) or removes a tag. Returns 1 if the article changed (0 also when
+ * it already has ARTICLE_TAGS_MAX tags). Call store_save_index after. */
+int store_article_set_tag(int i, int tag, int on);
+int store_tag_article_count(int tag);
+/* The tag new articles of source i get (0: none). Call store_save_sources. */
+void store_set_source_tag(int i, int tag);
+int store_tag_source_count(int tag);
+/* Tags the source's downloaded articles; returns how many changed. */
+int store_tag_source_articles(const char *url, int tag);
+/* Takes a deleted tag off every article, source and the filters (tags.c). */
+void store_untag_all(int tag);
 
 #endif
