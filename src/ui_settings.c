@@ -323,6 +323,7 @@ static void action(action_t a, int param)
     case ACT_LIBRARY_TOGGLE:
         store_set_library_visible(!store_library_visible());
         store_save_settings();
+        platform_library_scan();
         ui_refresh_screen(0);
         break;
     default:

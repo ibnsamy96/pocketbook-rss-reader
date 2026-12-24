@@ -139,6 +139,14 @@ void platform_timer(int ms, void (*cb)(void))
 
 int platform_open_file(const char *path) { return OpenBook(path, "", 0) >= 0 ? 0 : -1; }
 
+int platform_library_scan(void)
+{
+    /* The reader's file scanner listens for this; the app itself doesn't get it. */
+    int rc = SendEventTo(OTHERTASKS, EVT_STARTSCAN, 0, 0);
+    fprintf(stderr, "rssreader: library scan requested, rc %d\n", rc);
+    return rc < 0 ? -1 : 0;
+}
+
 void platform_exit(void) { CloseApp(); }
 
 /* The firmware's dark (inverted) screen setting, where it has one. Keys seen

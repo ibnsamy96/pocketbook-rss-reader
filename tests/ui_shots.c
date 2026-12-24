@@ -59,6 +59,8 @@ void platform_timer(int ms, void (*cb)(void))
 static const char *storage_root = ".";
 const char *platform_storage_root(void) { return storage_root; }
 int platform_open_file(const char *path) { (void)path; return 0; }
+static int library_scans;
+int platform_library_scan(void) { library_scans++; return 0; }
 void platform_exit(void) { exit_requested = 1; }
 static int device_dark;
 int platform_device_dark(void) { return device_dark; }
@@ -412,7 +414,10 @@ static void run(lang_t lang)
         screen_export.action(ACT_PDF_THEME, t);
         snprintf(name, sizeof(name), "export_t%d", t);
         shot(name);
+        int scans = library_scans;
         screen_export.action(ACT_PDF_EXPORT, 0);
+        if (library_scans != scans + 1)
+            fprintf(stderr, "library-scan-check: FAIL export did not ask for a library scan\n");
         if (t == 0)
             shot("export_saved");
         ui_key(UIK_BACK); /* closes the message */
@@ -658,6 +663,14 @@ static void run(lang_t lang)
     ui_go_back();
     screen_settings.action(ACT_SECTION, SEC_LIBRARY);
     shot("settings_library");
+    {
+        /* Turning the Library option on and back off asks for a scan each time. */
+        int scans = library_scans, was = store_library_visible();
+        screen_section.action(ACT_LIBRARY_TOGGLE, 0);
+        screen_section.action(ACT_LIBRARY_TOGGLE, 0);
+        if (library_scans != scans + 2 || store_library_visible() != was)
+            fprintf(stderr, "library-scan-check: FAIL toggle asked for %d scans\n", library_scans - scans);
+    }
     ui_go_back();
     screen_settings.action(ACT_SECTION, SEC_ABOUT);
     shot("settings_about");

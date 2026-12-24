@@ -81,6 +81,10 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
   Library doesn't list them. With **Show downloaded articles in the Library** on, they are
   `.txt` and `.jpg` instead. `store_apply_library_visibility` renames the files at start
   and when the setting changes; all paths come from `body_path` and `store_picture_path`.
+- After the Library setting changes and after a PDF export, `platform_library_scan` asks
+  the reader to rescan its files: `SendEventTo(OTHERTASKS, EVT_STARTSCAN, 0, 0)`, the
+  same request the Pergamo OPDS app sends. The result is logged in `run.log` ("library
+  scan requested, rc N"); the notes still tell how to rescan by hand if it does nothing.
 - Article ids are the first 16 hex characters of FNV-1a 64 over
   `source_url|guid` (or the link, or the title).
 - After every download, `store_prune` keeps the newest 50 articles per source and deletes

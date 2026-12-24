@@ -26,6 +26,10 @@ void platform_timer(int ms, void (*cb)(void));
 /* Opens a document (a PDF) in the reader's own viewer. Returns 0 if started. */
 int platform_open_file(const char *path);
 
+/* Asks the reader to rescan its files so the Library shows files the app
+ * added, renamed or removed. Returns 0 if the request was sent. */
+int platform_library_scan(void);
+
 /* Leaves the app. */
 void platform_exit(void);
 /* 1 if the reader's own settings ask for a dark (inverted) screen; 0 when

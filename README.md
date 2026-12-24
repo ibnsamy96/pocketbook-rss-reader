@@ -382,8 +382,9 @@ without Wi-Fi.
 **Share → Export PDF** saves the article as a PDF file in the **`Articles`** folder of
 the reader's main folder (`/mnt/ext1/Articles`). Files are named `<date> <title>.pdf`,
 and an existing file is never overwritten. When the export is done, tap **Open** to read
-the PDF straight away. The reader's Library may only list the new file after the reader
-restarts, or after you connect it to a computer and unplug it. You can also copy the file
+the PDF straight away. The app also asks the reader to update its Library, which can take
+a few seconds. If the file still isn't listed, restart the reader, or connect it to a
+computer and unplug it. You can also copy the file
 to a computer over USB.
 
 - **Template**:
@@ -507,8 +508,9 @@ Settings is a list of sections:
   - **Tags**: the Tags page (see Tags above).
 - **Device Library**: downloaded articles stay inside the app and don't appear in the
   reader's Library. Turn on **Show downloaded articles in the Library** to list them
-  there too. The Library changes after the reader rescans its files: restart it, or
-  connect it to a computer and unplug it. Exported PDFs always appear in the Library.
+  there too. When you change this, the app asks the reader to update its Library. If
+  nothing changes after a few seconds, restart the reader, or connect it to a computer
+  and unplug it. Exported PDFs always appear in the Library.
 - **About & help**: the app's version, **Check for updates**, and **How to use** (the
   guide).
 

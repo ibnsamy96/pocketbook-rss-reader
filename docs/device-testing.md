@@ -129,6 +129,11 @@
 42. **Color reader** (if one is available): the tag swatches are in color, everywhere
     (Tags page, editor, chips, filters). `run.log` shows "depth" more than 8. On the 632
     it shows depth 8 and the swatches are gray patterns.
+43. **Library scan without a restart**: export a PDF, close the message, press Home and
+    open the Library: within a few seconds the PDF is in `Articles`. Then in the app turn
+    **Show downloaded articles in the Library** on: the articles appear in the Library
+    without a restart; turn it off: they go away. `run.log` shows "library scan
+    requested, rc 0" (a negative rc means the request couldn't be sent).
 
 ## Debugging
 

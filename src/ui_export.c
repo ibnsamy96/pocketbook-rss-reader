@@ -173,6 +173,7 @@ static void do_export(void)
         ui_message(tr(S_PDF_FAILED));
         return;
     }
+    platform_library_scan();
     const char *name = strrchr(saved_path, '/');
     char msg[2048];
     snprintf(msg, sizeof(msg), tr(S_PDF_SAVED), name ? name + 1 : saved_path);
