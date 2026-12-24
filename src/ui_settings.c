@@ -3,6 +3,7 @@
 #include "icons.h"
 #include "platform.h"
 #include "prefs.h"
+#include "stats.h"
 #include "store.h"
 #include "ui_internal.h"
 #include "update.h"
@@ -11,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 static settings_section_t section;
 
@@ -52,6 +54,16 @@ static void draw_hub(void)
     snprintf(sum, sizeof(sum), tr(S_SUM_READING), settings_font_name(), prefs_reading()->body);
     draw_nav_row(y, rh, ICON_TEXT, tr(S_READING), sum, ACT_GOTO, SCR_READING);
     y += rh;
+    {
+        stats_summary_t st;
+        char today[48];
+        stats_compute(&st, time(NULL));
+        int m = (int)((st.today_sec + 30) / 60);
+        format_minutes(m, today, sizeof(today));
+        snprintf(sum, sizeof(sum), tr(S_SUM_STATS), today, st.streak);
+        draw_nav_row(y, rh, ICON_CHART, tr(S_STATISTICS), sum, ACT_STATS, 0);
+        y += rh;
+    }
     snprintf(sum, sizeof(sum), tr(S_SUM_SOURCES), store_source_count(), store_words_count(KW_SUGGEST),
              store_words_count(KW_EXCLUDE));
     draw_nav_row(y, rh, ICON_RSS, tr(S_SOURCES_WORDS), sum, ACT_SECTION, SEC_SOURCES);
@@ -267,6 +279,9 @@ static void action(action_t a, int param)
         break;
     case ACT_GOTO:
         ui_goto((screen_id)param);
+        break;
+    case ACT_STATS:
+        stats_open();
         break;
     case ACT_EXCLUDED:
         keywords_open(KW_EXCLUDE);

@@ -11,6 +11,7 @@
 #include "net.h"
 #include "platform.h"
 #include "prefs.h"
+#include "stats.h"
 #include "store.h"
 #include "sync.h"
 #include "text.h"
@@ -19,6 +20,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 /* ---- platform hooks */
@@ -181,6 +183,43 @@ static void stage_headlines(lang_t lang)
         x->suggested = !x->excluded && store_title_suggested(x->title);
         x->picked = x->suggested && store_suggest_mode() == SUGGEST_TICK;
     }
+}
+
+/* A month of reading, made up from the saved articles: most days, at a few
+ * hours, some articles finished, a few downloads a week. */
+static void stage_stats(void)
+{
+    time_t now = time(NULL);
+    int n = store_article_count();
+    if (!n)
+        return;
+    for (int d = 40; d >= 0; d--) {
+        if (d % 5 == 4 || (d > 20 && d % 3 == 0))
+            continue; /* days without reading */
+        time_t day = now - (time_t)d * 86400;
+        struct tm tm;
+        localtime_r(&day, &tm);
+        static const int hours[] = {7, 13, 21, 22};
+        int sessions = 1 + (d * 7 + 3) % 3;
+        for (int k = 0; k < sessions; k++) {
+            tm.tm_hour = hours[(d + k) % 4];
+            tm.tm_min = 10;
+            time_t t = mktime(&tm);
+            if (t > now)
+                t = now - 60;
+            const article_t *a = store_article((d * 3 + k) % n);
+            stats_opened(a->id, a->source_url, t);
+            int views = 2 + (d + k) % 6;
+            for (int v = 0; v < views; v++)
+                stats_page_view(a->id, a->source_url, 90 + (d * 37 + v * 53) % 200, t + v * 120);
+            if ((d + k) % 3 != 1)
+                stats_finished(a->id, a->source_url, 300 + (d * 97 + k * 41) % 1400, t + views * 120);
+        }
+        if (d % 3 == 0)
+            stats_downloaded(4 + d % 7, d % 2 + 1, day);
+    }
+    stats_deleted(23);
+    stats_save();
 }
 
 /* Check feeds, step 1 as staged lines; then the headlines page. */
@@ -582,6 +621,28 @@ static void run(lang_t lang)
         fprintf(stderr, "keywords-check: FAIL excluded list\n");
     shot("excluded");
     ui_go_back();
+    ui_go_back();
+
+    /* Statistics: from Settings, every tab; from the home header. */
+    stage_stats();
+    ui_open_screen(SCR_SETTINGS);
+    shot("settings_hub");
+    screen_settings.action(ACT_STATS, 0);
+    if (ui_current() != SCR_STATS)
+        fprintf(stderr, "stats-check: FAIL Settings did not open the statistics\n");
+    shot("stats_overview");
+    screen_stats.action(ACT_STATS_TAB, 1);
+    shot("stats_time");
+    screen_stats.action(ACT_STATS_TAB, 2);
+    shot("stats_sources");
+    screen_stats.action(ACT_STATS_TAB, 3);
+    shot("stats_habits");
+    ui_go_back();
+    ui_go_back();
+    ui_open_screen(SCR_LIST);
+    screen_list.action(ACT_STATS, 0);
+    if (ui_current() != SCR_STATS)
+        fprintf(stderr, "stats-check: FAIL the home header did not open the statistics\n");
     ui_go_back();
 
     /* The other sections, Appearance and Reading. */

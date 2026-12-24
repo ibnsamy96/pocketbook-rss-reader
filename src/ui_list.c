@@ -118,10 +118,11 @@ void list_draw_header(void)
         snprintf(count, sizeof(count), tr(S_ARTICLES_FILTERED), nview, total);
     else if (total)
         snprintf(count, sizeof(count), tr(S_ARTICLES_COUNT), total);
-    header_btn_t b[3] = {{ICON_SEARCH, NULL, ACT_SEARCH, 0},
+    header_btn_t b[4] = {{ICON_SEARCH, NULL, ACT_SEARCH, 0},
                          {store_filter_active() ? ICON_FILTER_ON : ICON_FILTER, NULL, ACT_FILTERS, 0},
+                         {ICON_CHART, NULL, ACT_STATS, 0},
                          {ICON_CROSS, NULL, ACT_FILTER_CLEAR, 0}};
-    draw_header_buttons(tr(S_APP_TITLE), 0, count, b, store_filter_active() ? 3 : 2);
+    draw_header_buttons(tr(S_APP_TITLE), 0, count, b, store_filter_active() ? 4 : 3);
 }
 
 static void enter(void)
@@ -322,6 +323,9 @@ static void action(action_t a, int param)
         break;
     case ACT_SEARCH:
         search_start();
+        break;
+    case ACT_STATS:
+        stats_open();
         break;
     case ACT_FILTERS:
         filters_open();

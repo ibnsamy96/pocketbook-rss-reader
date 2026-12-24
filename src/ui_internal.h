@@ -30,6 +30,7 @@ typedef enum {
     SCR_SECTION,   /* a simple Settings section: language, sources, library, about */
     SCR_DISPLAY,   /* Settings > Appearance: colors and reading modes */
     SCR_READING,   /* Settings > Reading: font, sizes, spacing, preview */
+    SCR_STATS,     /* Statistics: overview, time, sources, habits */
     SCR_COUNT
 } screen_id;
 
@@ -79,6 +80,8 @@ typedef enum {
     ACT_SECTION,      /* param: settings_section_t */
     ACT_GOTO,         /* param: screen_id */
     ACT_HL_EXCLUDED,  /* headlines: show or hide the excluded ones */
+    ACT_STATS,        /* opens the statistics */
+    ACT_STATS_TAB,    /* param: tab */
     ACT_EXCLUDED,     /* opens the excluded words */
     ACT_THEME,        /* param: theme_mode_t */
     ACT_CUSTOM_BG,    /* param: color index */
@@ -255,7 +258,8 @@ const char *settings_mode_name(int reading_mode);
 const char *settings_font_name(void);
 /* Opens the suggested (KW_SUGGEST) or excluded (KW_EXCLUDE) words page. */
 void keywords_open(int kind);
-extern const screen_t screen_section, screen_display, screen_reading;
+extern const screen_t screen_section, screen_display, screen_reading, screen_stats;
+void stats_open(void);
 extern const screen_t screen_list, screen_article, screen_sources, screen_settings, screen_edit, screen_add_sources,
     screen_files, screen_fonts, screen_font_help, screen_search, screen_share, screen_export, screen_report, screen_keywords, screen_headlines;
 /* A QR code of text, centred, with its top at y; returns its side, or -1. */
