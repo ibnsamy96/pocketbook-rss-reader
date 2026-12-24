@@ -54,15 +54,21 @@ The Claude Code skill `.claude/skills/release` describes the same steps for an a
 | `update.json` | the manifest read by the app |
 | `rssreader-app.bin`, `rssreader-debug-app.bin` | `applications/rssreader.app`, `applications/rssreader-debug.app` |
 | `cacert.pem`, `sources-sample.json` | `applications/rssreader/<name>` |
-| `IBMPlexSansArabic-*.ttf`, `OFL.txt` | `applications/rssreader/fonts/<name>` |
+| `NOTICES` | `applications/rssreader/NOTICES` |
 
 `update.json`:
 
 ```json
 {"version": "1.2.0", "notes": "- …",
  "files": [{"asset": "rssreader-app.bin", "path": "rssreader.app", "size": 1346966,
-            "sha256": "…"}, …]}
+            "sha256": "…"}, …],
+ "remove": ["rssreader/LICENSE.txt", "rssreader/fonts/OFL.txt", "rssreader/fonts/", …]}
 ```
+
+`remove` comes from `packaging/removed-files.txt`: files older versions installed
+that the app no longer ships. When a file stops being shipped, add its path there.
+A trailing `/` removes a folder only when it is empty. The manifest script refuses
+an entry that is also a shipped file.
 
 Asset names must be unique, because GitHub release assets have no folders. The
 manifest script stops if two files in `dist/` would get the same name. GitHub
@@ -88,11 +94,12 @@ The script copies the files under their asset names into `build-release/assets/`
    `<path>.new`, and checks the size and SHA-256.
 3. **Only when all files are good**, it renames each `.new` file over the installed
    one. `rssreader.app` goes last, and `.app` files get mode 0755. Then it runs `sync()`.
-4. On any failure the `.new` files are deleted. The installed app is unchanged.
-5. The screen shows a progress bar for each phase: downloading (megabytes, redrawn
+4. Then it deletes the `remove` paths (a missing one is fine).
+5. On any failure the `.new` files are deleted. The installed app is unchanged.
+6. The screen shows a progress bar for each phase: downloading (megabytes, redrawn
    every 2%, from `net_set_progress`) and installing (one step per file, then the
-   sync), with a note not to close the app.
-6. The app says it will close, and closes after 8 seconds or on OK; the user opens it
+   deleting the old files and the sync), with a note not to close the app.
+7. The app says it will close, and closes after 8 seconds or on OK; the user opens it
    again. The running process keeps
    the old binary until it exits, which is normal on Linux.
 
@@ -101,7 +108,13 @@ The script copies the files under their asset names into `build-release/assets/`
   with no `..`, and may only be `rssreader.app`, `rssreader-debug.app` or files
   inside `rssreader/`.
 - User data (`settings.json`, `sources.json`, articles, images, `run.log`) is never
-  in the manifest, so an update never touches it.
+  in the manifest, so an update never touches it. `update_remove_path_ok` also
+  refuses to delete `settings.json`, `sources.json`, `deleted.json`, `articles/` and
+  `images/`.
+- **Every start** the app deletes the same list itself (`update_remove_obsolete`,
+  built from `removed-files.txt` by CMake). An update is installed by the *old* app,
+  whose updater may not know `remove`, and a zip copied over an old install has no
+  manifest at all.
 
 **The repository must be public.** Release files of a private repository need a
 login, so the app would get a 404 and report "Could not reach the update server".

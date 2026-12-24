@@ -1,0 +1,11 @@
+# Files that older versions installed and this one no longer ships, relative
+# to the applications folder. The updater deletes them (update.json "remove"),
+# and the app deletes them on every start, which also covers updates done by
+# older updaters and installs from the zip. A trailing "/" removes the folder
+# when it is empty. Only paths inside rssreader/ (or the two .app files).
+rssreader/log.txt
+rssreader/LICENSE.txt
+rssreader/fonts/IBMPlexSansArabic-Regular.ttf
+rssreader/fonts/IBMPlexSansArabic-Bold.ttf
+rssreader/fonts/OFL.txt
+rssreader/fonts/

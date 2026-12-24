@@ -11,6 +11,7 @@
 #include "store.h"
 #include "text.h"
 #include "ui.h"
+#include "update.h"
 #include "version.h"
 
 #include <inkview.h>
@@ -291,10 +292,18 @@ int main(int argc, char **argv)
     }
     /* Keep a log of the last run next to the data (helps debugging on the device).
      * It is run.log, not .txt, so the reader's library doesn't list it as a book;
-     * rssreader-debug.app copies it into its .txt report. Up to 1.2.0 it was log.txt. */
+     * rssreader-debug.app copies it into its .txt report. */
     char log_path[1100];
-    snprintf(log_path, sizeof(log_path), "%s/log.txt", data_dir);
-    remove(log_path);
+    /* Delete what older versions installed and this one no longer ships
+     * (packaging/removed-files.txt): an update done by an older updater, or
+     * a zip copied over an old install, leaves those files behind. */
+    char apps_dir[1100];
+    snprintf(apps_dir, sizeof(apps_dir), "%s", data_dir);
+    char *slash = strrchr(apps_dir, '/');
+    if (slash && slash != apps_dir) {
+        *slash = 0;
+        update_remove_obsolete(apps_dir);
+    }
     snprintf(log_path, sizeof(log_path), "%s/run.log", data_dir);
     if (freopen(log_path, "w", stderr))
         setvbuf(stderr, NULL, _IOLBF, 0);

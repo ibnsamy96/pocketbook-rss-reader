@@ -23,6 +23,8 @@ typedef struct {
     char *notes;
     update_file_t *files;
     int nfiles;
+    char **remove; /* paths to delete after installing ("remove" in update.json) */
+    int nremove;
 } update_info_t;
 
 typedef enum {
@@ -40,6 +42,18 @@ int version_valid(const char *v);
 /* 1 if path may be written by an update: relative, no "..", and one of
  * rssreader.app, rssreader-debug.app or something inside rssreader/. */
 int update_path_ok(const char *path);
+
+/* 1 if path may be deleted by an update: as update_path_ok, or a folder
+ * inside rssreader/ written with a trailing "/" (removed when empty). The
+ * user's data (settings, sources, articles, images) is refused. */
+int update_remove_path_ok(const char *path);
+
+/* Deletes paths (relative to apps_dir, checked with update_remove_path_ok)
+ * in order; a missing one is fine. Returns how many were deleted. */
+int update_remove_paths(const char *apps_dir, const char *const *paths, int n);
+/* Deletes the files older versions installed and this one no longer ships
+ * (packaging/removed-files.txt). Run on every start. */
+int update_remove_obsolete(const char *apps_dir);
 
 /* Parses update.json. Returns 0, or -1 if it is malformed or unsafe. */
 int update_parse(const char *json, size_t len, update_info_t *out);
@@ -63,7 +77,7 @@ typedef void (*update_progress_fn)(update_phase_t phase, long done, long total, 
 /* Installs u into apps_dir (the folder that holds rssreader.app). progress,
  * when not NULL, is called during downloads (often: throttle drawing) and
  * once per install step. The install phase starts only after every file
- * was downloaded and checked. */
+ * was downloaded and checked; its last steps delete u->remove. */
 update_result_t update_install(const update_info_t *u, const char *apps_dir, update_progress_fn progress, void *ud);
 
 #endif

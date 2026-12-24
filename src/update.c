@@ -6,6 +6,8 @@
 #include "util.h"
 #include "version.h"
 
+#include "obsolete_files.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -77,6 +79,53 @@ int update_path_ok(const char *p)
     return !strncmp(p, "rssreader/", 10) && p[10] && p[strlen(p) - 1] != '/';
 }
 
+int update_remove_path_ok(const char *p)
+{
+    if (!p || !*p)
+        return 0;
+    size_t n = strlen(p);
+    char tmp[256];
+    if (n >= sizeof(tmp))
+        return 0;
+    memcpy(tmp, p, n + 1);
+    if (tmp[n - 1] == '/') /* a folder: check its name as a path */
+        tmp[n - 1] = 0;
+    if (!update_path_ok(tmp))
+        return 0;
+    static const char *const keep[] = {"rssreader/settings.json", "rssreader/sources.json", "rssreader/articles",
+                                       "rssreader/images", "rssreader/deleted.json"};
+    for (size_t i = 0; i < sizeof(keep) / sizeof(keep[0]); i++) {
+        size_t k = strlen(keep[i]);
+        if (!strncmp(tmp, keep[i], k) && (tmp[k] == 0 || tmp[k] == '/'))
+            return 0;
+    }
+    return 1;
+}
+
+int update_remove_paths(const char *apps_dir, const char *const *paths, int n)
+{
+    int removed = 0;
+    for (int i = 0; i < n; i++) {
+        if (!update_remove_path_ok(paths[i]))
+            continue;
+        char p[1200];
+        snprintf(p, sizeof(p), "%s/%s", apps_dir, paths[i]);
+        size_t len = strlen(p);
+        if (p[len - 1] == '/') {
+            p[len - 1] = 0;
+            removed += rmdir(p) == 0; /* only when empty */
+        } else {
+            removed += unlink(p) == 0;
+        }
+    }
+    return removed;
+}
+
+int update_remove_obsolete(const char *apps_dir)
+{
+    return update_remove_paths(apps_dir, obsolete_files, (int)(sizeof(obsolete_files) / sizeof(obsolete_files[0])));
+}
+
 static int asset_ok(const char *a)
 {
     if (!a || !*a || strlen(a) > 100)
@@ -106,6 +155,9 @@ void update_info_free(update_info_t *u)
         free(u->files[i].path);
     }
     free(u->files);
+    for (int i = 0; i < u->nremove; i++)
+        free(u->remove[i]);
+    free(u->remove);
     free(u->notes);
     memset(u, 0, sizeof(*u));
 }
@@ -150,7 +202,29 @@ int update_parse(const char *json, size_t len, update_info_t *out)
         if (!strcmp(path, "rssreader.app"))
             has_app = 1;
     }
-    rc = has_app ? 0 : -1;
+    if (!has_app)
+        goto done;
+    cJSON *rm = cJSON_GetObjectItemCaseSensitive(root, "remove");
+    if (rm) {
+        int nr = cJSON_IsArray(rm) ? cJSON_GetArraySize(rm) : -1;
+        if (nr < 0 || nr > MAX_FILES)
+            goto done;
+        out->remove = calloc(nr ? (size_t)nr : 1, sizeof(char *));
+        if (!out->remove)
+            goto done;
+        cJSON *e;
+        cJSON_ArrayForEach(e, rm)
+        {
+            const char *p = cJSON_GetStringValue(e);
+            if (!update_remove_path_ok(p))
+                goto done;
+            for (int i = 0; i < out->nfiles; i++)
+                if (!strcmp(out->files[i].path, p))
+                    goto done; /* deleting a file the update installs */
+            out->remove[out->nremove++] = xstrdup(p);
+        }
+    }
+    rc = 0;
 done:
     cJSON_Delete(root);
     if (rc)
@@ -280,8 +354,8 @@ update_result_t update_install(const update_info_t *u, const char *apps_dir, upd
         progress(UPD_PHASE_DOWNLOAD, bytes, bytes, count, count, ud);
 
     /* Put the new files in place: everything else first, the app last.
-     * Steps: one per file, then the final sync. */
-    int step = 0, steps = count + 1;
+     * Steps: one per file, deleting the old files, then the final sync. */
+    int step = 0, steps = count + (u->nremove > 0) + 1;
     if (progress && rc == UPD_OK)
         progress(UPD_PHASE_INSTALL, 0, steps, 0, count, ud);
     for (int pass = 0; pass < 2 && rc == UPD_OK; pass++) {
@@ -300,6 +374,13 @@ update_result_t update_install(const update_info_t *u, const char *apps_dir, upd
                 step++;
                 progress(UPD_PHASE_INSTALL, step, steps, step, count, ud);
             }
+        }
+    }
+    if (rc == UPD_OK && u->nremove > 0) {
+        update_remove_paths(apps_dir, (const char *const *)u->remove, u->nremove);
+        if (progress) {
+            step++;
+            progress(UPD_PHASE_INSTALL, step, steps, count, count, ud);
         }
     }
     /* On failure, remove what was downloaded. */

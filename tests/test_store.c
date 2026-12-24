@@ -606,6 +606,88 @@ static void test_update(void)
             fprintf(stderr, "accepted bad manifest %zu\n", i);
         update_info_free(&u);
     }
+
+    /* Files an update deletes */
+    CHECK(update_remove_path_ok("rssreader/LICENSE.txt"));
+    CHECK(update_remove_path_ok("rssreader/fonts/"));
+    CHECK(update_remove_path_ok("rssreader-debug.app"));
+    CHECK(!update_remove_path_ok("rssreader/"));
+    CHECK(!update_remove_path_ok("rssreader/settings.json"));
+    CHECK(!update_remove_path_ok("rssreader/sources.json"));
+    CHECK(!update_remove_path_ok("rssreader/deleted.json"));
+    CHECK(!update_remove_path_ok("rssreader/articles"));
+    CHECK(!update_remove_path_ok("rssreader/articles/"));
+    CHECK(!update_remove_path_ok("rssreader/articles/0123.txt"));
+    CHECK(!update_remove_path_ok("rssreader/images/a.jpg"));
+    CHECK(update_remove_path_ok("rssreader/articlesX"));
+    CHECK(!update_remove_path_ok("../x"));
+    CHECK(!update_remove_path_ok("/etc/passwd"));
+    snprintf(js, sizeof(js),
+             "{\"version\":\"1.2.3\",\"files\":["
+             "{\"asset\":\"rssreader.app\",\"path\":\"rssreader.app\",\"size\":0,\"sha256\":\"%s\"}],"
+             "\"remove\":[\"rssreader/LICENSE.txt\",\"rssreader/fonts/a.ttf\",\"rssreader/fonts/\"]}",
+             sha);
+    CHECK(update_parse(js, strlen(js), &u) == 0);
+    CHECK(u.nremove == 3);
+    if (u.nremove == 3)
+        CHECK_STR(u.remove[2], "rssreader/fonts/");
+    update_info_free(&u);
+    const char *bad_rm[] = {
+        "\"remove\":[\"rssreader/settings.json\"]",
+        "\"remove\":[\"../x\"]",
+        "\"remove\":[\"rssreader.app\"]", /* a file the update installs */
+        "\"remove\":\"rssreader/x\"",
+        "\"remove\":[1]",
+    };
+    for (size_t i = 0; i < sizeof(bad_rm) / sizeof(bad_rm[0]); i++) {
+        snprintf(js, sizeof(js),
+                 "{\"version\":\"1.2.3\",\"files\":["
+                 "{\"asset\":\"rssreader.app\",\"path\":\"rssreader.app\",\"size\":0,\"sha256\":\"%s\"}],%s}",
+                 sha, bad_rm[i]);
+        int rc = update_parse(js, strlen(js), &u);
+        CHECK(rc == -1);
+        if (rc == 0)
+            fprintf(stderr, "accepted bad remove %zu\n", i);
+        update_info_free(&u);
+    }
+
+    /* Deleting: files, an empty folder, a missing file; user data stays. */
+    char tdir[] = "/tmp/pbrss-rm-XXXXXX";
+    CHECK(mkdtemp(tdir) != NULL);
+    char p[1200];
+    snprintf(p, sizeof(p), "%s/rssreader/fonts", tdir);
+    mkdir_p(p);
+    snprintf(p, sizeof(p), "%s/rssreader/articles", tdir);
+    mkdir_p(p);
+    const char *mk[] = {"rssreader/LICENSE.txt", "rssreader/log.txt", "rssreader/fonts/IBMPlexSansArabic-Regular.ttf",
+                        "rssreader/fonts/IBMPlexSansArabic-Bold.ttf", "rssreader/fonts/OFL.txt",
+                        "rssreader/settings.json", "rssreader/articles/a.txt", "rssreader/run.log"};
+    for (size_t i = 0; i < sizeof(mk) / sizeof(mk[0]); i++) {
+        snprintf(p, sizeof(p), "%s/%s", tdir, mk[i]);
+        file_write(p, "x", 1);
+    }
+    CHECK(update_remove_obsolete(tdir) == 6); /* 5 files and the fonts folder */
+    CHECK(update_remove_obsolete(tdir) == 0); /* again: nothing left, no error */
+    const char *gone[] = {"rssreader/LICENSE.txt", "rssreader/log.txt", "rssreader/fonts"};
+    for (size_t i = 0; i < 3; i++) {
+        snprintf(p, sizeof(p), "%s/%s", tdir, gone[i]);
+        CHECK(access(p, F_OK) != 0);
+    }
+    const char *kept[] = {"rssreader/settings.json", "rssreader/articles/a.txt", "rssreader/run.log"};
+    for (size_t i = 0; i < 3; i++) {
+        snprintf(p, sizeof(p), "%s/%s", tdir, kept[i]);
+        CHECK(access(p, F_OK) == 0);
+    }
+    /* A folder that isn't empty stays. */
+    snprintf(p, sizeof(p), "%s/rssreader/fonts", tdir);
+    mkdir_p(p);
+    snprintf(p, sizeof(p), "%s/rssreader/fonts/mine.ttf", tdir);
+    file_write(p, "x", 1);
+    const char *rmdir_list[] = {"rssreader/fonts/", "rssreader/articles/"};
+    CHECK(update_remove_paths(tdir, rmdir_list, 2) == 0);
+    CHECK(access(p, F_OK) == 0);
+    snprintf(p, sizeof(p), "rm -rf %s", tdir);
+    CHECK(system(p) == 0);
 }
 
 /* Bodies and pictures move between Library-hidden and visible extensions. */

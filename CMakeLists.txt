@@ -5,6 +5,22 @@ project(pbrss VERSION ${APP_VERSION} LANGUAGES C CXX)
 add_compile_definitions(APP_VERSION="${APP_VERSION}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS VERSION)
 
+# packaging/removed-files.txt becomes a C list the app deletes on every start.
+set(REMOVED_LIST "${CMAKE_CURRENT_SOURCE_DIR}/packaging/removed-files.txt")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${REMOVED_LIST})
+file(STRINGS ${REMOVED_LIST} REMOVED_LINES REGEX "^[^#]")
+set(REMOVED_C "")
+foreach(l ${REMOVED_LINES})
+  string(STRIP "${l}" l)
+  if(l)
+    string(APPEND REMOVED_C "    \"${l}\",\n")
+  endif()
+endforeach()
+file(WRITE "${CMAKE_BINARY_DIR}/gen/obsolete_files.h.tmp"
+     "/* Generated from packaging/removed-files.txt. */\nstatic const char *const obsolete_files[] = {\n${REMOVED_C}};\n")
+configure_file("${CMAKE_BINARY_DIR}/gen/obsolete_files.h.tmp" "${CMAKE_BINARY_DIR}/gen/obsolete_files.h" COPYONLY)
+include_directories("${CMAKE_BINARY_DIR}/gen")
+
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE)
