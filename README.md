@@ -8,6 +8,38 @@ open any article on your phone.
 
 ## Screenshots
 
+| Select text | تحديد النص | Highlights | بطاقة التظليل |
+| --- | --- | --- | --- |
+| <img src="screenshots/select-text-en.png" width="200"> | <img src="screenshots/select-text-ar.png" width="200"> | <img src="screenshots/highlights-en.png" width="200"> | <img src="screenshots/note-card-ar.png" width="200"> |
+
+| Text as a QR code | Notes | كل الملاحظات | Notes filters |
+| --- | --- | --- | --- |
+| <img src="screenshots/text-qr-en.png" width="200"> | <img src="screenshots/notes-en.png" width="200"> | <img src="screenshots/notes-all-ar.png" width="200"> | <img src="screenshots/notes-filters-en.png" width="200"> |
+
+| Export notes | تصدير الملاحظات | Settings | الإعدادات |
+| --- | --- | --- | --- |
+| <img src="screenshots/notes-export-en.png" width="200"> | <img src="screenshots/notes-export-ar.png" width="200"> | <img src="screenshots/settings-hub-en.png" width="200"> | <img src="screenshots/settings-hub-ar.png" width="200"> |
+
+| Appearance | القراءة | Spacing and layout | Dark |
+| --- | --- | --- | --- |
+| <img src="screenshots/appearance-en.png" width="200"> | <img src="screenshots/reading-ar.png" width="200"> | <img src="screenshots/reading-spacing-en.png" width="200"> | <img src="screenshots/dark-article-en.png" width="200"> |
+
+| داكن | Custom colors | قراءة مريحة | Large print |
+| --- | --- | --- | --- |
+| <img src="screenshots/dark-list-ar.png" width="200"> | <img src="screenshots/custom-colors-en.png" width="200"> | <img src="screenshots/easy-reading-ar.png" width="200"> | <img src="screenshots/large-print-en.png" width="200"> |
+
+| High contrast | ملء الشاشة | Where you stopped | النجوم ونسبة القراءة |
+| --- | --- | --- | --- |
+| <img src="screenshots/high-contrast-en.png" width="200"> | <img src="screenshots/zen-ar.png" width="200"> | <img src="screenshots/resumed-en.png" width="200"> | <img src="screenshots/list-marks-ar.png" width="200"> |
+
+| Stars filter | Excluded words | عناوين مستبعدة | Statistics |
+| --- | --- | --- | --- |
+| <img src="screenshots/filters-stars-en.png" width="200"> | <img src="screenshots/excluded-en.png" width="200"> | <img src="screenshots/headlines-excluded-ar.png" width="200"> | <img src="screenshots/stats-en.png" width="200"> |
+
+| الوقت | Sources | العادات |  |
+| --- | --- | --- | --- |
+| <img src="screenshots/stats-time-ar.png" width="200"> | <img src="screenshots/stats-sources-en.png" width="200"> | <img src="screenshots/stats-habits-ar.png" width="200"> |  |
+
 | News list | القائمة | Article | المقال |
 | --- | --- | --- | --- |
 | <img src="screenshots/list-en.png" width="200"> | <img src="screenshots/list-ar.png" width="200"> | <img src="screenshots/article-en.png" width="200"> | <img src="screenshots/article-ar.png" width="200"> |
@@ -36,7 +68,7 @@ open any article on your phone.
 | --- | --- | --- | --- |
 | <img src="screenshots/no-arabic-en.png" width="200"> | | | |
 
-| How to add a font | كيف أضيف خطاً | Settings | الإعدادات |
+| How to add a font | كيف أضيف خطاً | Language | اللغة |
 | --- | --- | --- | --- |
 | <img src="screenshots/font-help-en.png" width="200"> | <img src="screenshots/font-help-ar.png" width="200"> | <img src="screenshots/settings-en.png" width="200"> | <img src="screenshots/settings-ar.png" width="200"> |
 
@@ -107,15 +139,19 @@ first start shows what's new in that version, once.
 
 Newest articles first. Each one shows its picture, title, source, date, an estimated
 reading time (at about 200 words a minute) and the first two lines of text. Articles
-you have read have a gray title and a check mark.
+you have read have a gray title and a check mark. A started article shows how far you
+read ("45%", with a thin bar), a starred one a star, and one with highlights how many
+("3 marked").
 
 - **Tap** an article to read it.
 - **Turn pages** with the page keys, the arrows under the list, or a swipe.
 - **Search** (the magnifier at the top): see below.
 - **Filters** (the funnel at the top): see below.
+- **Statistics** (the chart at the top): see below.
 - **Check feeds**: see below.
-- **Select**: mark several articles as read or unread, or delete them (see below).
-- **Settings**: language, font, your sources, and suggested words.
+- **Select**: mark several articles as read or unread, star them, or delete them (see below).
+- **Notes**: your highlights and notes (see below).
+- **Settings**: language, appearance, reading, your sources and words.
 
 The **Menu** key brings you back to this list from any screen.
 
@@ -124,6 +160,7 @@ The **Menu** key brings you back to this list from any screen.
 Tap the funnel at the top of the list. A panel opens over the list:
 
 - **Read status**: **All**, **Unread** or **Read**.
+- **Stars**: **All**, **Starred** or **Not starred**.
 - **Sources**: **All sources**, or tick the ones you want. A deleted source whose
   articles you kept is listed too, marked "deleted source". A source you turned off
   is marked "turned off".
@@ -141,6 +178,8 @@ it instead of opening it. **Select all** ticks every article shown, on all pages
 filters on, only the articles that pass them).
 
 - **Mark read** / **Mark unread** change the ticked articles at once.
+- **Star** / **Unstar** do the same for stars. Starred articles are never deleted
+  automatically.
 - **Delete** asks first, then deletes the ticked articles with their pictures.
   A deleted article is not offered again by the next check, even if it is still
   in the feed.
@@ -175,6 +214,10 @@ stays so you can see why, with **Show headlines**.
 - **Suggested** headlines (they contain one of your suggested words, see Settings) have
   a bar at the side, a star and a bold title. In "Highlight and tick" mode they start
   ticked.
+- Headlines with one of your **excluded words** (see Settings) are hidden. A row at the
+  top says how many ("3 hidden by excluded words"), and **Show** lists them, grayed and
+  marked "Excluded". Select all and Download all leave them out. An excluded word wins
+  over a suggested one.
 - The magnifier searches the titles and summaries (the same spelling rules as the
   article search). The **×** next to it shows all of them again.
 - **Download selected** downloads the ticked articles, **Download all** every headline.
@@ -229,7 +272,62 @@ page.
   (see Known limitations). **Export PDF** on the same screen saves the article as a PDF
   file (see below).
 - **Mark read** (top corner) marks the article as read, and **Mark unread** undoes it.
+- **Star** (top corner) stars it.
+- **Full screen** (the corners icon) hides the top and bottom bars, so the text uses the
+  whole screen. Pages turn the same way. The small **×** in the bottom corner brings
+  the bars back. The choice is remembered.
+- **Notes** (top corner, with a count) appears once the article has highlights. It lists
+  this article's notes.
 - On the last page, **Finished reading?** offers a **Mark as read** button.
+- **Where you stopped**: an article opens on the page where you left it, with a short
+  "Continuing from 45%" at the bottom. This still works after you change the text size.
+
+### Highlights and notes
+
+**Hold** a word in an article: it is selected, with a handle at each end. **Drag** to
+select more (word by word), or hold a handle to move that end. Then a bar appears:
+
+- **Highlight** saves the selection. It is shown with a light gray band.
+- **Note** opens the keyboard. The highlight is saved with your note, and gets a small
+  note mark in the margin.
+- **Share as QR** shows the selected text as a QR code to scan with a phone. Text too
+  long for one QR code is cut, and the screen says so.
+- **Cancel** (or a tap anywhere else) drops the selection.
+
+Tap a highlight to open it: the article, the quote, your note, and when it was made and
+edited. **Open in article** goes to its page; **Edit note** / **Add note**, **Share as
+QR** and **Delete** (asks first) do what they say.
+
+**Notes** on the home bar lists all of them:
+
+- **By article** (grouped, the article you read last first, in text order inside) or
+  **All notes** (newest first). The choice is remembered.
+- **Search** (the magnifier) looks in the quotes, the notes and the article titles.
+- **Filters** (the funnel): with a note or highlight only; article still saved or
+  deleted; today, the last 7 or 30 days; sources.
+- **Select** ticks notes (or **Select all**) to **Export** or **Delete** them.
+- **Export** saves the notes shown (or the ticked ones) as a **PDF**, **Text (.txt)** or
+  **Markdown (.md)** file, grouped by article, by date or not at all, newest or oldest
+  first, with or without the highlighted text, the notes, the dates, and the source and
+  link. A PDF uses the template, colors and font of the article export. The file goes to
+  the same `Articles` folder, named `Notes_<date>.<ext>`.
+
+Notes are kept when you delete their article. They then show the article's title marked
+"Deleted article", and keep their text.
+
+### Statistics
+
+The chart icon at the top of the list (or Settings → **Statistics**) shows four tabs:
+
+- **Overview**: articles saved, read, starred and deleted, highlights and notes, reading
+  time (total, today, this week), the reading streak, words read and your reading speed.
+- **Time**: minutes read in the last 14 days and the last 12 weeks.
+- **Sources**: per source, articles read of saved, and time spent.
+- **Habits**: when you read (by hour and weekday), articles opened and finished,
+  downloads per week, and how many suggested headlines you downloaded.
+
+Time counts only while an article is on screen, and one page counts at most five
+minutes, so a reader left on doesn't inflate it.
 
 Articles are saved on the reader, with their pictures, so you can read them later
 without Wi-Fi.
@@ -329,18 +427,37 @@ The **Add sources** page offers two ways to use a sources file:
 
 ## Settings
 
+Settings is a list of sections:
+
 - **Language**: English or العربية. The change applies immediately and is remembered.
   In Arabic the whole interface is mirrored: text and buttons, picture side, and the
   page-turn direction.
-- **Font**: see Fonts below.
-- **Manage sources**: your sources, and the only way to add new ones.
-- **Suggested words**: words you care about, for example a team, a city or a topic.
-  A headline whose title contains one is suggested on the headlines page. Case,
-  Arabic letter forms and diacritics don't matter. **Add word** uses the reader's
-  keyboard, and the **×** on a word removes it. Choose how suggestions show; each
-  choice has an example on the page:
-  - **Highlight only**: suggested headlines stand out, and you tick them yourself.
-  - **Highlight and tick**: they stand out and start ticked, ready to download.
+- **Appearance**:
+  - **Follow device** (the reader's own dark mode, where it has one), **Light**,
+    **Dark**, or **Custom colors** (background and text: white, light gray, dark gray or
+    black; pairs too close to read are refused). Pictures keep their real tones;
+    **Invert pictures in dark mode** changes that.
+  - **Reading mode**: **Standard**, **High contrast** (darker text), **Easy reading**
+    (more space between letters, words and lines, no justification) or **Large print**.
+    Changing a value in Reading afterwards makes it **Custom**.
+- **Reading**: a preview at the top, then two tabs:
+  - **Text sizes**: the font (see Fonts below), and the sizes of the article title, the
+    article text, list titles, list summaries, dates and sources, and buttons.
+  - **Spacing and layout**: line spacing, paragraph spacing, page margins, alignment
+    (start or justified), letter spacing and word spacing.
+  - **Reset to defaults** asks first.
+- **Statistics**: see above.
+- **Sources and words**:
+  - **Manage sources**: your sources, and the only way to add new ones.
+  - **Suggested words**: words you care about, for example a team, a city or a topic.
+    A headline whose title contains one is suggested on the headlines page. Case,
+    Arabic letter forms and diacritics don't matter. **Add word** uses the reader's
+    keyboard, and the **×** on a word removes it. Choose how suggestions show; each
+    choice has an example on the page:
+    - **Highlight only**: suggested headlines stand out, and you tick them yourself.
+    - **Highlight and tick**: they stand out and start ticked, ready to download.
+  - **Excluded words**: the reverse. Headlines with one of these words are hidden on
+    the headlines page and never downloaded with Download all.
 - **Device Library**: downloaded articles stay inside the app and don't appear in the
   reader's Library. Turn on **Show downloaded articles in the Library** to list them
   there too. The Library changes after the reader rescans its files: restart it, or
@@ -403,8 +520,9 @@ The list is updated each time you open it, so there's no need to reinstall anyth
 Everything is stored in `applications/rssreader/` on the reader, out of the reader's
 Library unless you turn on Settings → Device Library. At most **50
 articles per source** are kept. Older ones and their pictures are deleted
-automatically. Articles you kept when deleting their source are never deleted
-automatically.
+automatically. Starred articles, and articles you kept when deleting their source, are
+never deleted automatically. Highlights and notes are in `notes.json` and reading
+statistics in `reading.json`, in the same folder; deleting articles doesn't touch them.
 
 ## Troubleshooting
 

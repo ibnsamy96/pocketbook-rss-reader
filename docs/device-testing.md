@@ -96,6 +96,24 @@
     Check feeds skips it, its articles stay, and the funnel panel marks it "turned off".
 30. **Update cleanup**: after updating from 1.2.x, `applications/rssreader/` has no
     `fonts` folder, `LICENSE.txt` or `log.txt`, and has `NOTICES`.
+31. **Selecting text** (can't be checked on the PC): hold a word in an English and an
+    Arabic article. The word turns black with two handles. Drag across lines: the
+    selection follows the finger without long delays, and the grays come back on
+    release. Holding near a handle moves that end. A quick tap still turns the page.
+32. **Highlights and notes**: Highlight, then Note (type a note): the bands and the note
+    mark show, the header has a notes count, and the list row says "2 marked". Tap a
+    highlight: its card. Share as QR: scan it with a phone. Delete the article: Notes
+    still lists both, marked "Deleted article".
+33. **Notes export**: export as PDF, text and Markdown. The files are in `Articles`;
+    the PDF opens in the reader, the others on a computer.
+34. **Follow device**: turn on the reader's dark (inverted) mode, then open the app with
+    Appearance on Follow device: it is dark. The debug report lists the config keys read.
+35. **Zen**: the full-screen button hides the bars; pages still turn by tap, swipe and
+    keys; the × brings them back, and the choice is kept after a restart.
+36. **Reading position**: leave an article on page 3, open it again: page 3 with
+    "Continuing from N%". Change the text size and reopen: the same text.
+37. **Debug app updates**: on a reader without `rssreader-debug.app`, update: it is not
+    added. With it installed, it is updated.
 
 ## Debugging
 

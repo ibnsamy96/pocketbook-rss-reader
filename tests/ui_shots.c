@@ -711,7 +711,7 @@ static void run(lang_t lang)
     if (guide_active() || ui_current() != SCR_SETTINGS)
         fprintf(stderr, "guide-check: FAIL tour did not end in Settings\n");
     ui_refresh_screen(1);
-    if (guide_start_whatsnew("1.2.1", "1.3.0")) {
+    if (guide_start_whatsnew("1.3.0", "1.4.0")) {
         ui_refresh_screen(1);
         shot("whatsnew");
         ui_key(UIK_BACK);

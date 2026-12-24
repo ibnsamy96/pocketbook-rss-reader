@@ -9,6 +9,23 @@
  * short lines written for the reader's owner). scripts/release.sh checks
  * that the version being released is here. */
 const whatsnew_t whatsnew_table[] = {
+    {"1.4.0",
+     "• Highlights and notes: hold a word in an article and drag to select. Highlight it, add a "
+     "note, or show it as a QR code. Notes (on the home bar) lists them all, with search, filters "
+     "and export to PDF, text or Markdown. They stay after an article is deleted.\n"
+     "• Settings in sections. Appearance: dark, custom colors, and reading modes (High contrast, "
+     "Easy reading, Large print). Reading: font, sizes and spacing. The full-screen button in an article hides the bars.\n"
+     "• Articles open where you stopped, and the list shows how far you read.\n"
+     "• Stars, with a filter. Excluded words hide headlines you don't want.\n"
+     "• Statistics: your reading time, sources and habits.",
+     "• التظليل والملاحظات: اضغط مطولاً على كلمة في المقال واسحب لتحديد النص. ظلّله أو أضف "
+     "ملاحظة أو اعرضه كرمز QR. تعرضها كلها صفحة الملاحظات (في الشريط الرئيسي)، مع البحث والتصفية "
+     "والتصدير إلى PDF أو نص أو Markdown. وتبقى بعد حذف المقال.\n"
+     "• الإعدادات في أقسام. المظهر: داكن، وألوان مخصّصة، وأوضاع قراءة (تباين عالٍ، قراءة مريحة، "
+     "خط كبير). القراءة: الخط والأحجام والتباعد. زر ملء الشاشة في المقال يخفي الأشرطة.\n"
+     "• تفتح المقالات حيث توقفت، وتُظهر القائمة كم قرأت منها.\n"
+     "• النجوم مع تصفية لها. والكلمات المستبعدة تخفي العناوين التي لا تريدها.\n"
+     "• الإحصاءات: وقت قراءتك ومصادرك وعاداتك."},
     {"1.3.0",
      "• Check feeds (was Refresh) first shows the new headlines. Tick the ones you want, a whole "
      "source, or all, search them, then download.\n"

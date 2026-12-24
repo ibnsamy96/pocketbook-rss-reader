@@ -9,7 +9,10 @@ and PC tools that render the same screens to PNG.
 | --- | --- |
 | `src/text.c` | text engine: FriBidi (bidi levels) + own L2 reordering + HarfBuzz shaping + FreeType rendering, line breaking, ellipsis, font fallback; a sink that receives positioned glyphs instead (PDF) |
 | `src/pdf.c` | small PDF writer: embedded Type0 fonts, ToUnicode, ActualText, JPEG pictures, Flate (zlib) |
-| `src/export.c` | PDF page templates and colour themes, page layout drawn to a PDF or to the screen (preview) |
+| `src/export.c` | PDF page templates and colour themes, page layout drawn to a PDF or to the screen (preview); notes export (PDF, text, Markdown) |
+| `src/prefs.c` | display and reading choices: theme and colors, reading mode and values, zen, one-time tips, notes view and export choices (saved in `settings.json`) |
+| `src/notes.c` | highlights and notes (`notes.json`), kept when their article is deleted |
+| `src/stats.c` | reading statistics (`reading.json`): page views, opened/finished, per day, hour and weekday; the summary the Statistics page draws |
 | `src/update.c` | in-app update from GitHub Releases: `update.json`, version compare, checked download and replace (see releasing.md) |
 | `src/sha256.c` | SHA-256 for update checks |
 | `src/whatsnew.c` | each version's "What's new" bullets (EN/AR), shown once after an update |
@@ -27,7 +30,13 @@ and PC tools that render the same screens to PNG.
 | `src/sync.c` | Check feeds: step 1 `sync_check` (feeds → headlines), step 2 `sync_download` (full text, pictures of the picked ones); sources-file sync (http or file, on demand); status table shared with the overlay |
 | `src/i18n.c` | English and Arabic string tables |
 | `src/ui.c` | screen stack, Menu key (home), hit testing, dialogs, progress, header with icon buttons, shared article row, RTL mirroring helpers |
-| `src/ui_list.c`, `ui_article.c` | news list with select mode; paginated article with pictures, read toggle and end box |
+| `src/ui_list.c`, `ui_article.c` | news list with select mode; paginated article with pictures, read and star toggles, zen, the saved position, highlights, hold-and-drag selection and its bar |
+| `src/ui_qr.c` | a text as a QR code (selection or note), cut to what one code holds |
+| `src/ui_note.c` | one highlight: quote, note, times, Open in article, Edit, QR, Delete |
+| `src/ui_notes.c` | Notes: by article or all, search, filter panel, select, delete |
+| `src/ui_notes_export.c` | notes export screen: file type, grouping, order, what to include, PDF look |
+| `src/ui_stats.c` | Statistics page: Overview, Time, Sources and Habits tabs with bar charts |
+| `src/ui_display.c`, `ui_reading.c` | Appearance (theme, custom colors, reading mode) and Reading (font, sizes, spacing, preview) |
 | `src/ui_search.c` | search results |
 | `src/ui_share.c` | share panel: QR code (`third_party/qrcodegen`), link, Export PDF |
 | `src/ui_export.c` | PDF export screen: templates, themes, font, preview |
@@ -41,7 +50,7 @@ and PC tools that render the same screens to PNG.
 | `src/ui_sources.c` | manage sources: on/off switches, delete mode, export |
 | `src/ui_form.c` | source details (add/edit/delete), Add sources page (three ways, sources-file links) |
 | `src/ui_files.c` | `.json` file picker |
-| `src/ui_settings.c` | language (with the no-Arabic-font notice), font, Manage sources, Suggested words |
+| `src/ui_settings.c` | the settings hub and its small sections: Language (with the no-Arabic-font notice), Sources and words, Device Library, About & help |
 | `src/main_device.c` | InkView event loop, touch/keys, keyboard, platform hooks |
 | `src/platform.h` | services the UI needs from the device (or the PC test driver) |
 
@@ -52,11 +61,13 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 
 | Path | Contents |
 | --- | --- |
-| `settings.json` | language, `library_visible` (0/1), `last_version`, font (`{"family","regular","bold"}` file paths, absent = Automatic), `sync_files` (`[{"url","last_sync","count"}]`), `pdf` (`{"template","theme","font"}`, font absent = the app's font), deleted synced sources ("ignored"), `filter` (`{"read":0 all/1 unread/2 read,"sources":[urls]}`, absent = no filters), `keywords` (`[words]`, at most 50), `suggest` (`"highlight"` or `"tick"`) |
+| `settings.json` | language, `library_visible` (0/1), `last_version`, font (`{"family","regular","bold"}` file paths, absent = Automatic), `sync_files` (`[{"url","last_sync","count"}]`), `pdf` (`{"template","theme","font"}`, font absent = the app's font), deleted synced sources ("ignored"), `filter` (`{"read":0 all/1 unread/2 read,"sources":[urls]}`, absent = no filters), `keywords` (`[words]`, at most 50), `suggest` (`"highlight"` or `"tick"`), `excluded` (`[words]`), `theme` (`{"mode":"device|light|dark|custom","bg","fg","invert_pictures"}`), `reading` (sizes, spacing, margin, align; the mode is worked out from the values), `zen`, `tips` (bits of one-time tips shown), `notes_view` (`"article"`/`"all"`), `notes_export` (`{"format","group","newest","include"}`) |
+| `notes.json` | `{"notes":[{"id","article_id","article_title","source_name","link","quote","note","start","end","created","edited"}]}`; `start`/`end` are character offsets in the article text (all text blocks in order). The title and quote are copies, so a note outlives its article |
+| `reading.json` | reading statistics: per day (seconds, pages, opened, finished, words), per article, per hour and weekday. One page view counts at most 5 minutes |
 | `sources.json` | `{"sources":[{"name","url","sync","disabled"}]}`, `sync` = the sources file a source came from, `"disabled":true` = turned off (not checked, articles kept) |
 | `seen.json` | headlines already shown on the headlines page `{"seen":[{"id","src"}]}`; the others are marked New. Ids a feed no longer has are dropped when that feed was read without error |
 | `deleted.json` | tombstones of deleted articles `[{"id","source_url","time"}]`, kept 90 days or until the source is removed |
-| `articles/index.json` | article metadata (with `"read":true`; `"kept":true` for articles kept when their source was deleted, never pruned; `"words"`, counted when saved or the first time shown), newest first |
+| `articles/index.json` | article metadata (with `"read":true`; `"kept":true` for articles kept when their source was deleted, never pruned; `"words"`, counted when saved or the first time shown; `"starred"`, never pruned; `"pos"`, the character offset of the page left, and `"progress"`, 0–100), newest first |
 | `articles/<id>.rsa` | article text, paragraphs separated by `\n`; a paragraph `\x1E<k>` stands for picture k |
 | `images/<id>.thumb` | 168×168 grayscale list thumbnail (raw, "PBT1" header) |
 | `images/<id>.rsp` | grayscale article picture (JPEG), at most 960×640 |
@@ -120,6 +131,17 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 - Article text and per-article metadata follow the article's own direction. The date
   inside metadata is wrapped in a directional embedding, so it never splits.
 - A full e-ink refresh is forced after 6 partial updates.
+- **Themes**: screens always draw with the usual grays. When the canvas goes to the
+  screen, a 256-entry table maps each gray between the chosen background and text
+  colors; rectangles drawn by `gfx_blit` (pictures) use a second table that keeps their
+  tones (or inverts them, by choice). See `gfx_set_palette`.
+- **Selection**: the device sends a hold (`EVT_POINTERLONG`/`HOLD`) only when the finger
+  stayed near where it went down; `ui_hold`, `ui_drag` and `ui_release` reach the article
+  page. `text_layout_hit` and `text_layout_range_rects` map points to characters and
+  back, bidi included. While dragging, only the band of changed lines is redrawn with
+  the fast black-and-white update, at most every 60 ms; the release does a normal
+  partial update to bring back the grays. Highlight tap areas are added after the page
+  tap zones, so they win.
 
 ## Fonts
 
