@@ -335,6 +335,11 @@ static const char *const strings_en[S_COUNT] = {
     [S_SHOW] = "Show",
     [S_HIDE] = "Hide",
     [S_EXCLUDED_TAG] = "Excluded",
+    [S_STAR] = "Star",
+    [S_UNSTAR] = "Unstar",
+    [S_FILTER_STARS] = "Stars",
+    [S_FILTER_STARRED] = "Starred",
+    [S_FILTER_NOT_STARRED] = "Not starred",
 };
 
 static const char *const strings_ar[S_COUNT] = {
@@ -665,6 +670,11 @@ static const char *const strings_ar[S_COUNT] = {
     [S_SHOW] = "إظهار",
     [S_HIDE] = "إخفاء",
     [S_EXCLUDED_TAG] = "مستبعد",
+    [S_STAR] = "تمييز بنجمة",
+    [S_UNSTAR] = "إزالة النجمة",
+    [S_FILTER_STARS] = "النجمة",
+    [S_FILTER_STARRED] = "بنجمة",
+    [S_FILTER_NOT_STARRED] = "بلا نجمة",
 };
 
 static const char *const months_en[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",

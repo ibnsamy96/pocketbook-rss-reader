@@ -330,6 +330,11 @@ typedef enum {
     S_SHOW,
     S_HIDE,
     S_EXCLUDED_TAG,
+    S_STAR,
+    S_UNSTAR,
+    S_FILTER_STARS,
+    S_FILTER_STARRED,
+    S_FILTER_NOT_STARRED,
     S_COUNT
 } str_id;
 

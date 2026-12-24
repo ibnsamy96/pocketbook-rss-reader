@@ -140,8 +140,21 @@ static void draw_toolbar(int y, int h)
     gfx_hline(0, y, ui_W, px(4), GFX_BLACK);
     static const str_id labels[3] = {S_REFRESH, S_SELECT, S_SETTINGS};
     static const action_t acts[3] = {ACT_REFRESH, ACT_SELECT_MODE, ACT_SETTINGS};
-    static const str_id sel_labels[4] = {S_MARK_READ, S_MARK_UNREAD, S_DELETE, S_DONE};
-    static const action_t sel_acts[4] = {ACT_MARK_READ, ACT_MARK_UNREAD, ACT_DELETE_SELECTED, ACT_SELECT_DONE};
+    /* Select mode: Mark read or unread, and Star or Unstar, by what is ticked
+     * (unread or unstarred ones first). */
+    int any_unread = 0, any_unstarred = 0, any = 0;
+    for (int i = 0; selecting && i < sel_n; i++)
+        if (sel[i]) {
+            const article_t *a = store_article(i);
+            any = 1;
+            any_unread |= a && !a->read;
+            any_unstarred |= a && !a->starred;
+        }
+    int to_read = !any || any_unread, to_star = !any || any_unstarred;
+    const str_id sel_labels[4] = {to_read ? S_MARK_READ : S_MARK_UNREAD, to_star ? S_STAR : S_UNSTAR, S_DELETE,
+                                  S_DONE};
+    const action_t sel_acts[4] = {to_read ? ACT_MARK_READ : ACT_MARK_UNREAD, to_star ? ACT_STAR : ACT_UNSTAR,
+                                  ACT_DELETE_SELECTED, ACT_SELECT_DONE};
     int n = selecting ? 4 : 3;
     int bw = ui_W / n;
     for (int i = 0; i < n; i++) {
@@ -279,6 +292,20 @@ static void action(action_t a, int param)
             ui_message(tr(S_SELECT_ARTICLES_FIRST));
         else
             mark_selected(a == ACT_MARK_READ);
+        break;
+    case ACT_STAR:
+    case ACT_UNSTAR:
+        if (sel_count() == 0) {
+            ui_message(tr(S_SELECT_ARTICLES_FIRST));
+            break;
+        }
+        for (int i = 0; i < sel_n; i++)
+            if (sel[i])
+                store_set_starred(i, a == ACT_STAR);
+        store_save_index();
+        memset(sel, 0, (size_t)sel_n);
+        rebuild_view(); /* with a star filter, they may leave the list */
+        ui_refresh_screen(0);
         break;
     case ACT_DELETE_SELECTED: {
         if (sel_count() == 0) {

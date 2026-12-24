@@ -1,5 +1,6 @@
 /* Filter panel: over the home list, under its header. Read status (All /
- * Unread / Read) and a choice of sources, then Reset or Apply. The filter
+ * Unread / Read), stars (All / Starred / Not starred) and a choice of
+ * sources, then Reset or Apply. The filter
  * button or Back closes it without changing anything. */
 #include "store.h"
 #include "ui_internal.h"
@@ -19,7 +20,7 @@ typedef struct {
 } option_t;
 
 static int open_;
-static int draft_read;
+static int draft_read, draft_star;
 static option_t *opts;
 static int nopts;
 static int page, per_page = 1;
@@ -90,6 +91,7 @@ void filters_open(void)
 {
     build_options();
     draft_read = store_filter_read();
+    draft_star = store_filter_star();
     page = 0;
     open_ = 1;
     ui_refresh_screen(1);
@@ -105,6 +107,7 @@ void filters_close(void)
 void filters_clear(void)
 {
     store_set_filter(FILTER_READ_ALL, NULL, 0);
+    store_set_filter_star(FILTER_STAR_ALL);
     store_save_settings();
     list_filters_changed();
     if (open_)
@@ -123,6 +126,7 @@ static void apply(void)
         if (opts[i].on)
             urls[k++] = opts[i].url;
     store_set_filter(draft_read, urls, k);
+    store_set_filter_star(draft_star);
     free(urls);
     store_save_settings();
     list_filters_changed();
@@ -170,7 +174,17 @@ void filters_draw(void)
         int lx = m + k * third - (k ? px(3) : 0), bw = (k == 2 ? w - 2 * third : third) + (k ? px(3) : 0);
         draw_button(lx, y, bw, bh, tr(rl[k]), draft_read == k ? BTN_FILLED : BTN_OUTLINE, ACT_FILTER_READ, k);
     }
-    y += bh + px(48);
+    y += bh + px(40);
+
+    /* Stars: the same kind of control. */
+    draw_label(tr(S_FILTER_STARS), y);
+    y += text_line_height(FS.label) + px(18);
+    static const str_id sl[3] = {S_FILTER_ALL, S_FILTER_STARRED, S_FILTER_NOT_STARRED};
+    for (int k = 0; k < 3; k++) {
+        int lx = m + k * third - (k ? px(3) : 0), bw = (k == 2 ? w - 2 * third : third) + (k ? px(3) : 0);
+        draw_button(lx, y, bw, bh, tr(sl[k]), draft_star == k ? BTN_FILLED : BTN_OUTLINE, ACT_FILTER_STAR, k);
+    }
+    y += bh + px(40);
 
     /* Sources: "All sources", then one row each. */
     draw_label(tr(S_FILTER_SOURCES), y);
@@ -235,6 +249,11 @@ void filters_action(action_t a, int param)
             draft_read = param;
         ui_refresh_screen(0);
         break;
+    case ACT_FILTER_STAR:
+        if (param >= FILTER_STAR_ALL && param <= FILTER_STAR_NOT)
+            draft_star = param;
+        ui_refresh_screen(0);
+        break;
     case ACT_FILTER_ALL_SRC:
         for (int i = 0; i < nopts; i++)
             opts[i].on = 0;
@@ -247,6 +266,7 @@ void filters_action(action_t a, int param)
         break;
     case ACT_FILTER_RESET:
         draft_read = FILTER_READ_ALL;
+        draft_star = FILTER_STAR_ALL;
         for (int i = 0; i < nopts; i++)
             opts[i].on = 0;
         ui_refresh_screen(0);

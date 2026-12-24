@@ -431,6 +431,25 @@ static void run(lang_t lang)
         list_reset();
         ui_refresh_screen(1);
         shot("list_marks");
+        /* Stars: the filter panel, then Select mode's Star / Unstar. */
+        screen_list.action(ACT_FILTERS, 0);
+        filters_action(ACT_FILTER_STAR, FILTER_STAR_ONLY);
+        shot("filters_star");
+        filters_action(ACT_FILTER_APPLY, 0);
+        shot("list_starred");
+        if (store_filter_star() != FILTER_STAR_ONLY)
+            fprintf(stderr, "star-check: FAIL filter not applied\n");
+        filters_clear();
+        list_reset();
+        screen_list.action(ACT_SELECT_MODE, 0);
+        screen_list.action(ACT_TOGGLE, 1); /* starred: the button says Unstar */
+        shot("select_unstar");
+        screen_list.action(ACT_TOGGLE, 2);
+        screen_list.action(ACT_STAR, 0);
+        if (!store_article(2)->starred || !store_article(1)->starred)
+            fprintf(stderr, "star-check: FAIL Star in select mode\n");
+        store_set_starred(2, 0);
+        ui_key(UIK_BACK); /* leaves select mode */
         ui_open_article(a0);
         shot("article_header");
         screen_article.action(ACT_ZEN, 0);

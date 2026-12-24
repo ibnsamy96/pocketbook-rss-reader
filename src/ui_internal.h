@@ -73,7 +73,9 @@ typedef enum {
     ACT_SUGGEST_MODE,
     ACT_SHOW_HEADLINES,
     ACT_STAR,
+    ACT_UNSTAR,
     ACT_ZEN,
+    ACT_FILTER_STAR,  /* param: FILTER_STAR_* */
     ACT_SECTION,      /* param: settings_section_t */
     ACT_GOTO,         /* param: screen_id */
     ACT_HL_EXCLUDED,  /* headlines: show or hide the excluded ones */
