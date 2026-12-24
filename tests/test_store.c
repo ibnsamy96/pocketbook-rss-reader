@@ -508,6 +508,18 @@ static void test_export_names(const char *dir)
     CHECK(pdf_jpeg_info(path, &w, &h, &c) == -1);
 }
 
+
+static int last_count = -1;
+static void count_progress(update_phase_t phase, long done, long total, int file, int files, void *ud)
+{
+    (void)done;
+    (void)total;
+    (void)file;
+    if (phase == UPD_PHASE_DOWNLOAD)
+        last_count = files;
+    ++*(int *)ud;
+}
+
 static void test_update(void)
 {
     /* Versions */
@@ -583,6 +595,34 @@ static void test_update(void)
     if (u.nfiles == 2) {
         CHECK_STR(u.files[1].path, "rssreader/cacert.pem");
         CHECK_STR(u.files[1].asset, "cacert.pem");
+    }
+    update_info_free(&u);
+
+    /* The debug app is optional: updated only where it is installed. */
+    snprintf(js, sizeof(js),
+             "{\"version\":\"1.2.3\",\"files\":["
+             "{\"asset\":\"rssreader-app.bin\",\"path\":\"rssreader.app\",\"size\":0,\"sha256\":\"%s\",\"optional\":true},"
+             "{\"asset\":\"rssreader-debug-app.bin\",\"path\":\"rssreader-debug.app\",\"size\":5,\"sha256\":\"%s\",\"optional\":true}]}",
+             sha, sha);
+    CHECK(update_parse(js, strlen(js), &u) == 0);
+    CHECK(u.nfiles == 2 && !u.files[0].optional && u.files[1].optional); /* never the app itself */
+    {
+        char apps[] = "/tmp/pbrss-upd-XXXXXX", p[600];
+        if (mkdtemp(apps)) {
+            snprintf(p, sizeof(p), "%s/rssreader.app", apps);
+            FILE *f = fopen(p, "wb"); /* empty: its sha256 is the one above */
+            if (f)
+                fclose(f);
+            int calls = 0;
+            CHECK(update_install(&u, apps, count_progress, &calls) == UPD_OK); /* nothing to download */
+            snprintf(p, sizeof(p), "%s/rssreader-debug.app", apps);
+            CHECK(!file_exists(p));
+            CHECK(last_count == 0);
+            remove(p);
+            snprintf(p, sizeof(p), "%s/rssreader.app", apps);
+            remove(p);
+            rmdir(apps);
+        }
     }
     update_info_free(&u);
     const char *bad[] = {

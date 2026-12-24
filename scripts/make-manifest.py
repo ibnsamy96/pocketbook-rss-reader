@@ -33,12 +33,16 @@ def main():
             notes = f.read().strip()
 
     files, seen = [], {}
-    for root, _, names in os.walk(dist):
+    # dist/app holds the app; dist/debug the debug app, which is optional:
+    # the updater updates it only where it is already installed.
+    for part, optional in (("app", False), ("debug", True)):
+      top = os.path.join(dist, part)
+      if not os.path.isdir(top):
+          sys.exit("missing " + top)
+      for root, _, names in os.walk(top):
         for name in sorted(names):
             full = os.path.join(root, name)
-            rel = os.path.relpath(full, dist).replace(os.sep, "/")
-            if rel.endswith(".zip") or rel == "update.json":
-                continue
+            rel = os.path.relpath(full, top).replace(os.sep, "/")
             asset = name[:-4] + "-app.bin" if name.endswith(".app") else name
             if asset in seen:
                 sys.exit(f"two files uploaded as {asset}: {seen[asset]} and {rel}")
@@ -47,8 +51,11 @@ def main():
                 sys.exit("unexpected file in dist: " + rel)
             with open(full, "rb") as f:
                 data = f.read()
-            files.append({"asset": asset, "path": rel, "size": len(data),
-                          "sha256": hashlib.sha256(data).hexdigest(), "_full": full})
+            entry = {"asset": asset, "path": rel, "size": len(data),
+                     "sha256": hashlib.sha256(data).hexdigest(), "_full": full}
+            if optional:
+                entry["optional"] = True
+            files.append(entry)
     if not any(f["path"] == "rssreader.app" for f in files):
         sys.exit("rssreader.app missing from " + dist)
     files.sort(key=lambda f: f["path"])

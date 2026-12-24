@@ -29,13 +29,14 @@ tag are used. The script:
 2. **Updates `VERSION` and `CHANGELOG.md`.** If any later step fails before the
    commit, both are restored.
 3. **Builds and tests:** host build and `ctest`, then `scripts/package.sh`, which
-   does the device build and writes `dist/`.
+   does the device build and writes `dist/`: `dist/app/` (the app and its files)
+   and `dist/debug/` (the debug app), each zipped on its own.
 4. **Writes `dist/update.json`** with `scripts/make-manifest.py`.
 5. **Commits** "Release vX.Y.Z" and adds an annotated tag.
 6. **Pushes** `main` and the tag over SSH. **If a push fails it stops**: nothing is
    published, and the commit and tag stay local.
 7. **Publishes** with `gh release create`. The release holds:
-   - the zip;
+   - the two zips;
    - `update.json`;
    - every installed file as its own asset.
 
@@ -50,7 +51,8 @@ The Claude Code skill `.claude/skills/release` describes the same steps for an a
 
 | Asset | Installed as |
 |---|---|
-| `rssreader-pocketbook.zip` | manual install: unzip into `applications` |
+| `rssreader-pocketbook.zip` | manual install of the app: unzip into `applications` |
+| `rssreader-debug.zip` | the debug app alone, only for reporting a problem |
 | `update.json` | the manifest read by the app |
 | `rssreader-app.bin`, `rssreader-debug-app.bin` | `applications/rssreader.app`, `applications/rssreader-debug.app` |
 | `cacert.pem`, `sources-sample.json` | `applications/rssreader/<name>` |
@@ -64,6 +66,10 @@ The Claude Code skill `.claude/skills/release` describes the same steps for an a
             "sha256": "…"}, …],
  "remove": ["rssreader/LICENSE.txt", "rssreader/fonts/OFL.txt", "rssreader/fonts/", …]}
 ```
+
+The debug app's entry has `"optional": true`: the app updates it only where it is
+already installed, so nobody gets it without asking for it. Updaters before 1.4.0
+ignore the field and install it once; that's harmless.
 
 `remove` comes from `packaging/removed-files.txt`: files older versions installed
 that the app no longer ships. When a file stops being shipped, add its path there.

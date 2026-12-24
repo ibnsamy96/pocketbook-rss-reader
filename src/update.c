@@ -200,6 +200,7 @@ int update_parse(const char *json, size_t len, update_info_t *out)
         uf->path = xstrdup(path);
         uf->size = (long)size->valuedouble;
         snprintf(uf->sha256, sizeof(uf->sha256), "%s", sha);
+        uf->optional = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(f, "optional")) && strcmp(path, "rssreader.app");
         if (!strcmp(path, "rssreader.app"))
             has_app = 1;
     }
@@ -316,6 +317,8 @@ update_result_t update_install(const update_info_t *u, const char *apps_dir, upd
     for (int i = 0; i < u->nfiles; i++) {
         char p[1200], have[65];
         target_path(apps_dir, u->files[i].path, "", p, sizeof(p));
+        if (u->files[i].optional && !file_exists(p))
+            continue; /* not installed: an optional file stays that way */
         need[i] = sha256_file_hex(p, have) != 0 || strcmp(have, u->files[i].sha256) != 0;
         count += need[i];
         if (need[i])

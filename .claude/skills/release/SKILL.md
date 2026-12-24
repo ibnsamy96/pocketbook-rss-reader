@@ -32,15 +32,15 @@ update format and the updater: `docs/releasing.md`.
    - checks the version is higher than the last tag;
    - updates `VERSION` and `CHANGELOG.md`;
    - builds and tests;
-   - packages `dist/`;
+   - packages `dist/` (`dist/app/` and `dist/debug/`, one zip each);
    - writes `dist/update.json`;
    - commits "Release vX.Y.Z" and tags it;
    - pushes over SSH;
    - runs `gh release create` with the zip, `update.json` and every installed file as an asset.
 6. **Check the release**: `gh release view vX.Y.Z` must list
-   `rssreader-pocketbook.zip`, `update.json`, `rssreader-app.bin`, `rssreader-debug-app.bin`,
-   `cacert.pem`, `NOTICES` and `sources-sample.json` (no font files and no license files:
-   the app uses the reader's fonts, and `NOTICES` replaces the license files).
+   `rssreader-pocketbook.zip`, `rssreader-debug.zip`, `update.json`, `rssreader-app.bin`,
+   `rssreader-debug-app.bin`, `cacert.pem`, `NOTICES` and `sources-sample.json`.
+   `rssreader-pocketbook.zip` must not contain the debug app.
 7. **Tell the user**: the version, what's in it, the release link, and how to update
    (Settings → Check for updates, or the zip from Releases).
    - Check `gh repo view --json visibility`. If it is still PRIVATE, remind them that
@@ -58,7 +58,7 @@ update format and the updater: `docs/releasing.md`.
 - **Never edit or delete** a published release or tag. If a release is broken, publish a
   new patch version.
 - **The installed-files list is generated from `dist/`.** A new file the app needs on the
-  reader must be added to `scripts/package.sh` and stay inside `rssreader/` (the
+  reader must be added to `scripts/package.sh` (under `dist/app/`) and stay inside `rssreader/` (the
   updater refuses anything else, see `update_path_ok` in `src/update.c`).
 - **If the script fails before the commit**, it restores `VERSION` and `CHANGELOG.md`;
   fix the problem and run it again.

@@ -20,7 +20,7 @@ publish() { # version notes-file assets...
     pv=$1 pn=$2
     shift 2
     gh release create "v$pv" --title "v$pv" --notes-file "$pn" --latest --verify-tag \
-        dist/rssreader-pocketbook.zip dist/update.json "$@"
+        dist/rssreader-pocketbook.zip dist/rssreader-debug.zip dist/update.json "$@"
     gh release view "v$pv" --json url,assets --jq '.url, (.assets[] | "  " + .name)'
 }
 

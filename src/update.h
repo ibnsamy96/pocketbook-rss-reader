@@ -16,6 +16,7 @@ typedef struct {
     char *path;  /* where it goes, relative to the applications folder */
     long size;
     char sha256[65];
+    int optional; /* updated only if already installed (the debug app) */
 } update_file_t;
 
 typedef struct {

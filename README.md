@@ -75,7 +75,9 @@ open any article on your phone.
 ## Install
 
 Download `rssreader-pocketbook.zip` from the newest release on the
-[Releases page](https://github.com/ibnsamy96/pocketbook-rss-reader/releases).
+[Releases page](https://github.com/ibnsamy96/pocketbook-rss-reader/releases). That is all
+you need. The release also has `rssreader-debug.zip`, which is only for reporting a problem
+(see Troubleshooting).
 
 1. Connect the reader to a computer by USB. It shows up as a drive.
 2. Unzip `rssreader-pocketbook.zip` on the computer. Copy everything inside it into the
@@ -84,13 +86,13 @@ Download `rssreader-pocketbook.zip` from the newest release on the
    ```
    applications/rssreader.app            the app
    applications/rssreader/               sample sources file, notices, your data
-   applications/rssreader-debug.app      only for reporting a problem, see Troubleshooting
    ```
 3. Eject the reader. **RSS Reader** appears in the Applications menu.
 
 To update, use **Settings → Check for updates** (see Updating below), or copy the new
 files over the old ones. Your sources and articles are kept either way.
-To uninstall, delete `rssreader.app`, `rssreader-debug.app` and the `rssreader` folder.
+To uninstall, delete `rssreader.app`, the `rssreader` folder and, if you installed it,
+`rssreader-debug.app`.
 
 ## Use
 
@@ -409,6 +411,10 @@ automatically.
 - **Reporting a problem**: use **rssreader-debug** only when something goes wrong in
   the app (for example, tapping the icon does nothing, or the app closes or shows an
   error). For everyday reading, open **RSS Reader** as usual.
+  0. If it isn't installed yet, download `rssreader-debug.zip` from the
+     [Releases page](https://github.com/ibnsamy96/pocketbook-rss-reader/releases), unzip it
+     and copy `rssreader-debug.app` into the **`applications`** folder next to
+     `rssreader.app`. Once installed, updates keep it up to date too.
   1. Open **rssreader-debug** from the Applications menu. It starts RSS Reader as
      usual: repeat what went wrong, then close the app.
   2. A screen shows the report's name, `RSS-Reader-debug-report_<date>_<time>.txt`, and
