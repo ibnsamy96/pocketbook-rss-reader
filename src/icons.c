@@ -229,6 +229,15 @@ void icon_draw(icon_t icon, int x, int y, int s, uint8_t c)
         gfx_triangle(P(22, 60), P(38, 76), P(14, 84), c);
         gfx_fill(x + s * 8 / 100, y + s * 88 / 100, s * 84 / 100, t, c);
         break;
+    case ICON_TAG:
+        /* A price tag, pointing to the top-left, with its hole. */
+        gfx_line(P(12, 12), P(48, 12), t, c);
+        gfx_line(P(48, 12), P(88, 52), t, c);
+        gfx_line(P(88, 52), P(52, 88), t, c);
+        gfx_line(P(52, 88), P(12, 48), t, c);
+        gfx_line(P(12, 48), P(12, 12), t, c);
+        gfx_circle(x + s * 30 / 100, y + s * 30 / 100, s * 8 / 100, t, c);
+        break;
     }
 #undef P
 }

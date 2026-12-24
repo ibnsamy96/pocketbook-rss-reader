@@ -226,6 +226,7 @@ static void stage_stats(void)
 }
 
 static void notes_shots(lang_t lang);
+static void tag_shots(lang_t lang);
 
 /* Check feeds, step 1 as staged lines; then the headlines page. */
 static void headlines_shots(lang_t lang)
@@ -907,6 +908,12 @@ static void run(lang_t lang)
     overlay_shots();
     headlines_shots(lang);
     notes_shots(lang);
+    {
+        int keep = shot_no;
+        shot_no = 200;
+        tag_shots(lang);
+        shot_no = keep;
+    }
     ui_open_screen(SCR_LIST);
     ui_progress(tr(S_REFRESHING), "الجزيرة نت", 3, 7);
     shot("progress");
@@ -1105,6 +1112,113 @@ static void notes_shots(lang_t lang)
     notes_save();
 }
 
+/* Tags: the Tags page, the editor, a tag's articles and the picker. Tags
+ * are made in the scene's language and removed at the end. */
+static void tag_shots(lang_t lang)
+{
+    int ar = lang == LANG_AR;
+    for (int i = 0; i < 4 && ui_dialog_active(); i++)
+        ui_key(UIK_BACK);
+    while (tags_count())
+        tags_delete(tags_get(0)->id);
+    ui_open_screen(SCR_LIST);
+    screen_list.action(ACT_TAGS, 0);
+    shot("tags_empty");
+
+    /* A new tag in the editor: name typed, a color chosen. */
+    screen_tags.action(ACT_TAG_NEW, 0);
+    shot("tag_new");
+    input_queue[0] = ar ? "\xD8\xB1\xD9\x8A\xD8\xA7\xD8\xB6\xD8\xA9" : "Sport"; /* رياضة */
+    input_n = 1;
+    input_pos = 0;
+    screen_tag_edit.action(ACT_TAG_NAME, 0);
+    screen_tag_edit.action(ACT_TAG_COLOR, TAG_GREEN);
+    shot("tag_new_filled");
+    screen_tag_edit.action(ACT_TAG_SAVE, 0);
+    if (ui_current() != SCR_TAGS || tags_count() != 1)
+        fprintf(stderr, "tags-check: FAIL save did not make the tag\n");
+    /* The same name again (another case): refused. */
+    input_queue[0] = ar ? "\xD8\xB1\xD9\x8A\xD8\xA7\xD8\xB6\xD8\xA9" : "SPORT";
+    input_n = 1;
+    input_pos = 0;
+    screen_tags.action(ACT_TAG_NEW, 0);
+    screen_tag_edit.action(ACT_TAG_NAME, 0);
+    screen_tag_edit.action(ACT_TAG_SAVE, 0);
+    shot("tag_duplicate");
+    if (tags_count() != 1)
+        fprintf(stderr, "tags-check: FAIL duplicate name accepted\n");
+    ui_key(UIK_BACK); /* the message */
+    ui_key(UIK_BACK); /* the editor */
+    input_n = input_pos = 0;
+
+    /* More tags, and some articles of the scene's language tagged. */
+    static const char *en_names[] = {"Technology", "Middle East", "Read later", "Economy", "Science"};
+    static const char *ar_names[] = {"\xD8\xAA\xD9\x82\xD9\x86\xD9\x8A\xD8\xA9",                     /* تقنية */
+                                     "\xD8\xA7\xD9\x84\xD8\xB4\xD8\xB1\xD9\x82 \xD8\xA7\xD9\x84\xD8\xA3\xD9\x88\xD8\xB3\xD8\xB7", /* الشرق الأوسط */
+                                     "\xD8\xA3\xD9\x82\xD8\xB1\xD8\xA3 \xD9\x84\xD8\xA7\xD8\xAD\xD9\x82\xD9\x8B\xD8\xA7", /* أقرأ لاحقًا */
+                                     "\xD8\xA7\xD9\x82\xD8\xAA\xD8\xB5\xD8\xA7\xD8\xAF",                 /* اقتصاد */
+                                     "\xD8\xB9\xD9\x84\xD9\x88\xD9\x85"};                                /* علوم */
+    static const tag_color_t colors[] = {TAG_BLUE, TAG_ORANGE, TAG_PURPLE, TAG_YELLOW, TAG_TEAL};
+    int ids[6];
+    ids[0] = tags_get(0)->id;
+    for (int i = 0; i < 5; i++)
+        tags_add(ar ? ar_names[i] : en_names[i], colors[i], &ids[i + 1]);
+    int k = 0;
+    for (int i = 0; i < store_article_count(); i++) {
+        const article_t *a = store_article(i);
+        if (text_is_rtl(a->title) != ar)
+            continue;
+        store_article_set_tag(i, ids[k % 3], 1);
+        if (k % 2 == 0)
+            store_article_set_tag(i, ids[2], 1);
+        if (k % 3 == 0)
+            store_article_set_tag(i, ids[3], 1);
+        k++;
+    }
+    tags_save();
+    store_save_index();
+    ui_refresh_screen(1);
+    shot("tags");
+
+    /* A tag's articles. */
+    screen_tags.action(ACT_TAG_OPEN, ids[0]);
+    shot("tag_articles");
+    ui_key(UIK_BACK);
+
+    /* Editing a tag, and the question before deleting one. */
+    screen_tags.action(ACT_TAG_EDIT, ids[2]);
+    shot("tag_edit");
+    screen_tag_edit.action(ACT_TAG_DELETE, 0);
+    shot("tag_delete_q");
+    ui_key(UIK_BACK);
+    ui_key(UIK_BACK);
+
+    /* The picker, for one article and for several. */
+    int one = -1, sel[3], ns = 0;
+    for (int i = 0; i < store_article_count() && ns < 3; i++)
+        if (text_is_rtl(store_article(i)->title) == ar) {
+            if (one < 0)
+                one = i;
+            sel[ns++] = i;
+        }
+    tag_pick_articles(&one, 1);
+    shot("tag_pick_one");
+    screen_tag_pick.action(ACT_TAG_PICK, ids[5]);
+    if (!store_article_has_tag(one, ids[5]))
+        fprintf(stderr, "tags-check: FAIL picking did not tag the article\n");
+    ui_key(UIK_BACK);
+    tag_pick_articles(sel, ns);
+    shot("tag_pick_many");
+    ui_key(UIK_BACK);
+
+    /* Deleting a tag takes it off the articles. */
+    int del = ids[4], had = store_tag_article_count(ids[4]);
+    tags_delete(del);
+    if (had && store_tag_article_count(del))
+        fprintf(stderr, "tags-check: FAIL deleted tag left on articles\n");
+    ui_go_home();
+}
+
 /* All icons at a few sizes, black on white and white on black. */
 static void icon_sheet(void)
 {
@@ -1154,6 +1268,8 @@ static void tag_sheet(void)
         }
         y += h + 40;
     }
+    for (int k = 0; k < 3; k++) /* the tag icon */
+        icon_draw(ICON_TAG, 40 + k * 160, y, 40 + 30 * k, GFX_BLACK);
     char path[1024];
     snprintf(path, sizeof(path), "%s/tags.png", out_dir);
     gfx_save_png(path);

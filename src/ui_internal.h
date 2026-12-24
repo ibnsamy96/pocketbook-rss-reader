@@ -35,6 +35,10 @@ typedef enum {
     SCR_NOTE,      /* one highlight and its note */
     SCR_NOTES,     /* all highlights and notes */
     SCR_NOTES_EXPORT, /* export notes: file type, grouping, contents, PDF look */
+    SCR_TAGS,         /* every tag */
+    SCR_TAG_ARTICLES, /* one tag's articles */
+    SCR_TAG_EDIT,     /* a tag's name and color */
+    SCR_TAG_PICK,     /* tags of articles, or a source's tag */
     SCR_COUNT
 } screen_id;
 
@@ -163,6 +167,18 @@ typedef enum {
     ACT_PDF_THEME,       /* param: theme */
     ACT_PDF_FONT,
     ACT_PDF_EXPORT,
+    ACT_TAGS,         /* opens the Tags page */
+    ACT_TAG_OPEN,     /* param: tag id */
+    ACT_TAG_EDIT,     /* param: tag id */
+    ACT_TAG_NEW,
+    ACT_TAG_NAME,
+    ACT_TAG_COLOR,    /* param: tag_color_t */
+    ACT_TAG_SAVE,
+    ACT_TAG_DELETE,
+    ACT_TAG_PICK,     /* param: tag id (0: no tag) */
+    ACT_TAG_ARTICLE,  /* article page: its tags */
+    ACT_TAG_SELECTED, /* select mode: tag the chosen articles */
+    ACT_FILTER_TAG,   /* param: tag id, 0: no tag */
 } action_t;
 
 /* ---- layout: all sizes are for a 1072 px wide screen and scaled. */
@@ -328,6 +344,16 @@ void qr_show(const char *text);
 void note_open(const char *note_id, int from_article);
 /* The notes view: all, or one article's. */
 void notes_open(void);
+/* ---- tags (ui_tags.c) */
+extern const screen_t screen_tags, screen_tag_articles, screen_tag_edit, screen_tag_pick;
+void tags_open(void);
+const char *tag_color_name(int color);
+/* The editor: id 0 makes a new tag. done (may be NULL) gets the id after Save. */
+void tag_edit_open(int id, void (*done)(int id));
+/* The picker for articles (by index), or a source's one tag (done gets the
+ * tag chosen, 0 for none, after the picker closed). */
+void tag_pick_articles(const int *idx, int n);
+void tag_pick_source(int source, int current, void (*done)(int tag));
 void notes_open_article(const char *article_id);
 void notes_back(void);
 void notes_search(const char *text);

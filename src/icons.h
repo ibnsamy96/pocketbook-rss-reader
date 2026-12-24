@@ -35,6 +35,7 @@ typedef enum {
     ICON_TRASH,         /* delete */
     ICON_QR,            /* share as QR code */
     ICON_HIGHLIGHT,     /* a marker */
+    ICON_TAG,           /* tags */
 } icon_t;
 
 /* Draws icon inside the square at x, y with side s. */

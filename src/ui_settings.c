@@ -5,6 +5,7 @@
 #include "prefs.h"
 #include "stats.h"
 #include "store.h"
+#include "tags.h"
 #include "ui_internal.h"
 #include "update.h"
 #include "version.h"
@@ -65,7 +66,7 @@ static void draw_hub(void)
         y += rh;
     }
     snprintf(sum, sizeof(sum), tr(S_SUM_SOURCES), store_source_count(), store_words_count(KW_SUGGEST),
-             store_words_count(KW_EXCLUDE));
+             store_words_count(KW_EXCLUDE), tags_count());
     draw_nav_row(y, rh, ICON_RSS, tr(S_SOURCES_WORDS), sum, ACT_SECTION, SEC_SOURCES);
     y += rh;
     draw_nav_row(y, rh, ICON_BOOKS, tr(S_LIBRARY), tr(store_library_visible() ? S_LIB_SHOWN : S_LIB_HIDDEN),
@@ -104,6 +105,8 @@ static void draw_sources(int y)
     y += rh;
     snprintf(d, sizeof(d), tr(S_EXCLUDE_D), store_words_count(KW_EXCLUDE));
     draw_nav_row(y, rh, ICON_CROSS, tr(S_EXCLUDED_WORDS), d, ACT_EXCLUDED, 0);
+    y += rh;
+    draw_nav_row(y, rh, ICON_TAG, tr(S_TAGS), tr(S_TAGS_D), ACT_TAGS, 0);
 }
 
 static void draw_library(int y)
@@ -282,6 +285,9 @@ static void action(action_t a, int param)
         break;
     case ACT_STATS:
         stats_open();
+        break;
+    case ACT_TAGS:
+        tags_open();
         break;
     case ACT_EXCLUDED:
         keywords_open(KW_EXCLUDE);
