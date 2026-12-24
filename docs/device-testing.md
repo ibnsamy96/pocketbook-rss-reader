@@ -114,6 +114,21 @@
     "Continuing from N%". Change the text size and reopen: the same text.
 37. **Debug app updates**: on a reader without `rssreader-debug.app`, update: it is not
     added. With it installed, it is updated.
+38. **Tags**: make three tags with different colors. Each color's pattern is different,
+    and the names are readable. Rename one, then try a name already used (refused, also
+    in other case). Restart the app: the tags, their colors and the articles' tags are kept.
+39. **Tag articles**: in an article, tap **+ Tag** and tick two tags: the chips show
+    under the title, and in the list row. Select three articles → **Tag**: a tag only
+    some have shows a dash; tap it: all three have it.
+40. **A source's tag**: give a source with articles a tag → the question → **Only new
+    ones**: the old articles have no tag. Check feeds and download from that source: the
+    new ones have the tag. Choose another tag → **Tag them too**: all of them have it.
+41. **Tag filter**: Filters → tap a tag → Apply: only articles with that tag, and the
+    count at the top. Add **No tag**: untagged ones too. Delete the tag: it leaves the
+    filter and the articles.
+42. **Color reader** (if one is available): the tag swatches are in color, everywhere
+    (Tags page, editor, chips, filters). `run.log` shows "depth" more than 8. On the 632
+    it shows depth 8 and the swatches are gray patterns.
 
 ## Debugging
 

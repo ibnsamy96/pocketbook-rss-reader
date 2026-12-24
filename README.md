@@ -8,6 +8,18 @@ open any article on your phone.
 
 ## Screenshots
 
+| Tags | الوسوم | Tag editor | وسوم المقالة |
+| --- | --- | --- | --- |
+| <img src="screenshots/tags-en.png" width="200"> | <img src="screenshots/tags-ar.png" width="200"> | <img src="screenshots/tag-editor-en.png" width="200"> | <img src="screenshots/article-tags-ar.png" width="200"> |
+
+| Tags in the list | وسم المقالات المختارة | A source's tag | الوسوم في التصفية |
+| --- | --- | --- | --- |
+| <img src="screenshots/list-tags-en.png" width="200"> | <img src="screenshots/tag-pick-many-ar.png" width="200"> | <img src="screenshots/source-tag-en.png" width="200"> | <img src="screenshots/filters-tags-ar.png" width="200"> |
+
+| A tag's articles | Tag colors on a gray screen | The same on a color screen |  |
+| --- | --- | --- | --- |
+| <img src="screenshots/tag-articles-en.png" width="200"> | <img src="screenshots/tag-colors-gray.png" width="200"> | <img src="screenshots/tag-colors-color.png" width="200"> |  |
+
 | Select text | تحديد النص | Highlights | بطاقة التظليل |
 | --- | --- | --- | --- |
 | <img src="screenshots/select-text-en.png" width="200"> | <img src="screenshots/select-text-ar.png" width="200"> | <img src="screenshots/highlights-en.png" width="200"> | <img src="screenshots/note-card-ar.png" width="200"> |
@@ -141,15 +153,17 @@ Newest articles first. Each one shows its picture, title, source, date, an estim
 reading time (at about 200 words a minute) and the first two lines of text. Articles
 you have read have a gray title and a check mark. A started article shows how far you
 read ("45%", with a thin bar), a starred one a star, and one with highlights how many
-("3 marked").
+("3 marked"). A tagged article shows up to three of its tags (and "+2" for the rest).
 
 - **Tap** an article to read it.
 - **Turn pages** with the page keys, the arrows under the list, or a swipe.
 - **Search** (the magnifier at the top): see below.
 - **Filters** (the funnel at the top): see below.
+- **Tags** (the tag at the top): see below.
 - **Statistics** (the chart at the top): see below.
 - **Check feeds**: see below.
-- **Select**: mark several articles as read or unread, star them, or delete them (see below).
+- **Select**: mark several articles as read or unread, star them, tag them, or delete
+  them (see below).
 - **Notes**: your highlights and notes (see below).
 - **Settings**: language, appearance, reading, your sources and words.
 
@@ -161,6 +175,9 @@ Tap the funnel at the top of the list. A panel opens over the list:
 
 - **Read status**: **All**, **Unread** or **Read**.
 - **Stars**: **All**, **Starred** or **Not starred**.
+- **Tags** (when you have tags): tap tags to show only the articles that have **any**
+  of them, and **No tag** for articles with no tag. A chosen tag has a thick frame.
+  When they don't all fit, the **›** chip shows the next ones. None chosen means all.
 - **Sources**: **All sources**, or tick the ones you want. A deleted source whose
   articles you kept is listed too, marked "deleted source". A source you turned off
   is marked "turned off".
@@ -180,10 +197,38 @@ filters on, only the articles that pass them).
 - **Mark read** / **Mark unread** change the ticked articles at once.
 - **Star** / **Unstar** do the same for stars. Starred articles are never deleted
   automatically.
+- **Tag** opens the tag list for the ticked articles. A tag all of them have is
+  ticked, one only some have shows a dash. Tap a tag to add it to all of them; tap a
+  ticked tag to take it off all of them.
 - **Delete** asks first, then deletes the ticked articles with their pictures.
   A deleted article is not offered again by the next check, even if it is still
   in the feed.
 - **Done** (or the Back or Menu key) leaves select mode.
+
+### Tags
+
+Tags group articles like folders, but one article can have several tags. You make the
+tags and give each one a color.
+
+- **The Tags page**: the tag at the top of the list, or Settings → Sources and words →
+  **Tags**. Each tag shows its color and how many articles have it. Tap a tag to see its
+  articles (newest first), and the pencil to change it. **New tag** makes one.
+- **A tag** has a name (up to 40 letters, each name only once; case and Arabic letter
+  forms don't matter) and one of ten colors: red, orange, yellow, green, teal, blue,
+  purple, pink, brown and gray. They are soft colors that color e-ink readers show
+  well. On a reader without color, like the PocketBook 632, each color is a different
+  gray pattern (solid, stripes, dots, squares), and the name is always shown next to
+  it. **Delete** asks first and says how many articles and sources have the tag; the
+  articles themselves stay. You can have up to 50 tags.
+- **Tag an article**: its tags are under the title on the first page, followed by
+  **+ Tag**. Tap them to tick or untick tags, or make a new one (it is ticked right
+  away). An article can have up to 8 tags.
+- **Tag several articles**: Select → tick them → **Tag** (see above).
+- **Tag a source**: Settings → Manage sources → tap the source → **Tag**. Every new
+  article from that source gets the tag when it is downloaded. If the source already
+  has articles, the app asks whether to tag them too: **Only new ones** or **Tag them
+  too**. Choose **No tag** to stop. Manage sources shows each source's tag.
+- **Show only some tags**: the Tags group in Filters (see above).
 
 ### Check feeds
 
@@ -366,7 +411,8 @@ Open it from **Settings → Manage sources**.
   "Off".
 - **Tap a source** to see its details: the full link, whether you added it yourself
   or it came from a sources file, how many articles are saved, and the date of the
-  latest one. There you can change its name or link, or delete it.
+  latest one. There you can change its name or link, give it a tag (see Tags), or
+  delete it.
 - **Add** opens the **Add sources** page, which has the three ways to add sources:
   - **Add source**: type a name and a feed link (RSS or Atom). If you leave the name
     empty, the site's address is used.
@@ -458,6 +504,7 @@ Settings is a list of sections:
     - **Highlight and tick**: they stand out and start ticked, ready to download.
   - **Excluded words**: the reverse. Headlines with one of these words are hidden on
     the headlines page and never downloaded with Download all.
+  - **Tags**: the Tags page (see Tags above).
 - **Device Library**: downloaded articles stay inside the app and don't appear in the
   reader's Library. Turn on **Show downloaded articles in the Library** to list them
   there too. The Library changes after the reader rescans its files: restart it, or
@@ -525,6 +572,8 @@ articles per source** are kept. Older ones and their pictures are deleted
 automatically. Starred articles, and articles you kept when deleting their source, are
 never deleted automatically. Highlights and notes are in `notes.json` and reading
 statistics in `reading.json`, in the same folder; deleting articles doesn't touch them.
+Your tags are in `tags.json`; which articles and sources have them is saved with the
+articles and sources.
 
 ## Troubleshooting
 

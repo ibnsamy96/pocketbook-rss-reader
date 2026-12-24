@@ -12,6 +12,8 @@ and PC tools that render the same screens to PNG.
 | `src/export.c` | PDF page templates and colour themes, page layout drawn to a PDF or to the screen (preview); notes export (PDF, text, Markdown) |
 | `src/prefs.c` | display and reading choices: theme and colors, reading mode and values, zen, one-time tips, notes view and export choices (saved in `settings.json`) |
 | `src/notes.c` | highlights and notes (`notes.json`), kept when their article is deleted |
+| `src/tags.c` | the user's tags (`tags.json`): names, colors, ids never reused; the 10-color palette with each color's gray tone and pattern |
+| `src/ui_tags.c` | Tags page, a tag's articles, the tag editor, and the tag picker (one article, several, or a source) |
 | `src/stats.c` | reading statistics (`reading.json`): page views, opened/finished, per day, hour and weekday; the summary the Statistics page draws |
 | `src/update.c` | in-app update from GitHub Releases: `update.json`, version compare, checked download and replace (see releasing.md) |
 | `src/sha256.c` | SHA-256 for update checks |
@@ -20,7 +22,7 @@ and PC tools that render the same screens to PNG.
 | `src/fonts.c` | font registry: scans the reader's font folders, groups TTF/OTF files into families, finds Arabic support, picks Automatic |
 | `src/search.c` | text folding (case, Arabic letter variants, tashkeel) and article search |
 | `src/gfx.c` | 8-bit canvas, shown via InkView `DrawBitmap` + partial/full updates (saved as PNG on the PC); anti-aliased lines, circles, triangles |
-| `src/icons.c` | icons drawn with gfx shapes (status icons, search, share) |
+| `src/icons.c` | icons drawn with gfx shapes (status icons, search, share, tag) |
 | `src/feed.c` | RSS 2.0 / RDF / Atom parser (expat), dates, images (media:*, enclosure) |
 | `src/html.c` | HTML to text, main-article extraction, og:image discovery, picture markers and their URLs |
 | `src/charset.c` | windows-1256, ISO-8859-6, windows-1252 to UTF-8 |
@@ -61,13 +63,14 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 
 | Path | Contents |
 | --- | --- |
-| `settings.json` | language, `library_visible` (0/1), `last_version`, font (`{"family","regular","bold"}` file paths, absent = Automatic), `sync_files` (`[{"url","last_sync","count"}]`), `pdf` (`{"template","theme","font"}`, font absent = the app's font), deleted synced sources ("ignored"), `filter` (`{"read":0 all/1 unread/2 read,"sources":[urls]}`, absent = no filters), `keywords` (`[words]`, at most 50), `suggest` (`"highlight"` or `"tick"`), `excluded` (`[words]`), `theme` (`{"mode":"device|light|dark|custom","bg","fg","invert_pictures"}`), `reading` (sizes, spacing, margin, align; the mode is worked out from the values), `zen`, `tips` (bits of one-time tips shown), `notes_view` (`"article"`/`"all"`), `notes_export` (`{"format","group","newest","include"}`) |
+| `settings.json` | language, `library_visible` (0/1), `last_version`, font (`{"family","regular","bold"}` file paths, absent = Automatic), `sync_files` (`[{"url","last_sync","count"}]`), `pdf` (`{"template","theme","font"}`, font absent = the app's font), deleted synced sources ("ignored"), `filter` (`{"read":0 all/1 unread/2 read,"star","sources":[urls],"tags":[tag ids],"untagged":true}`, absent = no filters; an article passes the tag part if it has any of the tags, or no tag with `untagged`), `keywords` (`[words]`, at most 50), `suggest` (`"highlight"` or `"tick"`), `excluded` (`[words]`), `theme` (`{"mode":"device|light|dark|custom","bg","fg","invert_pictures"}`), `reading` (sizes, spacing, margin, align; the mode is worked out from the values), `zen`, `tips` (bits of one-time tips shown), `notes_view` (`"article"`/`"all"`), `notes_export` (`{"format","group","newest","include"}`) |
 | `notes.json` | `{"notes":[{"id","article_id","article_title","source_name","link","quote","note","start","end","created","edited"}]}`; `start`/`end` are character offsets in the article text (all text blocks in order). The title and quote are copies, so a note outlives its article |
+| `tags.json` | `{"next":7,"tags":[{"id":3,"name":"Sport","color":"green"}]}`, at most 50; names are unique after `search_normalize`; `next` keeps ids from being reused. Colors: red, orange, yellow, green, teal, blue, purple, pink, brown, gray |
 | `reading.json` | reading statistics: per day (seconds, pages, opened, finished, words), per article, per hour and weekday. One page view counts at most 5 minutes |
-| `sources.json` | `{"sources":[{"name","url","sync","disabled"}]}`, `sync` = the sources file a source came from, `"disabled":true` = turned off (not checked, articles kept) |
+| `sources.json` | `{"sources":[{"name","url","sync","disabled","tag"}]}`, `sync` = the sources file a source came from, `"disabled":true` = turned off (not checked, articles kept), `tag` = the tag id its new articles get (`store_add_article` adds it). Exported sources files don't carry tags |
 | `seen.json` | headlines already shown on the headlines page `{"seen":[{"id","src"}]}`; the others are marked New. Ids a feed no longer has are dropped when that feed was read without error |
 | `deleted.json` | tombstones of deleted articles `[{"id","source_url","time"}]`, kept 90 days or until the source is removed |
-| `articles/index.json` | article metadata (with `"read":true`; `"kept":true` for articles kept when their source was deleted, never pruned; `"words"`, counted when saved or the first time shown; `"starred"`, never pruned; `"pos"`, the character offset of the page left, and `"progress"`, 0–100), newest first |
+| `articles/index.json` | article metadata (with `"read":true`; `"kept":true` for articles kept when their source was deleted, never pruned; `"words"`, counted when saved or the first time shown; `"starred"`, never pruned; `"pos"`, the character offset of the page left, and `"progress"`, 0–100; `"tags"`, up to 8 tag ids), newest first. Ids of tags that no longer exist are dropped when loading |
 | `articles/<id>.rsa` | article text, paragraphs separated by `\n`; a paragraph `\x1E<k>` stands for picture k |
 | `images/<id>.thumb` | 168×168 grayscale list thumbnail (raw, "PBT1" header) |
 | `images/<id>.rsp` | grayscale article picture (JPEG), at most 960×640 |
@@ -142,6 +145,15 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
   the fast black-and-white update, at most every 60 ms; the release does a normal
   partial update to bring back the grays. Highlight tap areas are added after the page
   tap zones, so they win.
+- **Tag colors**: `tag_swatch` draws a tag's gray pattern with `gfx_blit`, so it keeps
+  its tones in every theme, and records the rectangle with `gfx_color_rect`. On the
+  device, `gfx_update` paints recorded rectangles with `FillArea(x, y, w, h, 0xRRGGBB)`
+  after `DrawBitmap` when `GetHardwareDepth()` is more than 8 (color screens); the
+  632 reports 8 and keeps the pattern. Anything filled over a recorded rectangle removes
+  it, and `gfx_clear` clears them. `gfx_save_png_color` (host) writes the screen as a
+  color reader would show it. `run.log` records the screen depth at start.
+- **Tag chips** (`tag_chip`) are mirrored like the rest of the interface; under an
+  article's meta line and in list rows they flow in the article's direction.
 
 ## Fonts
 

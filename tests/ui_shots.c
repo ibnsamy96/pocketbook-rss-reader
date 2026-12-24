@@ -713,12 +713,12 @@ static void run(lang_t lang)
     if (guide_active() || ui_current() != SCR_SETTINGS)
         fprintf(stderr, "guide-check: FAIL tour did not end in Settings\n");
     ui_refresh_screen(1);
-    if (guide_start_whatsnew("1.4.0", "1.4.1")) {
+    if (guide_start_whatsnew("1.4.1", "1.5.0")) {
         ui_refresh_screen(1);
         shot("whatsnew");
         ui_key(UIK_BACK);
     } else {
-        fprintf(stderr, "guide-check: FAIL no What's new for 1.1.0\n");
+        fprintf(stderr, "guide-check: FAIL no What's new for 1.5.0\n");
     }
     if (guide_active())
         fprintf(stderr, "guide-check: FAIL Back did not close What's new\n");
@@ -1276,6 +1276,13 @@ static void tag_shots(lang_t lang)
     tags_delete(del);
     if (had && store_tag_article_count(del))
         fprintf(stderr, "tags-check: FAIL deleted tag left on articles\n");
+    /* Leave no tags for the scenes after these. */
+    while (tags_count())
+        tags_delete(tags_get(0)->id);
+    tags_save();
+    store_save_index();
+    store_save_sources();
+    store_save_settings();
     ui_go_home();
 }
 
@@ -1305,6 +1312,7 @@ static void icon_sheet(void)
  * reader would, with chips in a few sizes. */
 static void tag_sheet(void)
 {
+    ui_init(); /* the sizes chips use */
     gfx_clear(GFX_WHITE);
     static const char *names[TAG_COLORS] = {"Red", "Orange", "Yellow", "Green", "Teal",
                                             "Blue", "Purple", "Pink", "Brown", "Gray"};

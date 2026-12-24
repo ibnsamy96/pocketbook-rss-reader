@@ -9,6 +9,18 @@
  * short lines written for the reader's owner). scripts/release.sh checks
  * that the version being released is here. */
 const whatsnew_t whatsnew_table[] = {
+    {"1.5.0",
+     "• Tags: group articles like folders, but an article can have several tags. Make tags and give "
+     "each one a color. Color readers show the real color; other readers show a gray pattern.\n"
+     "• Tag an article from its first page (+ Tag), several at once with Select → Tag, or a whole "
+     "source: its new articles are tagged by themselves.\n"
+     "• The Tags page (the tag at the top) shows each tag's articles, and Filters can show only "
+     "some tags.",
+     "• الوسوم: اجمع المقالات كالمجلدات، لكن المقالة الواحدة يمكن أن تحمل أكثر من وسم. أنشئ وسومًا "
+     "واختر لون كل منها. الأجهزة الملوّنة تعرض اللون نفسه، والأجهزة الأخرى تعرض نقشًا رماديًا.\n"
+     "• ضع وسمًا على مقالة من صفحتها الأولى (+ وسم)، أو على عدة مقالات معًا من «اختيار» ثم «وسم»، "
+     "أو على مصدر كامل فتأخذه مقالاته الجديدة تلقائيًا.\n"
+     "• صفحة الوسوم (الوسم في الأعلى) تعرض مقالات كل وسم، والتصفية تعرض وسومًا معيّنة فقط."},
     {"1.4.1",
      "• The app brings its own font again (IBM Plex Sans Arabic), so text no longer shows as boxes "
      "on readers whose fonts can't draw it. Your other fonts can still be chosen in Settings.",
