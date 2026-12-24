@@ -11,7 +11,7 @@
 int headline_row_height(void) { return px(168); }
 
 void headline_row_draw(int lx, int w, int y, int h, const char *title, const char *meta, int checked, int suggested,
-                       int is_new, action_t action, int param)
+                       int excluded, int is_new, action_t action, int param)
 {
     const int box = px(52), gap = px(26), bar = px(10);
     /* A suggested headline: a thick bar at the start edge, a star, bold. */
@@ -28,9 +28,17 @@ void headline_row_draw(int lx, int w, int y, int h, const char *title, const cha
         tw -= ss + px(12);
     }
     cy += text_draw_simple(title && *title ? title : "-", FS.title_list, suggested ? TFONT_BOLD : TFONT_REGULAR,
-                           mx(tx, tw), cy, tw, 2, align_start(), GFX_BLACK);
+                           mx(tx, tw), cy, tw, 2, align_start(), excluded ? GFX_GRAY : GFX_BLACK);
     cy += px(8);
     int mxs = tx;
+    if (excluded) {
+        /* "Excluded": framed, before the source and date. */
+        const char *el = tr(S_EXCLUDED_TAG);
+        int lw = text_width(el, FS.small, TFONT_BOLD) + px(20), lh = text_line_height(FS.small) + px(4);
+        gfx_frame(mx(mxs, lw), cy, lw, lh, px(2), GFX_DARK);
+        text_draw_simple(el, FS.small, TFONT_BOLD, mx(mxs, lw), cy + px(2), lw, 1, TALIGN_CENTER, GFX_DARK);
+        mxs += lw + px(14);
+    }
     if (is_new) {
         /* "New": white on black, before the source and date. */
         const char *nl = tr(S_NEW_TAG);
@@ -64,6 +72,7 @@ static int *page_start; /* first line of each page */
 static int npages = 1;
 static int page;
 static char query[128];
+static int show_excluded; /* excluded headlines are shown (grayed) */
 
 static headlines_t *H(void) { return refresh_headlines(); }
 
@@ -110,7 +119,7 @@ static void build(void)
             end++;
         int any = 0;
         for (int k = i; k < end; k++) {
-            if (!matches(k, nq))
+            if (!matches(k, nq) || (H()->items[k].excluded && !show_excluded))
                 continue;
             if (!any)
                 add_line(-1, i);
@@ -120,6 +129,14 @@ static void build(void)
         i = end;
     }
     free(nq);
+}
+
+static int excluded_count(void)
+{
+    int n = 0;
+    for (int i = 0; i < H()->n; i++)
+        n += H()->items[i].excluded;
+    return n;
 }
 
 static int header_row_h(void) { return px(88); }
@@ -135,6 +152,8 @@ static void layout(int *top, int *list_y, int *list_h, int *pager_y, int *bar_y)
     if (query[0])
         y += px(64);
     y += px(92); /* Select all */
+    if (excluded_count())
+        y += px(64); /* "N hidden by excluded words · Show" */
     *list_y = y;
     *list_h = *pager_y - y;
 }
@@ -180,6 +199,8 @@ static int all_picked(int first)
     for (int i = 0; i < nlines; i++) {
         if (lines[i].item < 0 || (first >= 0 && lines[i].first != first))
             continue;
+        if (H()->items[lines[i].item].excluded)
+            continue; /* Select all leaves them out */
         any = 1;
         if (!H()->items[lines[i].item].picked)
             return 0;
@@ -190,7 +211,7 @@ static int all_picked(int first)
 static void set_picked(int first, int on)
 {
     for (int i = 0; i < nlines; i++)
-        if (lines[i].item >= 0 && (first < 0 || lines[i].first == first))
+        if (lines[i].item >= 0 && (first < 0 || lines[i].first == first) && !H()->items[lines[i].item].excluded)
             H()->items[lines[i].item].picked = on;
 }
 
@@ -222,6 +243,7 @@ static void enter(void)
 {
     page = 0;
     query[0] = 0;
+    show_excluded = 0;
     build();
     paginate();
     mark_seen();
@@ -281,6 +303,23 @@ static void draw(void)
         if (shown)
             hit_add(0, y, ui_W, h, ACT_HL_ALL, 0);
         gfx_hline(0, y + h - px(2), ui_W, px(2), GFX_GRAY);
+        y += h;
+    }
+    /* Hidden by excluded words, with Show / Hide. */
+    if (excluded_count()) {
+        int h = px(64);
+        char hid[128];
+        snprintf(hid, sizeof(hid), tr(S_HL_HIDDEN_N), excluded_count());
+        const char *btn = tr(show_excluded ? S_HIDE : S_SHOW);
+        int bw = text_width(btn, FS.meta + px(2), TFONT_BOLD) + px(40);
+        int lh = text_line_height(FS.meta + px(2));
+        text_draw_simple(hid, FS.meta + px(2), TFONT_REGULAR, mx(m, w - bw - px(20)), y + (h - lh) / 2,
+                         w - bw - px(20), 1, align_start(), GFX_DARK);
+        int bx = mx(m + w - bw, bw);
+        text_draw_simple(btn, FS.meta + px(2), TFONT_BOLD, bx, y + (h - lh) / 2, bw, 1, TALIGN_CENTER, GFX_BLACK);
+        gfx_hline(bx + px(14), y + (h + lh) / 2, bw - px(28), px(2), GFX_BLACK);
+        hit_add(0, y, ui_W, h, ACT_HL_EXCLUDED, 0);
+        gfx_hline(0, y + h - px(2), ui_W, px(2), GFX_LIGHT);
     }
 
     if (!nlines) {
@@ -300,7 +339,7 @@ static void draw(void)
                 char meta[160];
                 format_date(hd->date, meta, sizeof(meta));
                 /* Checkboxes line up with the source headers (bar + gap before the box). */
-                headline_row_draw(m - px(26), ui_W - 2 * m + px(26), ly, h, hd->title, meta, hd->picked, hd->suggested, hd->is_new,
+                headline_row_draw(m - px(26), ui_W - 2 * m + px(26), ly, h, hd->title, meta, hd->picked, hd->suggested, hd->excluded, hd->is_new,
                                   ACT_HL_TOGGLE, l->item);
                 if (i + 1 < end && lines[i + 1].item >= 0)
                     gfx_hline(m, ly + h - 1, w, px(2), GFX_LIGHT);
@@ -315,7 +354,7 @@ static void draw(void)
     gfx_hline(0, bar_y, ui_W, px(4), GFX_BLACK);
     char b1[64], b2[64];
     snprintf(b1, sizeof(b1), tr(S_HL_DOWNLOAD_N), picked_count());
-    snprintf(b2, sizeof(b2), tr(S_HL_DOWNLOAD_ALL_N), H()->n);
+    snprintf(b2, sizeof(b2), tr(S_HL_DOWNLOAD_ALL_N), H()->n - excluded_count());
     int half = ui_W / 2, bh = ui_H - bar_y - px(4);
     draw_button(0, bar_y + px(4), half, bh, b1, BTN_PLAIN, ACT_HL_DOWNLOAD, 0);
     draw_button(half, bar_y + px(4), ui_W - half, bh, b2, BTN_PLAIN, ACT_HL_DOWNLOAD_ALL, 0);
@@ -390,6 +429,11 @@ static void action(action_t a, int param)
         set_picked(-1, !all_picked(-1));
         ui_refresh_screen(0);
         break;
+    case ACT_HL_EXCLUDED:
+        show_excluded = !show_excluded;
+        build();
+        ui_refresh_screen(1);
+        break;
     case ACT_HL_SEARCH:
         platform_text_input(tr(S_HL_SEARCH_TITLE), query, (int)sizeof(query) - 1, 0, on_query, NULL);
         break;
@@ -407,8 +451,12 @@ static void action(action_t a, int param)
         start_download();
         break;
     case ACT_HL_DOWNLOAD_ALL:
-        for (int i = 0; i < H()->n; i++)
-            H()->items[i].picked = 1;
+        for (int i = 0; i < H()->n; i++) /* all but the excluded ones */
+            H()->items[i].picked = !H()->items[i].excluded;
+        if (!picked_count()) {
+            ui_message(tr(S_SELECT_FIRST));
+            return;
+        }
         start_download();
         break;
     default:

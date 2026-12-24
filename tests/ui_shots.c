@@ -177,7 +177,8 @@ static void stage_headlines(lang_t lang)
         x->date = 1766300000 - i * 2400;
         x->feed_pos = i;
         x->is_new = rows[i][1][0] == '1';
-        x->suggested = store_title_suggested(x->title);
+        x->excluded = store_title_excluded(x->title);
+        x->suggested = !x->excluded && store_title_suggested(x->title);
         x->picked = x->suggested && store_suggest_mode() == SUGGEST_TICK;
     }
 }
@@ -219,6 +220,14 @@ static void headlines_shots(lang_t lang)
     if (!store_seen(refresh_headlines()->items[0].id))
         fprintf(stderr, "headlines-check: FAIL shown headlines not marked seen\n");
     /* Tick all of the first source with its header, then untick one. */
+    /* The excluded one (strike / إضراب): hidden, then shown grayed. */
+    screen_headlines.action(ACT_HL_EXCLUDED, 0);
+    shot("headlines_excluded_shown");
+    screen_headlines.action(ACT_HL_ALL, 0);
+    if (refresh_headlines()->items[1].picked)
+        fprintf(stderr, "headlines-check: FAIL Select all ticked an excluded headline\n");
+    screen_headlines.action(ACT_HL_ALL, 0);
+    screen_headlines.action(ACT_HL_EXCLUDED, 0);
     screen_headlines.action(ACT_HL_SOURCE, 0);
     screen_headlines.action(ACT_HL_TOGGLE, 2);
     shot("headlines_source_ticked");
@@ -545,7 +554,7 @@ static void run(lang_t lang)
     shot("settings_sources");
     screen_section.action(ACT_EXCLUDED, 0);
     shot("excluded_empty");
-    keywords_add_word(lang == LANG_AR ? "\xD8\xB1\xD9\x8A\xD8\xA7\xD8\xB6\xD8\xA9" /* رياضة */ : "football");
+    keywords_add_word(lang == LANG_AR ? "\xD8\xA5\xD8\xB6\xD8\xB1\xD8\xA7\xD8\xA8" /* إضراب */ : "strike");
     if (store_words_count(KW_EXCLUDE) != 1 || store_words_count(KW_SUGGEST) != 2)
         fprintf(stderr, "keywords-check: FAIL excluded list\n");
     shot("excluded");

@@ -326,6 +326,10 @@ typedef enum {
     S_EX_SHOWN,
     S_EX_EXCL_WORD,
     S_EX_EXCL_OTHER,
+    S_HL_HIDDEN_N,
+    S_SHOW,
+    S_HIDE,
+    S_EXCLUDED_TAG,
     S_COUNT
 } str_id;
 

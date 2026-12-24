@@ -110,9 +110,9 @@ static void draw_card(int y, int h, suggest_mode_t mode)
     snprintf(match, sizeof(match), tr(S_EX_MATCH), word);
     int rh = (y + h - px(12) - ty) / 2, ex = m + px(16), ew = w - px(32);
     gfx_hline(mx(ex, ew), ty, ew, px(2), GFX_LIGHT);
-    headline_row_draw(ex, ew, ty, rh, match, tr(S_EX_META), mode == SUGGEST_TICK, 1, 0, ACT_NONE, 0);
+    headline_row_draw(ex, ew, ty, rh, match, tr(S_EX_META), mode == SUGGEST_TICK, 1, 0, 0, ACT_NONE, 0);
     gfx_hline(mx(ex, ew), ty + rh, ew, px(2), GFX_LIGHT);
-    headline_row_draw(ex, ew, ty + rh, rh, tr(S_EX_OTHER), tr(S_EX_META), 0, 0, 0, ACT_NONE, 0);
+    headline_row_draw(ex, ew, ty + rh, rh, tr(S_EX_OTHER), tr(S_EX_META), 0, 0, 0, 0, ACT_NONE, 0);
     hit_add(mx(m, w), y, w, h, ACT_SUGGEST_MODE, mode);
 }
 

@@ -104,6 +104,26 @@ int main(int argc, char **argv)
     for (int i = 0; i < hl.n; i++)
         CHECK(strcmp(hl.items[i].id, deleted_id) != 0);
 
+    /* An excluded word wins over a suggested one: never suggested or ticked. */
+    {
+        headlines_t ex;
+        store_add_word(KW_SUGGEST, "weather");
+        store_add_word(KW_EXCLUDE, "WEATHER");
+        CHECK(sync_check(NULL, &ex, &res) == 0);
+        int found = 0;
+        for (int i = 0; i < ex.n; i++) {
+            int w = strstr(ex.items[i].title, "weather") != NULL;
+            found += w;
+            CHECK(ex.items[i].excluded == w);
+            if (w)
+                CHECK(!ex.items[i].suggested && !ex.items[i].picked);
+        }
+        CHECK(found == 1);
+        headlines_free(&ex);
+        store_remove_word(KW_EXCLUDE, 0);
+        store_remove_word(KW_SUGGEST, store_words_count(KW_SUGGEST) - 1);
+    }
+
     /* Seen ids a feed no longer has are forgotten. */
     char keep[1][17];
     memcpy(keep[0], hl.items[0].id, 17);

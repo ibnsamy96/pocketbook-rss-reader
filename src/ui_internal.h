@@ -76,6 +76,7 @@ typedef enum {
     ACT_ZEN,
     ACT_SECTION,      /* param: settings_section_t */
     ACT_GOTO,         /* param: screen_id */
+    ACT_HL_EXCLUDED,  /* headlines: show or hide the excluded ones */
     ACT_EXCLUDED,     /* opens the excluded words */
     ACT_THEME,        /* param: theme_mode_t */
     ACT_CUSTOM_BG,    /* param: color index */
@@ -286,6 +287,7 @@ void source_edit_open(int index);
  * and meta. A suggested one has a bar at the start edge, a star and a bold
  * title. action ACT_NONE: no tap area. */
 void headline_row_draw(int lx, int w, int y, int h, const char *title, const char *meta, int checked, int suggested,
+                       int excluded,
                        int is_new, action_t action, int param);
 int headline_row_height(void);
 /* Back on the headlines page: drops them (after a confirm if some are ticked). */

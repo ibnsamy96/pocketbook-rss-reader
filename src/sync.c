@@ -515,7 +515,8 @@ static int check_source(const source_t *src, sync_status_t *st, int row, headlin
             x->date = it->date && it->date <= now + 86400 ? it->date : 0;
             x->feed_pos = i;
             x->is_new = is_new;
-            x->suggested = store_title_suggested(x->title);
+            x->excluded = store_title_excluded(x->title);
+            x->suggested = !x->excluded && store_title_suggested(x->title);
             x->picked = tick && x->suggested;
             added++;
             fresh += is_new;

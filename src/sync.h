@@ -91,7 +91,8 @@ typedef struct {
     int64_t date;
     int feed_pos;  /* position in its feed (keeps feed order for undated items) */
     int is_new;    /* not shown on a headlines page before (seen.json) */
-    int suggested; /* the title has one of the suggested words */
+    int suggested; /* the title has one of the suggested words (and no excluded one) */
+    int excluded;  /* the title has one of the excluded words: hidden, never ticked */
     int picked;    /* to download */
 } headline_t;
 

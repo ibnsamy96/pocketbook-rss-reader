@@ -331,6 +331,10 @@ static const char *const strings_en[S_COUNT] = {
     [S_EX_SHOWN] = "Shown: no excluded word",
     [S_EX_EXCL_WORD] = "sports",
     [S_EX_EXCL_OTHER] = "Tomorrow's weather forecast",
+    [S_HL_HIDDEN_N] = "%d hidden by excluded words",
+    [S_SHOW] = "Show",
+    [S_HIDE] = "Hide",
+    [S_EXCLUDED_TAG] = "Excluded",
 };
 
 static const char *const strings_ar[S_COUNT] = {
@@ -657,6 +661,10 @@ static const char *const strings_ar[S_COUNT] = {
     [S_EX_SHOWN] = "ظاهر: بلا كلمة مستبعدة",
     [S_EX_EXCL_WORD] = "رياضة",
     [S_EX_EXCL_OTHER] = "توقعات الطقس ليوم غد",
+    [S_HL_HIDDEN_N] = "%d مخفية بسبب الكلمات المستبعدة",
+    [S_SHOW] = "إظهار",
+    [S_HIDE] = "إخفاء",
+    [S_EXCLUDED_TAG] = "مستبعد",
 };
 
 static const char *const months_en[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
