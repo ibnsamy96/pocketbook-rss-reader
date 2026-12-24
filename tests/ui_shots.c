@@ -487,7 +487,7 @@ static void run(lang_t lang)
     if (guide_active() || ui_current() != SCR_SETTINGS)
         fprintf(stderr, "guide-check: FAIL tour did not end in Settings\n");
     ui_refresh_screen(1);
-    if (guide_start_whatsnew("1.1.0", "1.2.0")) {
+    if (guide_start_whatsnew("1.2.1", "1.3.0")) {
         ui_refresh_screen(1);
         shot("whatsnew");
         ui_key(UIK_BACK);
@@ -758,7 +758,7 @@ int main(int argc, char **argv)
         text_set_font(NULL, NULL);
         i18n_set_lang(LANG_EN);
         ui_init();
-        shot_no = 80;
+        shot_no = 86;
         ui_goto(SCR_SETTINGS);
         shot("settings_no_arabic");
         screen_settings.action(ACT_LANG, LANG_AR);

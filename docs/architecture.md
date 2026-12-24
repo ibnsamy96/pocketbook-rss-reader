@@ -23,23 +23,25 @@ and PC tools that render the same screens to PNG.
 | `src/charset.c` | windows-1256, ISO-8859-6, windows-1252 to UTF-8 |
 | `src/net.c` | libcurl downloads (one reused handle, retry on timeout), failure reasons, abort flag, Wi-Fi connect |
 | `src/img.c` | picture decoding (stb_image), list thumbnails, article picture and pictures in the text |
-| `src/store.c` | settings, sources, sources files, article index and read marks, deleted-article tombstones, 50-per-source limit, export/merge |
-| `src/sync.c` | refresh: feeds, full text, pictures; sources-file sync (http or file, on demand); status table shared with the overlay |
+| `src/store.c` | settings (with suggested words), sources (with the on/off flag), seen headlines, sources files, article index and read marks, deleted-article tombstones, 50-per-source limit, export/merge |
+| `src/sync.c` | Check feeds: step 1 `sync_check` (feeds → headlines), step 2 `sync_download` (full text, pictures of the picked ones); sources-file sync (http or file, on demand); status table shared with the overlay |
 | `src/i18n.c` | English and Arabic string tables |
 | `src/ui.c` | screen stack, Menu key (home), hit testing, dialogs, progress, header with icon buttons, shared article row, RTL mirroring helpers |
 | `src/ui_list.c`, `ui_article.c` | news list with select mode; paginated article with pictures, read toggle and end box |
 | `src/ui_search.c` | search results |
 | `src/ui_share.c` | share panel: QR code (`third_party/qrcodegen`), link, Export PDF |
 | `src/ui_export.c` | PDF export screen: templates, themes, font, preview |
-| `src/ui_refresh.c` | refresh overlay: worker thread, timer, per-line partial updates, cancel |
+| `src/ui_refresh.c` | Check feeds overlay (checking or downloading): worker thread, timer, per-line partial updates, cancel; owns the headlines of the last check |
+| `src/ui_headlines.c` | headlines page: groups per source, ticks, search, Download selected/all; the shared headline row (also drawn as examples on the suggested-words page) |
+| `src/ui_keywords.c` | suggested words: word chips, Add word, the two modes with example headlines |
 | `src/ui_report.c` | "Debug report" screen shown by `rssreader.app --report-saved <file>` (run by rssreader-debug.app) |
 | `src/ui_filters.c` | filter panel over the home list (read status, sources, Reset/Apply); the list shows a view of the store indices that pass `store_article_matches` |
 | `src/ui_guide.c` | guide overlay: callouts pointing at the screens' real tap areas (`hit_rect`) over a faded screen; the first-start tour and the "What's new" card |
 | `src/ui_fonts.c` | font list with previews (for the app, or for PDFs), "How to add a font" page |
-| `src/ui_sources.c` | manage sources: checkboxes, bulk delete, export |
+| `src/ui_sources.c` | manage sources: on/off switches, delete mode, export |
 | `src/ui_form.c` | source details (add/edit/delete), Add sources page (three ways, sources-file links) |
 | `src/ui_files.c` | `.json` file picker |
-| `src/ui_settings.c` | language, font, Manage sources |
+| `src/ui_settings.c` | language (with the no-Arabic-font notice), font, Manage sources, Suggested words |
 | `src/main_device.c` | InkView event loop, touch/keys, keyboard, platform hooks |
 | `src/platform.h` | services the UI needs from the device (or the PC test driver) |
 
@@ -50,8 +52,9 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 
 | Path | Contents |
 | --- | --- |
-| `settings.json` | language, `library_visible` (0/1), `last_version`, font (`{"family","regular","bold"}` file paths, absent = Automatic), `sync_files` (`[{"url","last_sync","count"}]`), `pdf` (`{"template","theme","font"}`, font absent = the app's font), deleted synced sources ("ignored"), `filter` (`{"read":0 all/1 unread/2 read,"sources":[urls]}`, absent = no filters) |
-| `sources.json` | `{"sources":[{"name","url","sync"}]}`, `sync` = the sources file a source came from |
+| `settings.json` | language, `library_visible` (0/1), `last_version`, font (`{"family","regular","bold"}` file paths, absent = Automatic), `sync_files` (`[{"url","last_sync","count"}]`), `pdf` (`{"template","theme","font"}`, font absent = the app's font), deleted synced sources ("ignored"), `filter` (`{"read":0 all/1 unread/2 read,"sources":[urls]}`, absent = no filters), `keywords` (`[words]`, at most 50), `suggest` (`"highlight"` or `"tick"`) |
+| `sources.json` | `{"sources":[{"name","url","sync","disabled"}]}`, `sync` = the sources file a source came from, `"disabled":true` = turned off (not checked, articles kept) |
+| `seen.json` | headlines already shown on the headlines page `{"seen":[{"id","src"}]}`; the others are marked New. Ids a feed no longer has are dropped when that feed was read without error |
 | `deleted.json` | tombstones of deleted articles `[{"id","source_url","time"}]`, kept 90 days or until the source is removed |
 | `articles/index.json` | article metadata (with `"read":true`; `"kept":true` for articles kept when their source was deleted, never pruned; `"words"`, counted when saved or the first time shown), newest first |
 | `articles/<id>.rsa` | article text, paragraphs separated by `\n`; a paragraph `\x1E<k>` stands for picture k |
@@ -66,7 +69,7 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
   and when the setting changes; all paths come from `body_path` and `store_picture_path`.
 - Article ids are the first 16 hex characters of FNV-1a 64 over
   `source_url|guid` (or the link, or the title).
-- After every refresh, `store_prune` keeps the newest 50 articles per source and deletes
+- After every download, `store_prune` keeps the newest 50 articles per source and deletes
   orphaned files.
 - If `sources.json` doesn't exist, the defaults (Al Jazeera, BBC News) are written. If
   the user deletes them, they are not re-added.
@@ -92,7 +95,7 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
   end-of-article box change it.
 - `store_delete_articles` deletes the text and every `images/<id>*` file, and records a
   tombstone in `deleted.json` (in the data folder root, because `articles/` is cleaned
-  of unknown files). Refresh skips tombstoned ids, so deleted articles don't come back.
+  of unknown files). Check feeds skips tombstoned ids, so deleted articles are not offered again.
 
 ## Pictures in the text
 
@@ -100,7 +103,7 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
   content, and returns the picture URLs: the widest `srcset` entry up to 1280 w, else
   `data-src`, `data-lazy-src`, `data-original`, `src`. Pictures under 100 px (by their
   attributes), `data:` URIs and duplicates are skipped.
-- Refresh downloads up to 12 per article (`img_process_inline`). The first becomes the
+- Downloading an article fetches up to 12 pictures (`img_process_inline`). The first becomes the
   article picture if there is none; a picture equal to the article picture is dropped;
   a marker whose picture can't be used is removed. A failed download makes the source
   partly done.
@@ -156,19 +159,39 @@ tashkeel (U+064B–U+065F, U+0670), tatweel and invisible bidi marks; collapses 
 space. `search_articles` checks titles and summaries in memory and reads an article's
 text file only when those don't match. It is a substring match.
 
-## Refresh overlay
+## Check feeds
+
+- **Step 1, `sync_check`**: for each source that is on, downloads and parses the feed
+  and keeps, in a `headlines_t` in memory, every item that is not stored and not
+  deleted (tombstones): title, link, date, feed content and summary, picture URL. New
+  ones (not in `seen.json`) come first in each source. A title containing a suggested
+  word (`store_title_suggested`, normalized like search) is *suggested*, and *picked*
+  in "tick" mode. The overlay line ends as *N headlines, M new* (`SS_HEADLINES`).
+- **The headlines page** (`ui_headlines.c`) shows them grouped by source. Opening it
+  records every headline in `seen.json` and prunes, for each feed read without error,
+  the ids it no longer has. Back drops the headlines.
+- **Step 2, `sync_download`**: a new status table with one line per source with picked
+  headlines (`sync_status_new_download`). Each picked item goes through
+  `download_item`: page fetch and text extraction when the feed's text is short,
+  pictures, `store_add_article`. Prune and save at the end. The feeds are not
+  downloaded again.
+- `sync_run` does both steps and picks everything (command-line tools).
+
+## The overlay
 
 - `sync_status_t` holds one line per source, guarded by a mutex, with a version
-  counter. `sync_run` (worker thread, `platform_run_async`) updates it.
-- Per source: feed (state *loading*), then the count of new items (`0 of N`), then one
-  step per article including its page and picture. Page or picture download failures
-  make it *partly done*; feed failures become a reason via `net_error_t`
+  counter. The worker thread (`platform_run_async`) updates it.
+- Per source in step 1: feed (*loading*), then the headline counts; in step 2: `0 of N`,
+  then one step per article including its page and pictures. Page or picture download
+  failures make it *partly done*; feed failures become a reason via `net_error_t`
   (resolve/connect → can't reach resource, timeout, 404/410 → not found, 5xx → server error) or
   *invalid feed* when parsing finds no items.
 - The UI thread polls with a 300 ms InkView timer (`platform_timer`), redraws only the
   changed lines with a partial update each, and changes page to keep the busy line
   visible. While the overlay is up, the screen below is not drawn, because the worker
   is changing the store.
+- After step 1, the headlines page opens by itself when no feed failed; otherwise the
+  footer has **Show headlines**.
 - Cancel sets an atomic flag. curl's progress callback aborts the current transfer, and
   the remaining lines become *skipped*. The index is saved after each source, so
   downloaded articles stay. On app exit, `ui_shutdown` cancels and waits up to 5 s.

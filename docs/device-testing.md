@@ -4,8 +4,9 @@
 
 1. The app opens with "No articles yet". **Settings → Manage sources** lists the two
    default feeds.
-2. **Refresh**: Wi-Fi connects (or a clear "no connection" message appears), progress
-   is shown, and articles appear.
+2. **Check feeds**: Wi-Fi connects (or a clear "no connection" message appears), each
+   source shows "N headlines, M new", and the headlines page opens. Tick a few,
+   Download selected: only those appear in the list.
 3. Arabic titles are joined properly and read right to left.
 4. Open an article and turn pages with keys, taps and swipes. Back returns to the
    same list page. Pictures appear inside the text, and a picture that doesn't fit
@@ -16,8 +17,8 @@
 7. **Read marks**: Mark read in the article header, the Mark as read button on the last
    page, and Select → Mark read / Mark unread in the list. Read articles show a gray
    title and a check mark.
-8. **Delete articles**: Select, tick two, Delete, confirm. Refresh, and check they don't
-   come back.
+8. **Delete articles**: Select, tick two, Delete, confirm. Check feeds, and check they
+   are not offered again.
 9. **Manage sources**: tick two sources, delete them, and check their articles are gone.
    Open a source, rename it, and check the list shows the new name.
 10. **Export**, then check `rssreader-sources-<date>.json` in the main folder over USB.
@@ -25,18 +26,20 @@
     are skipped.
 12. **Add → Add link** twice: `file:///mnt/ext1/rssreader-sources-<date>.json` and an
     online sources file. Tap each one's **Sync**: only that file's sources change, and
-    its line shows the count and time. Edit the file over USB, Refresh (nothing changes),
+    its line shows the count and time. Edit the file over USB, Check feeds (nothing changes),
     then Sync (the changes appear). Remove a link with X: its sources stay.
-13. **Refresh overlay**: each line goes from Waiting to Loading feed to "N of M" without
-    the whole screen flashing. Tap **Cancel** during a refresh: it stops within a second
+13. **Check feeds overlay**: each line goes from Waiting to Loading feed to its headline
+    count, and while downloading to "N of M", without the whole screen flashing. Tap
+    **Cancel** during a download: it stops within a second
     or two, the rest shows Skipped, and the downloaded articles are in the list after
     **Close**. Add a source with a wrong link (for example `https://feed.invalid/rss`)
-    and check it fails with "Can't reach resource" while the others succeed. Refresh
-    with Wi-Fi off and check there is one "No internet connection" message.
+    and check it fails with "Can't reach resource" while the others succeed (the
+    headlines page then waits for **Show headlines**). Check feeds with Wi-Fi off and check there is one "No internet connection" message.
 14. **Fonts**: Settings → Font lists the reader's fonts. Copy a `.ttf` into
     `system/fonts` over USB, open the list again (or tap Rescan), choose it, and check
     the whole app uses it. With an English-only font, Arabic text still shows joined
-    letters (drawn with the built-in font).
+    letters (drawn with the Automatic font). The Font list's first row is
+    "Automatic" with the font it picked.
 15. **Search**: search an English word in capitals, and an Arabic word without hamza
     (ايران finds إيران). Open a result and go back.
 16. **Share**: open an article, tap Share, and scan the QR code with a phone camera.
@@ -53,12 +56,12 @@
     new version, and your sources, articles and settings are still there. With Wi-Fi
     off, or while the repository is private, the check says it can't reach the update
     server, and nothing changes.
-19. **Library**: after a refresh and a restart of the reader, the downloaded articles
+19. **Library**: after downloading articles and a restart of the reader, the downloaded articles
     and their pictures are not in the Library. Turn on **Show downloaded articles in the
     Library**, restart the reader: they appear. Turn it off again: they disappear after
     the next restart. Articles still open with their pictures in the app either way.
 20. **Guide**: on a fresh install (no `applications/rssreader/settings.json`, no
-    articles) the guide opens by itself: the buttons, then a card. After a refresh,
+    articles) the guide opens by itself: the buttons, then a card. After the first download,
     Settings → **How to use** shows 4 steps whose boxes point at the real buttons; tap
     anywhere, the page keys or swipe to go on; Back or Skip closes it. It doesn't open
     again on the next start.
@@ -76,11 +79,23 @@
 24. **Delete sources**: Manage sources shows no boxes. Delete → boxes and Select all;
     Back leaves that mode. Delete one source with **Delete, keep articles**: you are
     back on the sources page, and its articles are still in the list after a
-    Refresh and a restart. The funnel panel lists it as a deleted source.
+    check and a restart. The funnel panel lists it as a deleted source.
 25. **Arabic arrows**: in Arabic, Back is at the top right with its arrow pointing
     right; the Font row and the source rows have arrows pointing left.
 26. **Reading time**: cards show "N min"; the article page shows the word count and
     the reading time.
+
+27. **Headlines page**: New headlines come first with a **New** tag. Skip some, Back,
+    Check feeds again: they are offered again without the tag. Tick a source's gray row:
+    all of it is ticked. Search a word: only matching headlines show, and Select all
+    ticks only those. Back with ticks asks first.
+28. **Suggested words**: add a word in Settings → Suggested words that appears in a
+    current headline. Check feeds: it has the bar, star and bold title. Switch to
+    "Highlight and tick": it starts ticked.
+29. **Turn a source off**: tap its switch in Manage sources. It turns gray with "Off",
+    Check feeds skips it, its articles stay, and the funnel panel marks it "turned off".
+30. **Update cleanup**: after updating from 1.2.x, `applications/rssreader/` has no
+    `fonts` folder, `LICENSE.txt` or `log.txt`, and has `NOTICES`.
 
 ## Debugging
 

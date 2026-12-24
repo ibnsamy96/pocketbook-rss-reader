@@ -2,8 +2,9 @@
 
 A simple news reader (RSS and Atom) for the PocketBook 632 (Touch HD 3). It has full
 Arabic support, an Arabic or English interface, offline reading with all of an
-article's pictures, search, filters, read marks, reading times, your choice of font,
-PDF export, and a QR code to open any article on your phone.
+article's pictures, a headlines page to pick what to download, suggested words, search,
+filters, read marks, reading times, your choice of font, PDF export, and a QR code to
+open any article on your phone.
 
 ## Screenshots
 
@@ -15,13 +16,25 @@ PDF export, and a QR code to open any article on your phone.
 | --- | --- | --- | --- |
 | <img src="screenshots/article-ar-page2.png" width="200"> | <img src="screenshots/share-en.png" width="200"> | <img src="screenshots/share-ar.png" width="200"> | <img src="screenshots/search-en.png" width="200"> |
 
-| بحث | لا توجد نتائج | Refreshing | جارٍ التحديث |
+| بحث | لا توجد نتائج | Checking feeds | جارٍ فحص المصادر |
 | --- | --- | --- | --- |
 | <img src="screenshots/search-ar.png" width="200"> | <img src="screenshots/search-none-ar.png" width="200"> | <img src="screenshots/refresh-en.png" width="200"> | <img src="screenshots/refresh-ar.png" width="200"> |
 
-| Refresh finished | Fonts | الخطوط | English-only font, Arabic falls back |
+| انتهى الفحص | Headlines | العناوين | Search the headlines |
 | --- | --- | --- | --- |
-| <img src="screenshots/refresh-finished-en.png" width="200"> | <img src="screenshots/fonts-en.png" width="200"> | <img src="screenshots/fonts-ar.png" width="200"> | <img src="screenshots/font-fallback-en.png" width="200"> |
+| <img src="screenshots/check-finished-ar.png" width="200"> | <img src="screenshots/headlines-en.png" width="200"> | <img src="screenshots/headlines-ar.png" width="200"> | <img src="screenshots/headlines-search-en.png" width="200"> |
+
+| Downloaded | Suggested words | الكلمات المقترحة | A source turned off |
+| --- | --- | --- | --- |
+| <img src="screenshots/refresh-finished-en.png" width="200"> | <img src="screenshots/keywords-en.png" width="200"> | <img src="screenshots/keywords-ar.png" width="200"> | <img src="screenshots/sources-off-en.png" width="200"> |
+
+| Turned off, in the filters | Fonts | الخطوط | English-only font, Arabic falls back |
+| --- | --- | --- | --- |
+| <img src="screenshots/filters-off-ar.png" width="200"> | <img src="screenshots/fonts-en.png" width="200"> | <img src="screenshots/fonts-ar.png" width="200"> | <img src="screenshots/font-fallback-en.png" width="200"> |
+
+| No Arabic font on the reader | | | |
+| --- | --- | --- | --- |
+| <img src="screenshots/no-arabic-en.png" width="200"> | | | |
 
 | How to add a font | كيف أضيف خطاً | Settings | الإعدادات |
 | --- | --- | --- | --- |
@@ -70,7 +83,7 @@ Download `rssreader-pocketbook.zip` from the newest release on the
    reader cannot open it.
    ```
    applications/rssreader.app            the app
-   applications/rssreader/               fonts, sample sources file, your data
+   applications/rssreader/               sample sources file, notices, your data
    applications/rssreader-debug.app      only for reporting a problem, see Troubleshooting
    ```
 3. Eject the reader. **RSS Reader** appears in the Applications menu.
@@ -82,7 +95,7 @@ To uninstall, delete `rssreader.app`, `rssreader-debug.app` and the `rssreader` 
 ## Use
 
 The app starts with two feeds: **الجزيرة نت** (Arabic) and **BBC News** (English).
-Tap **Refresh** to download them.
+Tap **Check feeds** to see their headlines and download the ones you want.
 
 On the first start a short guide points at each button. Tap anywhere to go on, or
 **Skip**. See it again any time in Settings → **How to use**. After an update, the
@@ -98,9 +111,9 @@ you have read have a gray title and a check mark.
 - **Turn pages** with the page keys, the arrows under the list, or a swipe.
 - **Search** (the magnifier at the top): see below.
 - **Filters** (the funnel at the top): see below.
-- **Refresh**: see below.
+- **Check feeds**: see below.
 - **Select**: mark several articles as read or unread, or delete them (see below).
-- **Settings**: language, font, and your sources.
+- **Settings**: language, font, your sources, and suggested words.
 
 The **Menu** key brings you back to this list from any screen.
 
@@ -110,7 +123,8 @@ Tap the funnel at the top of the list. A panel opens over the list:
 
 - **Read status**: **All**, **Unread** or **Read**.
 - **Sources**: **All sources**, or tick the ones you want. A deleted source whose
-  articles you kept is listed too, marked "deleted source".
+  articles you kept is listed too, marked "deleted source". A source you turned off
+  is marked "turned off".
 - **Apply** shows the list with your choices. **Reset** clears the choices in the
   panel. The funnel or the Back key closes the panel without changing anything.
 
@@ -126,25 +140,52 @@ filters on, only the articles that pass them).
 
 - **Mark read** / **Mark unread** change the ticked articles at once.
 - **Delete** asks first, then deletes the ticked articles with their pictures.
-  A deleted article is not downloaded again by the next Refresh, even if it is still
+  A deleted article is not offered again by the next check, even if it is still
   in the feed.
 - **Done** (or the Back or Menu key) leaves select mode.
 
-### Refresh
+### Check feeds
 
-Refresh connects to Wi-Fi first. If there is no connection at all, you get one message
-and nothing else happens. Otherwise a screen lists every source, each with its state:
+Checking works in two steps: first only the headlines, then the articles you pick.
+
+**1. Headlines.** Check feeds connects to Wi-Fi first. If there is no connection at
+all, you get one message and nothing else happens. Otherwise a screen lists every
+source that is turned on, each with its state:
 
 | Icon | Text | Meaning |
 | --- | --- | --- |
 | empty circle | Waiting | not started yet |
 | hourglass | Loading feed… | downloading the feed |
-| hourglass | 3 of 10 | downloading the new articles (with their pictures) |
-| check mark | 10 of 10 | done |
+| check mark | 12 headlines, 5 new | done: headlines you haven't downloaded yet |
 | check mark | No new articles | done, nothing new |
-| warning triangle | 8 of 10 | done, but some articles or pictures could not be downloaded |
 | X | a short reason | failed: can't reach resource, timed out, feed not found, not a valid RSS or Atom feed, server error, or unknown error |
 | dash | Skipped | not done, because you tapped Cancel |
+
+When every feed was read, the headlines page opens by itself. If some failed, the list
+stays so you can see why, with **Show headlines**.
+
+**The headlines page** lists the articles you don't have yet, grouped by source:
+
+- Tap a headline to tick it. The box on a source's gray row ticks all of that source,
+  and **Select all** at the top ticks everything shown.
+- Headlines you haven't seen before are marked **New** and come first in each source.
+  Headlines you skip are shown again at the next check, as long as the feed has them.
+- **Suggested** headlines (they contain one of your suggested words, see Settings) have
+  a bar at the side, a star and a bold title. In "Highlight and tick" mode they start
+  ticked.
+- The magnifier searches the titles and summaries (the same spelling rules as the
+  article search). The **×** next to it shows all of them again.
+- **Download selected** downloads the ticked articles, **Download all** every headline.
+- **Back** leaves without downloading (it asks first if some are ticked).
+
+**2. Articles.** The same screen shows each source's progress ("3 of 7", with the
+pictures):
+
+| Icon | Text | Meaning |
+| --- | --- | --- |
+| hourglass | 3 of 10 | downloading the articles (with their pictures) |
+| check mark | 10 of 10 | done |
+| warning triangle | 8 of 10 | done, but some articles or pictures could not be downloaded |
 
 - Only the line that changes is redrawn, so the screen doesn't flash.
 - If the list is longer than the screen, it shows the page with the source being
@@ -220,6 +261,9 @@ choices are remembered for the next export.
 
 Open it from **Settings → Manage sources**.
 
+- **The switch** on each source turns it on or off. A source that is off is not
+  checked, but it stays in the list with its articles. Its name is gray and marked
+  "Off".
 - **Tap a source** to see its details: the full link, whether you added it yourself
   or it came from a sources file, how many articles are saved, and the date of the
   latest one. There you can change its name or link, or delete it.
@@ -271,7 +315,7 @@ The **Add sources** page offers two ways to use a sources file:
      (`/mnt/ext1` is the reader's main folder).
 
    You can add several links. Each one shows how many sources it had and when it was
-   last synced. A file is read only when you tap its **Sync** button, never by Refresh.
+   last synced. A file is read only when you tap its **Sync** button, never by Check feeds.
    Sources added to the file appear on the reader, and sources removed from it are
    removed along with their articles. A sync only changes the sources that came from
    that file: your own sources and other files' sources stay as they are, and a feed
@@ -288,6 +332,13 @@ The **Add sources** page offers two ways to use a sources file:
   page-turn direction.
 - **Font**: see Fonts below.
 - **Manage sources**: your sources, and the only way to add new ones.
+- **Suggested words**: words you care about, for example a team, a city or a topic.
+  A headline whose title contains one is suggested on the headlines page. Case,
+  Arabic letter forms and diacritics don't matter. **Add word** uses the reader's
+  keyboard, and the **×** on a word removes it. Choose how suggestions show; each
+  choice has an example on the page:
+  - **Highlight only**: suggested headlines stand out, and you tick them yourself.
+  - **Highlight and tick**: they stand out and start ticked, ready to download.
 - **Device Library**: downloaded articles stay inside the app and don't appear in the
   reader's Library. Turn on **Show downloaded articles in the Library** to list them
   there too. The Library changes after the reader rescans its files: restart it, or
@@ -311,15 +362,21 @@ settings, sources and articles are kept.
 short Arabic and English sample. Tap one to use it everywhere: the list, the articles
 and the menus. The choice is remembered. The list includes:
 
-- the font built into the app, IBM Plex Sans Arabic (the default);
+- **Automatic** (the default): the best font on the reader for both Arabic and
+  English, for example Noto Sans Arabic or DejaVu Sans. Its name is shown next to it;
 - the fonts that come with the reader;
 - fonts you add.
+
+The app doesn't bring its own font; it uses the reader's. PocketBook readers come with
+fonts that have Arabic letters. **If none does**, Settings says so under the language
+buttons (in English), and the app stays in English until you add an Arabic font (see
+below) and open the app again.
 
 TTF and OTF files are supported. If a font has no bold version, the app makes its text
 bolder itself where bold is needed.
 
 **Missing letters:** if the font you choose has no Arabic letters (or lacks any other
-character), those words are drawn with the built-in font automatically, in the same
+character), those words are drawn with the Automatic font, in the same
 line. A whole word always uses one font, so Arabic letters stay joined, and you never
 see empty boxes.
 
@@ -362,8 +419,9 @@ automatically.
      short description of the problem. The screen also has a QR code of that page.
 
   The report may include the web addresses of your sources; it has no passwords.
-- **A startup problem** (for example missing fonts) is shown on screen. Press any key
-  to close it. Check that the `rssreader` folder was copied next to `rssreader.app`.
+- **A startup problem** (for example no usable font on the reader) is shown on screen.
+  Press any key to close it. Check that the `rssreader` folder was copied next to
+  `rssreader.app`.
 - **"No internet connection"**: connect to Wi-Fi once from the reader's own settings,
   then try again.
 - **"Can't reach resource"** next to a source: the site didn't answer. It may be down,
@@ -386,8 +444,8 @@ automatically.
 - Typing uses the reader's own keyboard. How Arabic looks while you type depends on
   the firmware, but the saved text displays correctly in the app.
 - WebP pictures are not supported (JPEG, PNG, GIF and BMP are).
-- The first refresh can take a minute or more, because each new article's full page is
-  downloaded for offline reading.
+- Downloading many articles can take a minute or more, because each article's full
+  page is downloaded for offline reading.
 - At most 12 pictures per article are downloaded. Very small pictures (icons) are
   skipped.
 - Text taken from web pages may sometimes include a stray line. If the page can't be
@@ -406,9 +464,10 @@ automatically.
 
 The app is released under the [MIT License](LICENSE).
 
-It includes:
+It includes the projects below. Their copyright and license notices are in
+[`packaging/NOTICES`](packaging/NOTICES), which is installed on the reader as
+`rssreader/NOTICES`.
 
-- IBM Plex Sans Arabic: SIL Open Font License 1.1 (`fonts/OFL.txt`).
 - cJSON (MIT), stb_image (public domain / MIT), HarfBuzz (MIT), and the QR Code
   generator by Project Nayuki (MIT). Their sources are in `third_party/`.
 - On the reader, the app is linked with the PocketBook SDK's GNU FriBidi (LGPL 2.1),

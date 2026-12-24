@@ -9,6 +9,19 @@
  * short lines written for the reader's owner). scripts/release.sh checks
  * that the version being released is here. */
 const whatsnew_t whatsnew_table[] = {
+    {"1.3.0",
+     "• Check feeds (was Refresh) first shows the new headlines. Tick the ones you want, a whole "
+     "source, or all, search them, then download.\n"
+     "• Suggested words (Settings): headlines with your words are highlighted, or also ticked.\n"
+     "• Manage sources: a switch turns a source off. It isn't checked, and its articles stay.\n"
+     "• The app uses the reader's own fonts and no longer ships one.\n"
+     "• Updates now also remove files the app no longer needs.",
+     "• فحص المصادر (بدلاً من التحديث) يعرض العناوين الجديدة أولاً. اختر ما تريد منها، أو مصدراً "
+     "كاملاً، أو الكل، وابحث فيها، ثم نزّلها.\n"
+     "• الكلمات المقترحة (الإعدادات): تُميَّز العناوين التي فيها كلماتك، أو تُختار أيضاً.\n"
+     "• إدارة المصادر: مفتاح لإيقاف المصدر. لا يُفحص، وتبقى مقالاته.\n"
+     "• يستخدم التطبيق خطوط الجهاز نفسه ولم يعد يأتي بخط خاص.\n"
+     "• التحديثات تحذف الآن أيضاً الملفات التي لم يعد التطبيق يحتاجها."},
     {"1.2.1",
      "• The app's log file no longer shows up in the reader's Library. The debug app still puts it "
      "in its report.",

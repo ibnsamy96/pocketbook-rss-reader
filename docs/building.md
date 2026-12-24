@@ -54,16 +54,16 @@ You need the -dev packages of freetype, harfbuzz, fribidi, libpng, expat and lib
 
 ```sh
 cmake -S . -B build-host && cmake --build build-host -j
-(cd build-host && ctest)                 # store, feed, parser, text tests
+(cd build-host && ctest)                 # store, feed, parser, text tests; sync (two-step check against tests/data served by a local python3 http.server)
 ```
 
 Tools:
 
 | Tool | Purpose |
 | --- | --- |
-| `refresh_cli <data_dir> [--import URL] [--add NAME URL] [--cancel-after S]` | runs a real refresh on the PC and prints every overlay line (state, counts, reason); `--import` adds a sources-file link and syncs it first; `--cancel-after` presses Cancel from another thread |
+| `refresh_cli <data_dir> [--import URL] [--add NAME URL] [--cancel-after S]` | runs a real check and download of everything on the PC and prints every overlay line (state, counts, reason); `--import` adds a sources-file link and syncs it first; `--cancel-after` presses Cancel from another thread |
 | `update_cli <releases-url> <apps_dir> [version]` | runs the in-app update against a release server (see releasing.md) |
-| `ui_shots <fonts_dir> <data_dir> <out_dir> [live_dir]` | renders every screen in EN and AR to PNG, including the font list (using `/usr/share/fonts/truetype/dejavu` as the reader's fonts), search, share, select mode, an article with pictures, the Add sources page, the PDF export screen and the refresh overlay in every state. It also writes sample PDFs (every template, every theme) into `<data_dir>/Articles`. Pass a copy of the data dir, because it is modified. With `live_dir`, it also taps Refresh for real on that data dir and saves the overlay |
+| `ui_shots <fonts_dir> <data_dir> <out_dir> [live_dir]` | renders every screen in EN and AR to PNG, including the font list (using `/usr/share/fonts/truetype/dejavu` as the reader's fonts), search, share, select mode, an article with pictures, the Add sources page, the PDF export screen the Check feeds overlay in every state, and the headlines page. It also writes sample PDFs (every template, every theme) into `<data_dir>/Articles`. Pass a copy of the data dir, because it is modified. With `live_dir`, it also taps Check feeds for real on that data dir and saves the overlay |
 | `feed_dump <file>` / `page_dump <file>` | shows what the feed parser / page extractor sees |
 | `render_text <fonts_dir> <out.png> [font.ttf [bold.ttf]]` | Arabic/bidi text rendering test page; `fonts_dir` stands in for the reader's font folder (Automatic is picked from it); with a font file, shows fallback to Automatic |
 
@@ -77,10 +77,10 @@ Run the tests under AddressSanitizer and UBSan:
 cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug \
   -DCMAKE_C_FLAGS="-fsanitize=address,undefined" -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined" \
   -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
-cmake --build build-asan -j && build-asan/test_store && build-asan/test_feed
+cmake --build build-asan -j && build-asan/test_store && build-asan/test_feed && sh tests/run_sync_test.sh build-asan/test_sync tests/data
 ```
 
-The refresh runs in a thread on the device. To check the cancel path for races, build
+Checking and downloading run in a thread on the device. To check the cancel path for races, build
 `refresh_cli` with `-fsanitize=thread` the same way and run it with `--cancel-after`.
 
 To test every failure reason, serve feeds that return 404, 500, an HTML page, a reply

@@ -28,7 +28,9 @@ static void draw(void)
     int bh = px(104), half = w / 2;
     lang_t cur = i18n_lang();
     draw_button(m, y, half, bh, tr(S_LANG_NAME_EN), cur == LANG_EN ? BTN_FILLED : BTN_OUTLINE, ACT_LANG, LANG_EN);
-    draw_button(m + half - px(3), y, w - half + px(3), bh, tr(S_LANG_NAME_AR), cur == LANG_AR ? BTN_FILLED : BTN_OUTLINE,
+    /* Without an Arabic font its own name would be empty boxes. */
+    const char *ar_name = fonts_arabic_ok() ? tr(S_LANG_NAME_AR) : "Arabic";
+    draw_button(m + half - px(3), y, w - half + px(3), bh, ar_name, cur == LANG_AR ? BTN_FILLED : BTN_OUTLINE,
                 ACT_LANG, LANG_AR);
     y += bh + px(56);
     if (!fonts_arabic_ok()) {
