@@ -251,7 +251,12 @@ static void pick_auto(void)
     fallback_i = auto_main_i = -1;
     if (!fam || nfam == 0)
         return;
-    int both = best(1);
+    int both = -1;
+    for (int i = 0; i < nfam && both < 0; i++)
+        if (fam[i].origin == FONT_BUNDLED && fam[i].arabic && fam[i].latin)
+            both = i;
+    if (both < 0)
+        both = best(1);
     if (both >= 0) {
         fallback_i = both;
     } else {

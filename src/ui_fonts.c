@@ -56,7 +56,10 @@ static void enter(void)
 
 static const char *origin_label(font_origin_t o)
 {
-    return tr(o == FONT_AUTO ? S_ORIGIN_AUTO : o == FONT_ADDED ? S_ORIGIN_ADDED : S_ORIGIN_DEVICE);
+    return tr(o == FONT_AUTO      ? S_ORIGIN_AUTO
+              : o == FONT_ADDED   ? S_ORIGIN_ADDED
+              : o == FONT_BUNDLED ? S_ORIGIN_BUNDLED
+                                  : S_ORIGIN_DEVICE);
 }
 
 static void draw_row(int i, int y, int h)

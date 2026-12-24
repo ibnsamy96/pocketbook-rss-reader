@@ -11,12 +11,13 @@ PB_SDK="${PB_SDK:-$HOME/pocketbook-sdk/sdk-6.5/SDK-B288}"
 scripts/build-device.sh
 
 rm -rf dist
-mkdir -p dist/app/rssreader dist/debug
+mkdir -p dist/app/rssreader/fonts dist/debug
 podman run --rm --userns=keep-id -v "$PWD":/src:Z -v "$PB_SDK":/sdk:ro,Z pbrss-build \
     /sdk/usr/bin/arm-obreey-linux-gnueabi-strip -o dist/app/rssreader.app build-arm/rssreader.app
 cp packaging/sources-sample.json dist/app/rssreader/
 cp assets/cacert.pem dist/app/rssreader/
 cp packaging/NOTICES dist/app/rssreader/NOTICES
+cp fonts/IBMPlexSansArabic-Regular.ttf fonts/IBMPlexSansArabic-Bold.ttf fonts/OFL.txt dist/app/rssreader/fonts/
 cp packaging/rssreader-debug.app dist/debug/
 chmod +x dist/debug/rssreader-debug.app
 

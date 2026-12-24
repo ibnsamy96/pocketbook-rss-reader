@@ -5,7 +5,3 @@
 # when it is empty. Only paths inside rssreader/ (or the two .app files).
 rssreader/log.txt
 rssreader/LICENSE.txt
-rssreader/fonts/IBMPlexSansArabic-Regular.ttf
-rssreader/fonts/IBMPlexSansArabic-Bold.ttf
-rssreader/fonts/OFL.txt
-rssreader/fonts/

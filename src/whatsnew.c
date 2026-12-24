@@ -9,6 +9,11 @@
  * short lines written for the reader's owner). scripts/release.sh checks
  * that the version being released is here. */
 const whatsnew_t whatsnew_table[] = {
+    {"1.4.1",
+     "• The app brings its own font again (IBM Plex Sans Arabic), so text no longer shows as boxes "
+     "on readers whose fonts can't draw it. Your other fonts can still be chosen in Settings.",
+     "• يأتي التطبيق بخطه الخاص مرة أخرى (IBM Plex Sans Arabic)، فلا يظهر النص على شكل مربعات في "
+     "الأجهزة التي لا تستطيع خطوطها عرضه. وما زال بإمكانك اختيار خطوطك الأخرى من الإعدادات."},
     {"1.4.0",
      "• Highlights and notes: hold a word in an article and drag to select. Highlight it, add a "
      "note, or show it as a QR code. Notes (on the home bar) lists them all, with search, filters "

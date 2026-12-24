@@ -57,6 +57,7 @@ The Claude Code skill `.claude/skills/release` describes the same steps for an a
 | `rssreader-app.bin`, `rssreader-debug-app.bin` | `applications/rssreader.app`, `applications/rssreader-debug.app` |
 | `cacert.pem`, `sources-sample.json` | `applications/rssreader/<name>` |
 | `NOTICES` | `applications/rssreader/NOTICES` |
+| `IBMPlexSansArabic-Regular.ttf`, `IBMPlexSansArabic-Bold.ttf`, `OFL.txt` | `applications/rssreader/fonts/<name>` |
 
 `update.json`:
 

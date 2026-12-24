@@ -7,6 +7,10 @@ https://github.com/ibnsamy96/pocketbook-rss-reader
 The app (rssreader.app) contains code from the projects below. Their
 copyright notices and licenses follow.
 
+The font in rssreader/fonts/ is IBM Plex Sans Arabic, Copyright 2017 IBM Corp.,
+under the SIL Open Font License 1.1 (rssreader/fonts/OFL.txt).
+https://github.com/IBM/plex
+
 ========================================================================
 cJSON (MIT License)
 https://github.com/DaveGamble/cJSON

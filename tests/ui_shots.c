@@ -711,7 +711,7 @@ static void run(lang_t lang)
     if (guide_active() || ui_current() != SCR_SETTINGS)
         fprintf(stderr, "guide-check: FAIL tour did not end in Settings\n");
     ui_refresh_screen(1);
-    if (guide_start_whatsnew("1.3.0", "1.4.0")) {
+    if (guide_start_whatsnew("1.4.0", "1.4.1")) {
         ui_refresh_screen(1);
         shot("whatsnew");
         ui_key(UIK_BACK);
@@ -1136,6 +1136,7 @@ int main(int argc, char **argv)
     storage_root = argv[2];
     /* The device's folders; fonts_dir (the host's DejaVu fonts) stands in
      * for the reader's own fonts. */
+    fonts_add_dir(SOURCE_DIR "/fonts", FONT_BUNDLED);
     fonts_add_dir("/mnt/ext1/system/fonts", FONT_ADDED);
     fonts_add_dir(argv[1], FONT_DEVICE);
     fonts_scan();
@@ -1182,6 +1183,7 @@ int main(int argc, char **argv)
         fonts_shutdown();
         unlink(fpath);
         rmdir(fdir);
+        fonts_add_dir(SOURCE_DIR "/fonts", FONT_BUNDLED);
         fonts_add_dir("/mnt/ext1/system/fonts", FONT_ADDED);
         fonts_add_dir(argv[1], FONT_DEVICE);
         fonts_scan();

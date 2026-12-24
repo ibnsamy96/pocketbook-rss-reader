@@ -444,6 +444,7 @@ typedef enum {
     S_NX_SAVED,
     S_NX_FAILED,
     S_NX_SAVING,
+    S_ORIGIN_BUNDLED,
     S_COUNT
 } str_id;
 

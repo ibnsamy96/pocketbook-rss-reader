@@ -145,7 +145,10 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 
 ## Fonts
 
-- The app ships no font. Folders, in priority order: `/mnt/ext1/system/fonts`
+- The app ships IBM Plex Sans Arabic (Regular, Bold, OFL) in `rssreader/fonts/`
+  (`FONT_BUNDLED`, scanned first). It was dropped in 1.3.0 for the reader's own fonts
+  and brought back in 1.4.1: some readers have fonts whose cmap and GSUB claim Arabic
+  but whose glyphs are boxes, which the scan can't detect. Then the reader's folders, in priority order: `/mnt/ext1/system/fonts`
   (InkView's `USERFONTDIR`, where users add fonts), `/mnt/ext2/system/fonts` (SD card),
   `/ebrmain/fonts` (`SYSTEMFONTDIR`, firmware fonts). A family found twice keeps the first.
 - `fonts_scan` opens each file with `FT_New_Face` (header only), skips files without a
@@ -154,7 +157,7 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
   **Arabic** when its regular face has ا ب ل م ي ه and a GSUB table (HarfBuzz needs it to
   join the letters).
 - **Automatic** (`pick_auto`, the first entry of the list, `FONT_AUTO`): the fallback is
-  the best family with Arabic and Latin (names preferred: Noto Sans Arabic (UI), Noto
+  the app's own font when it is there; otherwise the best family with Arabic and Latin (names preferred: Noto Sans Arabic (UI), Noto
   Naskh Arabic, DejaVu Sans, …; then a real bold face). With no such family it is the best
   Arabic-only family plus the best Latin family as the main font, or the best Latin family
   alone. `fonts_apply` hands it to `text.c`; `settings.json` without a font means

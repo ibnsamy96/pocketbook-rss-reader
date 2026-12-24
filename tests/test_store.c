@@ -707,15 +707,18 @@ static void test_update(void)
         snprintf(p, sizeof(p), "%s/%s", tdir, mk[i]);
         file_write(p, "x", 1);
     }
-    CHECK(update_remove_obsolete(tdir) == 6); /* 5 files and the fonts folder */
+    CHECK(update_remove_obsolete(tdir) == 2); /* LICENSE.txt and log.txt */
     CHECK(update_remove_obsolete(tdir) == 0); /* again: nothing left, no error */
-    const char *gone[] = {"rssreader/LICENSE.txt", "rssreader/log.txt", "rssreader/fonts"};
-    for (size_t i = 0; i < 3; i++) {
+    const char *gone[] = {"rssreader/LICENSE.txt", "rssreader/log.txt"};
+    for (size_t i = 0; i < 2; i++) {
         snprintf(p, sizeof(p), "%s/%s", tdir, gone[i]);
         CHECK(access(p, F_OK) != 0);
     }
-    const char *kept[] = {"rssreader/settings.json", "rssreader/articles/a.txt", "rssreader/run.log"};
-    for (size_t i = 0; i < 3; i++) {
+    /* The app's font is shipped again (1.4.1): never removed. */
+    const char *kept[] = {"rssreader/settings.json", "rssreader/articles/a.txt", "rssreader/run.log",
+                          "rssreader/fonts/IBMPlexSansArabic-Regular.ttf", "rssreader/fonts/IBMPlexSansArabic-Bold.ttf",
+                          "rssreader/fonts/OFL.txt"};
+    for (size_t i = 0; i < sizeof(kept) / sizeof(kept[0]); i++) {
         snprintf(p, sizeof(p), "%s/%s", tdir, kept[i]);
         CHECK(access(p, F_OK) == 0);
     }
@@ -751,6 +754,16 @@ static void test_fonts_auto(void)
     for (int i = 1; i < fonts_count(); i++)
         if (!strcmp(fonts_get(i)->family, "DejaVu Serif"))
             CHECK(!fonts_get(i)->arabic && fonts_get(i)->latin);
+    fonts_shutdown();
+
+    /* The app's own font wins over the reader's (tests run in the source folder). */
+    fonts_add_dir("fonts", FONT_BUNDLED);
+    fonts_add_dir(dv, FONT_DEVICE);
+    fonts_scan();
+    CHECK(fonts_fallback() && !strcmp(fonts_fallback()->family, "IBM Plex Sans Arabic"));
+    CHECK(fonts_fallback() && fonts_fallback()->origin == FONT_BUNDLED && fonts_fallback()->bold);
+    CHECK(fonts_auto_main() == NULL);
+    CHECK_STR(fonts_auto_name(), "IBM Plex Sans Arabic");
     fonts_shutdown();
 
     /* Only a font without Arabic letters. */

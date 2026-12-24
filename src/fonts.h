@@ -1,5 +1,5 @@
-/* fonts: the fonts the app can use, found by scanning the reader's font
- * folders (the app ships no font).
+/* fonts: the fonts the app can use: its own (IBM Plex Sans Arabic, in
+ * rssreader/fonts) and those found by scanning the reader's font folders.
  *
  * Files are grouped into families: one regular face and, if there is one,
  * a bold face. Only TTF and OTF files are used. The first entry of the list
@@ -11,6 +11,7 @@ typedef enum {
     FONT_AUTO = 0,    /* the "Automatic" entry: regular and bold are NULL */
     FONT_ADDED,       /* copied by the user into system/fonts */
     FONT_DEVICE,      /* part of the reader's firmware */
+    FONT_BUNDLED,     /* shipped with the app: always has Latin and Arabic */
 } font_origin_t;
 
 typedef struct {
@@ -34,7 +35,9 @@ const font_family_t *fonts_get(int i);
 /* Index of the family whose regular file is path (NULL: Automatic). */
 int fonts_find(const char *regular_path);
 
-/* The automatic pick, from the last scan. fallback is used for characters
+/* The automatic pick, from the last scan. The app's own font, when it is
+ * there, is both (device fonts can claim letters they draw as boxes, which
+ * can't be detected). Otherwise: fallback is used for characters
  * the main font lacks: the best family with Arabic (and Latin, if any has
  * both), else the best Latin family. auto main is set only when the fallback
  * has no Latin letters: the best Latin family. NULL when nothing was found. */

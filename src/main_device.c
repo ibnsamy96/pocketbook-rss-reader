@@ -209,9 +209,15 @@ static int init_app(void)
         return -1;
     }
     store_add_defaults_if_new();
-    /* The app ships no font: it uses the reader's. Folders: the one users
-     * copy fonts into (also used by the reader's book app), the SD card,
-     * then the firmware's. */
+    /* The app's own font first: Automatic uses it, and it draws any letter
+     * the chosen font lacks. Then the reader's fonts, to choose from: the
+     * folder users copy fonts into (also used by the reader's book app), the
+     * SD card, then the firmware's. */
+    {
+        char own[1100];
+        snprintf(own, sizeof(own), "%s/fonts", data_dir);
+        fonts_add_dir(own, FONT_BUNDLED);
+    }
     fonts_add_dir(USERFONTDIR, FONT_ADDED);
     fonts_add_dir(USERDATA2 "/fonts", FONT_ADDED);
     fonts_add_dir(SYSTEMFONTDIR, FONT_DEVICE);

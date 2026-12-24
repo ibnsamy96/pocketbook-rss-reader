@@ -117,7 +117,7 @@ you need. The release also has `rssreader-debug.zip`, which is only for reportin
    reader cannot open it.
    ```
    applications/rssreader.app            the app
-   applications/rssreader/               sample sources file, notices, your data
+   applications/rssreader/               the app's font, sample sources file, notices, your data
    ```
 3. Eject the reader. **RSS Reader** appears in the Applications menu.
 
@@ -481,21 +481,23 @@ settings, sources and articles are kept.
 short Arabic and English sample. Tap one to use it everywhere: the list, the articles
 and the menus. The choice is remembered. The list includes:
 
-- **Automatic** (the default): the best font on the reader for both Arabic and
-  English, for example Noto Sans Arabic or DejaVu Sans. Its name is shown next to it;
+- **Automatic** (the default): the app's own font, **IBM Plex Sans Arabic**, which has
+  both Arabic and English letters. It is installed with the app in
+  `applications/rssreader/fonts/`;
 - the fonts that come with the reader;
 - fonts you add.
 
-The app doesn't bring its own font; it uses the reader's. PocketBook readers come with
-fonts that have Arabic letters. **If none does**, Settings says so under the language
-buttons (in English), and the app stays in English until you add an Arabic font (see
-below) and open the app again.
+Some readers have fonts that say they have Arabic letters but draw them as empty boxes,
+and the app can't tell. That's why Automatic uses the app's own font. If its files are
+missing (for example, only `rssreader.app` was copied), the app falls back to the best
+font on the reader. If none of those has Arabic letters either, Settings says so under the
+language buttons (in English), and the app stays in English.
 
 TTF and OTF files are supported. If a font has no bold version, the app makes its text
 bolder itself where bold is needed.
 
 **Missing letters:** if the font you choose has no Arabic letters (or lacks any other
-character), those words are drawn with the Automatic font, in the same
+character), those words are drawn with the app's own font, in the same
 line. A whole word always uses one font, so Arabic letters stay joined, and you never
 see empty boxes.
 
@@ -598,3 +600,5 @@ It includes the projects below. Their copyright and license notices are in
   Expat (MIT) and FreeType (FreeType License). All of the app's source and build
   scripts are here, so you can rebuild it against another FriBidi (see
   [docs/building.md](docs/building.md)).
+- The font IBM Plex Sans Arabic (SIL Open Font License 1.1, [`fonts/OFL.txt`](fonts/OFL.txt)),
+  installed as `rssreader/fonts/`.

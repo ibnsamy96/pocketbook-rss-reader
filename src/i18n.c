@@ -96,7 +96,7 @@ static const char *const strings_en[S_COUNT] = {
     [S_FONT] = "Font",
     [S_RESCAN_FONTS] = "Rescan fonts",
     [S_HOW_ADD_FONT] = "How to add a font",
-    [S_ORIGIN_AUTO] = "Picked by the app from your reader's fonts",
+    [S_ORIGIN_AUTO] = "The app's own font, with English and Arabic letters",
     [S_FONT_AUTO] = "Automatic: %s",
     [S_NO_ARABIC_FONT] = "Your reader has no font with Arabic letters, so Arabic can't be shown. Copy an Arabic .ttf font into the system/fonts folder of the reader, then open the app again.",
     [S_SOURCE_OFF] = "Off",
@@ -449,6 +449,7 @@ static const char *const strings_en[S_COUNT] = {
     [S_NX_SAVED] = "Saved in the Articles folder of the internal memory:\n%s",
     [S_NX_FAILED] = "Could not save the notes.",
     [S_NX_SAVING] = "Saving the notes…",
+    [S_ORIGIN_BUNDLED] = "Comes with the app",
 };
 
 static const char *const strings_ar[S_COUNT] = {
@@ -539,7 +540,7 @@ static const char *const strings_ar[S_COUNT] = {
     [S_FONT] = "الخط",
     [S_RESCAN_FONTS] = "إعادة البحث عن الخطوط",
     [S_HOW_ADD_FONT] = "كيف أضيف خطاً",
-    [S_ORIGIN_AUTO] = "يختاره التطبيق من خطوط جهازك",
+    [S_ORIGIN_AUTO] = "خط التطبيق نفسه، فيه حروف عربية وإنجليزية",
     [S_FONT_AUTO] = "تلقائي: %s",
     /* Shown only when no font can draw Arabic letters, so it stays in English. */
     [S_NO_ARABIC_FONT] = "Your reader has no font with Arabic letters, so Arabic can't be shown. Copy an Arabic .ttf font into the system/fonts folder of the reader, then open the app again.",
@@ -893,6 +894,7 @@ static const char *const strings_ar[S_COUNT] = {
     [S_NX_SAVED] = "حُفظ في مجلد Articles في الذاكرة الداخلية:\n%s",
     [S_NX_FAILED] = "تعذّر حفظ الملاحظات.",
     [S_NX_SAVING] = "جارٍ حفظ الملاحظات…",
+    [S_ORIGIN_BUNDLED] = "مرفق مع التطبيق",
 };
 
 static const char *const months_en[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
