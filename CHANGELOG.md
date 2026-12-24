@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0 - 2026-12-24
+
+- Highlights and notes: hold a word in an article and drag to select. Highlight it, add a note, or show it as a QR code. The Notes page lists them all, with search, filters and export (PDF, text, Markdown). Notes stay after an article is deleted.
+- Settings in sections. Appearance: dark mode, custom colors, High contrast, Easy reading and Large print. Reading: font, text sizes and spacing.
+- Full-screen reading, and articles open where you stopped (the list shows how far you read).
+- Stars with a filter, and excluded words that hide headlines you don't want.
+- Statistics: reading time, sources and habits.
+- Downloads: the debug app is now a separate zip, only needed to report a problem.
+
 ## 1.3.0 - 2026-12-24
 
 - Check feeds (was Refresh) shows the new headlines first: tick the ones you want, a whole source, or all, search them, then download.
