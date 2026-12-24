@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0 - 2026-12-24
+
+- Check feeds (was Refresh) shows the new headlines first: tick the ones you want, a whole source, or all, search them, then download.
+- Suggested words in Settings: headlines with your words are highlighted, or also ticked.
+- Manage sources: a switch turns a source off. It isn't checked, and its articles stay.
+- The app uses the reader's own fonts. If none has Arabic letters, Settings tells you.
+- Updates now also remove files the app no longer needs.
+
 ## 1.2.1 - 2026-12-23
 
 - The app's log file no longer shows up in the reader's Library. The debug app still puts it in its report.
