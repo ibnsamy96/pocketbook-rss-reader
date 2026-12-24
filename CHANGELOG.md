@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.1 - 2026-12-24
+
+- After you export a PDF or change Settings → Device Library, the app now asks the reader to update its Library, so you usually don't need to restart the reader.
+- If the Library still hasn't changed after a few seconds, restart the reader as before.
+
 ## 1.5.0 - 2026-12-24
 
 - Tags: group articles like folders, but an article can have several tags.
