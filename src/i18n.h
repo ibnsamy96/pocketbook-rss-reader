@@ -505,6 +505,12 @@ typedef enum {
     S_HL_NOT_FOUND,
     S_QR_LINK_TITLE,
     S_QR_LINK_HINT,
+    S_GUIDE_T_BOTTOM,
+    S_GUIDE_STATS,
+    S_GUIDE_TAGS,
+    S_GUIDE_NOTES,
+    S_GUIDE_STAR,
+    S_GUIDE_ZEN,
     S_COUNT
 } str_id;
 

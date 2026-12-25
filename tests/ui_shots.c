@@ -1543,12 +1543,14 @@ int main(int argc, char **argv)
         /* First start with no data: the short tour (buttons, then a card). */
         store_set_last_version("");
         guide_on_start();
-        if (guide_steps() != 2)
+        if (guide_steps() != 3)
             fprintf(stderr, "guide-check: FAIL fresh start gave %d steps\n", guide_steps());
         ui_refresh_screen(1);
         shot("guide_empty_1");
         ui_key(l == LANG_AR ? UIK_PREV : UIK_NEXT);
         shot("guide_empty_2");
+        ui_key(l == LANG_AR ? UIK_PREV : UIK_NEXT);
+        shot("guide_empty_3");
         ui_key(UIK_BACK);
         guide_on_start(); /* same version again: nothing */
         if (guide_active())

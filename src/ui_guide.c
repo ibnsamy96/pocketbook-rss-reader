@@ -46,15 +46,22 @@ static const step_t step_list = {SCR_LIST, S_GUIDE_T_LIST,
 static const step_t step_tools = {SCR_LIST, S_GUIDE_T_TOOLS,
                                   {{ACT_SEARCH, ACT_NONE, BAND_BELOW, S_GUIDE_SEARCH},
                                    {ACT_FILTERS, ACT_NONE, BAND_BELOW, S_GUIDE_FILTER},
-                                   {ACT_REFRESH, ACT_NONE, BAND_ABOVE, S_GUIDE_REFRESH},
-                                   {ACT_SELECT_MODE, ACT_NONE, BAND_ABOVE, S_GUIDE_SELECT},
-                                   {ACT_SETTINGS, ACT_NONE, BAND_ABOVE, S_GUIDE_SETTINGS}},
-                                  5, 46, 0, S_GUIDE_ROW};
+                                   {ACT_TAGS, ACT_NONE, BAND_BELOW, S_GUIDE_TAGS},
+                                   {ACT_STATS, ACT_NONE, BAND_BELOW, S_GUIDE_STATS}},
+                                  4, 62, 0, S_GUIDE_ROW};
+static const step_t step_bottom = {SCR_LIST, S_GUIDE_T_BOTTOM,
+                                   {{ACT_REFRESH, ACT_NONE, BAND_ABOVE, S_GUIDE_REFRESH},
+                                    {ACT_SELECT_MODE, ACT_NONE, BAND_ABOVE, S_GUIDE_SELECT},
+                                    {ACT_NOTES, ACT_NONE, BAND_ABOVE, S_GUIDE_NOTES},
+                                    {ACT_SETTINGS, ACT_NONE, BAND_ABOVE, S_GUIDE_SETTINGS}},
+                                   4, 34, 0, S_GUIDE_ROW};
 static const step_t step_article = {SCR_ARTICLE, S_GUIDE_T_ARTICLE,
                                     {{ACT_BACK, ACT_NONE, BAND_BELOW, S_GUIDE_BACK},
-                                     {ACT_SHARE, ACT_NONE, BAND_BELOW, S_GUIDE_SHARE},
-                                     {ACT_TOGGLE_READ, ACT_NONE, BAND_BELOW, S_GUIDE_MARK}},
-                                    3, 60, 0, S_GUIDE_ROW};
+                                     {ACT_ZEN, ACT_NONE, BAND_BELOW, S_GUIDE_ZEN},
+                                     {ACT_STAR, ACT_NONE, BAND_BELOW, S_GUIDE_STAR},
+                                     {ACT_TOGGLE_READ, ACT_NONE, BAND_BELOW, S_GUIDE_MARK},
+                                     {ACT_SHARE, ACT_NONE, BAND_BELOW, S_GUIDE_SHARE}},
+                                    5, 66, 0, S_GUIDE_ROW};
 static const step_t step_pages = {SCR_ARTICLE, S_GUIDE_T_PAGES,
                                   {{ACT_PAGE_PREV, ACT_NONE, BAND_INSIDE, S_GUIDE_ZONE_PREV},
                                    {ACT_NONE, ACT_NONE, BAND_INSIDE, S_GUIDE_KEYS},
@@ -63,7 +70,7 @@ static const step_t step_pages = {SCR_ARTICLE, S_GUIDE_T_PAGES,
 static const step_t step_no_articles = {SCR_LIST, S_GUIDE_T_ARTICLE, {{0}}, 0, 50, 1, S_GUIDE_NO_ARTICLES};
 
 static int active;
-static const step_t *steps[6];
+static const step_t *steps[8];
 static int nsteps, cur;
 static int article_built; /* the article screen was set up for the guide */
 /* What's new: one card with text made at start. */
@@ -81,10 +88,12 @@ void guide_start_tour(void)
     if (store_article_count() > 0) {
         steps[nsteps++] = &step_list;
         steps[nsteps++] = &step_tools;
+        steps[nsteps++] = &step_bottom;
         steps[nsteps++] = &step_article;
         steps[nsteps++] = &step_pages;
     } else {
         steps[nsteps++] = &step_tools;
+        steps[nsteps++] = &step_bottom;
         steps[nsteps++] = &step_no_articles;
     }
     cur = 0;
