@@ -182,3 +182,50 @@ int notes_count_for(const char *article_id, int *with_note)
 }
 
 int notes_article_deleted(const note_t *n) { return !n || store_find_article(n->article_id) < 0; }
+
+/* Byte position of code point cp in s (or its end). */
+static const char *at_cp(const char *s, int cp)
+{
+    for (; *s; s++)
+        if (((unsigned char)*s & 0xC0) != 0x80 && cp-- == 0)
+            return s;
+    return s;
+}
+
+static int cps(const char *s, size_t len)
+{
+    int n = 0;
+    for (size_t i = 0; i < len; i++)
+        n += ((unsigned char)s[i] & 0xC0) != 0x80;
+    return n;
+}
+
+int notes_reanchor(const char *article_id, const char *body)
+{
+    if (!article_id || !body)
+        return 0;
+    int found = 0;
+    for (int i = 0; i < s_n; i++) {
+        note_t *n = &s_notes[i];
+        if (strcmp(n->article_id, article_id) || !n->quote || !*n->quote)
+            continue;
+        size_t ql = strlen(n->quote);
+        /* Still in place: the quote is the range without its outer spaces. */
+        if (n->start >= 0 && n->end > n->start) {
+            const char *a = at_cp(body, n->start), *e = at_cp(body, n->end);
+            while (a < e && (*a == ' ' || *a == '\n' || *a == '\t'))
+                a++;
+            if ((size_t)(e - a) >= ql && !strncmp(a, n->quote, ql)) {
+                found++;
+                continue;
+            }
+        }
+        const char *p = strstr(body, n->quote);
+        if (!p)
+            continue;
+        n->start = cps(body, (size_t)(p - body));
+        n->end = n->start + cps(n->quote, ql);
+        found++;
+    }
+    return found;
+}

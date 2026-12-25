@@ -503,6 +503,13 @@ static const char *const strings_en[S_COUNT] = {
     [S_MAX_INVALID] = "Type a number from 1 to %d, or leave it empty for no limit.",
     [S_MAX_OVER_Q] = "This source has %d articles over the new maximum. Delete the oldest now?\nStarred articles and articles you tagged yourself stay. With Later, they are deleted after the next download.",
     [S_MAX_DELETE_NOW] = "Delete now",
+    [S_DOWNLOAD_AGAIN] = "Download again",
+    [S_LINK_QR] = "Link as QR",
+    [S_DOWNLOADING_ONE] = "Downloading the article…",
+    [S_DOWNLOAD_ONE_FAILED] = "Couldn't download the article. Its page may be gone; its link is still in Link as QR.",
+    [S_HL_NOT_FOUND] = "The article's text has changed: %d of its highlights weren't found in it. They stay in Notes.",
+    [S_QR_LINK_TITLE] = "Link as a QR code",
+    [S_QR_LINK_HINT] = "Scan it with a phone's camera to open the article's page.",
 };
 
 static const char *const strings_ar[S_COUNT] = {
@@ -1001,6 +1008,13 @@ static const char *const strings_ar[S_COUNT] = {
     [S_MAX_INVALID] = "اكتب رقمًا من 1 إلى %d، أو اتركه فارغًا ليكون بلا حد.",
     [S_MAX_OVER_Q] = "لهذا المصدر %d مقالات تزيد على الحد الجديد. هل تحذف الأقدم الآن؟\nتبقى المقالات المميزة بنجمة والتي وضعت عليها وسمًا بنفسك. مع «لاحقًا» تُحذف بعد التنزيل التالي.",
     [S_MAX_DELETE_NOW] = "احذف الآن",
+    [S_DOWNLOAD_AGAIN] = "تنزيله مجددًا",
+    [S_LINK_QR] = "الرابط كرمز QR",
+    [S_DOWNLOADING_ONE] = "جارٍ تنزيل المقال…",
+    [S_DOWNLOAD_ONE_FAILED] = "تعذّر تنزيل المقال. ربما لم تعد صفحته موجودة، ورابطه ما زال في «الرابط كرمز QR».",
+    [S_HL_NOT_FOUND] = "تغيّر نص المقال: لم يُعثر فيه على %d من تظليلاته. ستبقى في الملاحظات.",
+    [S_QR_LINK_TITLE] = "الرابط كرمز QR",
+    [S_QR_LINK_HINT] = "امسحه بكاميرا الهاتف لفتح صفحة المقال.",
 };
 
 static const char *const months_en[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",

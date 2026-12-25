@@ -354,6 +354,7 @@ void store_set_filter(int read, const char *const *urls, int n)
 
 static int find_source(const char *url);
 static int set_tag(int i, int tag, int on, int automatic);
+static int save_tombs(void);
 
 int store_filter_prune(void)
 {
@@ -1422,6 +1423,18 @@ int store_is_deleted(const char *id)
     return 0;
 }
 
+void store_undelete(const char *id)
+{
+    for (int i = 0; i < s_ntombs; i++)
+        if (strcmp(s_tombs[i].id, id) == 0) {
+            free(s_tombs[i].source_url);
+            memmove(&s_tombs[i], &s_tombs[i + 1], sizeof(tomb_t) * (size_t)(s_ntombs - i - 1));
+            s_ntombs--;
+            save_tombs();
+            return;
+        }
+}
+
 static void clear_tombs(void)
 {
     for (int i = 0; i < s_ntombs; i++)
@@ -1691,6 +1704,8 @@ int store_article_protected(int i)
     const article_t *a = &s_articles[i];
     return a->starred || store_article_hand_tagged(i) || (a->kept && find_source(a->source_url) < 0);
 }
+
+int store_source_index(const char *url) { return url ? find_source(url) : -1; }
 
 int store_source_max(int i) { return i >= 0 && i < s_nsources ? s_sources[i].max_articles : 0; }
 

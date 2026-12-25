@@ -39,5 +39,10 @@ void notes_remove(int i);
 int notes_count_for(const char *article_id, int *with_note);
 /* 1 if the note's article is no longer saved. */
 int notes_article_deleted(const note_t *n);
+/* After an article was downloaded again (its text may have changed): each
+ * of its highlights whose text is no longer at [start, end) is looked up in
+ * body and moved there. Returns how many of its highlights are in body;
+ * the others stay listed in Notes only. */
+int notes_reanchor(const char *article_id, const char *body);
 
 #endif

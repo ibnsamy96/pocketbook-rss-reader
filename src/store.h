@@ -241,6 +241,8 @@ void store_set_last_read(int i, int64_t t);
 void store_delete_articles(char *const *ids, int n);
 /* 1 if the user deleted this article id. */
 int store_is_deleted(const char *id);
+/* Forgets that the user deleted this id (it is being downloaded again). */
+void store_undelete(const char *id);
 char *store_load_body(const char *id); /* malloc'd or NULL */
 /* Keeps the newest max_per_source articles of each source, drops articles of
  * removed sources and deletes unreferenced body and image files. */
@@ -255,6 +257,8 @@ int store_article_protected(int i);
 int store_article_hand_tagged(int i);
 /* Maximum articles of source i (0: no limit), and setting it (clamped to
  * 0..STORE_MAX_ARTICLES_LIMIT; call store_save_sources after). */
+/* Index of the source with this feed URL, or -1. */
+int store_source_index(const char *url);
 int store_source_max(int i);
 void store_set_source_max(int i, int max);
 /* How many of source i's articles store_prune would delete with max. */

@@ -1152,6 +1152,19 @@ static void notes_shots(lang_t lang)
         cJSON_Delete(root);
         notes_load();
     }
+    /* The card of a deleted article's note: download it again, its link. */
+    note_open("00000000000000aa", 0);
+    shot("note_deleted");
+    int hx, hy, hw, hh;
+    if (ui_current() != SCR_NOTE || hit_rect(ACT_NOTE_DOWNLOAD, &hx, &hy, &hw, &hh) != 0 ||
+        hit_rect(ACT_NOTE_GO, &hx, &hy, &hw, &hh) == 0)
+        fprintf(stderr, "notes-check: FAIL the deleted article's card has no Download again\n");
+    screen_note.action(ACT_NOTE_LINK_QR, 0);
+    shot("note_link_qr");
+    if (ui_current() != SCR_QR)
+        fprintf(stderr, "notes-check: FAIL Link as QR did not show the QR code\n");
+    ui_go_back();
+    ui_go_back();
     ui_open_screen(SCR_LIST);
     shot("home_notes_button");
     screen_list.action(ACT_NOTES, 0);

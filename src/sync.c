@@ -573,11 +573,16 @@ int sync_check(sync_status_t *st, headlines_t *out, sync_result_t *res)
 
 /* Downloads one headline's page and pictures and saves it. Returns 1 if
  * saved completely, 0 if saved with something missing, -1 if not saved. */
-static int download_item(const headline_t *h, sync_status_t *st, int64_t now)
+/* Saves one headline with its text and pictures. Returns 1, 0 when some
+ * part failed (the article is saved anyway), or -1. kept: its source was
+ * deleted. need_text: nothing is saved without the full text (the feed's or
+ * the page's). */
+static int download_item(const headline_t *h, sync_status_t *st, int64_t now, int kept, int need_text)
 {
     article_t a;
     memset(&a, 0, sizeof(a));
     memcpy(a.id, h->id, sizeof(a.id));
+    a.kept = kept;
     int failed = 0;
 
     /* Fetch the page when the feed has no substantial full text. */
@@ -597,6 +602,8 @@ static int download_item(const headline_t *h, sync_status_t *st, int64_t now)
             failed = 1;
         }
     }
+    if (need_text && need_page && !page && !(h->content && *h->content))
+        return -1;
     char **iurls = NULL;
     int ni = 0;
     char *body = article_text(h->title, h->content, h->summary, page, page_len, 1, h->link ? h->link : h->source_url,
@@ -691,7 +698,7 @@ int sync_download(sync_status_t *st, const headlines_t *hl, sync_result_t *res)
             const headline_t *h = &hl->items[i];
             if (!h->picked || strcmp(h->source_url, urls[row]))
                 continue;
-            int r = download_item(h, st, now);
+            int r = download_item(h, st, now, 0, 0);
             if (r >= 0) {
                 res->new_articles++;
                 suggested += h->suggested;
@@ -744,4 +751,84 @@ int sync_run(sync_status_t *st, sync_result_t *res)
     res->cancelled = cr.cancelled || res->cancelled;
     headlines_free(&hl);
     return rc == 0 && drc == 0 ? 0 : -1;
+}
+
+int sync_download_one(const char *id, const char *link, const char *title, const char *source_url,
+                      const char *source_name, sync_error_t *err)
+{
+    sync_error_t e = SE_NONE;
+    if (err)
+        *err = SE_NONE;
+    if (!id || strlen(id) != 16)
+        return -1;
+    if (store_find_article(id) >= 0)
+        return 1;
+    net_set_abort_flag(NULL);
+    headline_t h;
+    memset(&h, 0, sizeof(h));
+    memcpy(h.id, id, sizeof(h.id));
+    h.source_url = xstrdup(source_url ? source_url : "");
+    h.source_name = xstrdup(source_name ? source_name : "");
+    h.title = xstrdup(title ? title : "");
+    h.link = link && *link ? xstrdup(link) : NULL;
+    int src = store_source_index(source_url);
+    /* Its feed, when the source is still there, may still have the item
+     * with its full text, date and picture. */
+    if (src >= 0) {
+        http_resp_t r;
+        if (net_get(source_url, FEED_MAX_BYTES, 45, 0, &r) == 0) {
+            feed_t f;
+            feed_parse(r.data, r.len, r.final_url ? r.final_url : source_url, &f);
+            http_resp_free(&r);
+            int64_t now = (int64_t)time(NULL);
+            for (int i = 0; i < f.nitems; i++) {
+                char iid[17];
+                item_id(&f.items[i], source_url, iid);
+                if (strcmp(iid, id))
+                    continue;
+                feed_item_t *it = &f.items[i];
+                if (it->title && *it->title) {
+                    free(h.title);
+                    h.title = NULL;
+                    take(&h.title, &it->title);
+                }
+                if (it->link) {
+                    free(h.link);
+                    h.link = NULL;
+                    take(&h.link, &it->link);
+                }
+                take(&h.content, &it->content);
+                take(&h.summary, &it->summary);
+                take(&h.image_url, &it->image_url);
+                h.date = it->date && it->date <= now + 86400 ? it->date : 0;
+                break;
+            }
+            feed_free(&f);
+        } else {
+            e = map_net_error(r.error);
+        }
+    }
+    int rc = -1;
+    if (h.link || h.content) {
+        rc = download_item(&h, NULL, (int64_t)time(NULL), src < 0, 1);
+        if (rc < 0) {
+            if (e == SE_NONE)
+                e = SE_NOT_FOUND;
+        } else {
+            store_undelete(id); /* only once saved: else it stays deleted */
+            store_save_index();
+        }
+    } else if (e == SE_NONE) {
+        e = SE_NOT_FOUND;
+    }
+    if (rc < 0 && err)
+        *err = e;
+    free(h.source_url);
+    free(h.source_name);
+    free(h.title);
+    free(h.link);
+    free(h.content);
+    free(h.summary);
+    free(h.image_url);
+    return rc;
 }

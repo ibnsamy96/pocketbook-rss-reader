@@ -39,8 +39,17 @@ static size_t char_start(const char *t, size_t n)
     return n;
 }
 
-void qr_show(const char *t)
+static int is_link; /* the title and hint speak of a link */
+
+static void show(const char *t, int link);
+
+void qr_show_link(const char *url) { show(url, 1); }
+
+void qr_show(const char *t) { show(t, 0); }
+
+static void show(const char *t, int link)
 {
+    is_link = link;
     free(text);
     text = NULL;
     cut_at = 0;
@@ -76,10 +85,10 @@ void qr_show(const char *t)
 
 static void draw(void)
 {
-    draw_header(tr(S_QR_TITLE), 1, NULL);
+    draw_header(tr(is_link ? S_QR_LINK_TITLE : S_QR_TITLE), 1, NULL);
     const int m = px(56), w = ui_W - 2 * m;
     int y = px(116) + px(30);
-    y += text_draw_simple(tr(S_QR_HINT), FS.meta + px(2), TFONT_REGULAR, mx(m, w), y, w, 2, align_start(), GFX_DARK);
+    y += text_draw_simple(tr(is_link ? S_QR_LINK_HINT : S_QR_HINT), FS.meta + px(2), TFONT_REGULAR, mx(m, w), y, w, 2, align_start(), GFX_DARK);
     y += px(20);
     int side = text && *text ? draw_qr_code(text, y, max_side()) : -1;
     if (side < 0) {
@@ -92,9 +101,11 @@ static void draw(void)
         snprintf(msg, sizeof(msg), tr(S_QR_CUT), cut_at);
         y += text_draw_simple(msg, FS.meta, TFONT_BOLD, mx(m, w), y, w, 3, align_start(), GFX_BLACK) + px(16);
     }
-    /* The text itself, as much as fits. */
+    /* The text itself, as much as fits (a link left-to-right). */
     int lines = (ui_H - px(30) - y) / text_line_height(FS.meta);
-    if (lines > 0)
+    if (lines > 0 && is_link)
+        text_draw_dir(text, FS.meta, TFONT_REGULAR, mx(m, w), y, w, lines, align_start(), GFX_DARK, TDIR_LTR);
+    else if (lines > 0)
         text_draw_simple(text, FS.meta, TFONT_REGULAR, mx(m, w), y, w, lines, TALIGN_START, GFX_DARK);
 }
 

@@ -100,6 +100,8 @@ typedef enum {
     ACT_NOTE_EDIT,
     ACT_NOTE_QR,
     ACT_NOTE_DELETE,
+    ACT_NOTE_DOWNLOAD, /* the note card of a deleted article */
+    ACT_NOTE_LINK_QR,
     ACT_NOTES_VIEW,   /* the notes view; param: notes_view_t */
     ACT_NOTES_SEARCH,
     ACT_NOTES_CLEAR,
@@ -340,6 +342,8 @@ void article_select_for_test(int c0, int c1);
 int article_test_line(int k, int *x0, int *x1, int *y, int *h, int *rtl);
 /* Shows text as a QR code (cut to what a code can hold). */
 void qr_show(const char *text);
+/* The same for an article's link: the screen says "link". */
+void qr_show_link(const char *url);
 /* The card of one highlight (by note id); from_article: opened from it. */
 void note_open(const char *note_id, int from_article);
 /* The notes view: all, or one article's. */

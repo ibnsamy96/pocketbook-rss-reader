@@ -1,8 +1,10 @@
 /* Check feeds in two steps against feeds served locally (run_sync_test.sh):
  * headlines, turned-off and failing sources, suggested words, seen ids,
- * downloading only the picked ones, and deleted articles not offered again. */
+ * downloading only the picked ones, deleted articles not offered again, and
+ * downloading one again from its note. */
 #include "check.h"
 #include "net.h"
+#include "notes.h"
 #include "store.h"
 #include "tags.h"
 #include "sync.h"
@@ -146,6 +148,56 @@ int main(int argc, char **argv)
     CHECK(res.new_articles == 2);
     CHECK(store_article_count() == 2);
     CHECK(store_tag_article_count(tag) == 2);
+
+    /* A deleted article downloaded again from its note: from its feed, with
+     * its tag from the source, and the highlight moved to its text. */
+    int ci = -1;
+    for (int i = 0; i < store_article_count(); i++)
+        if (!strcmp(store_article(i)->title, "Council agrees on a new budget"))
+            ci = i;
+    CHECK(ci >= 0);
+    if (ci >= 0) {
+        char cid[17], *ids[1] = {cid};
+        memcpy(cid, store_article(ci)->id, 17);
+        CHECK(notes_add(cid, 2, 9, "three hours", "how long") >= 0);
+        store_delete_articles(ids, 1);
+        CHECK(store_find_article(cid) < 0 && store_is_deleted(cid));
+        CHECK(notes_article_deleted(notes_get(0)));
+        sync_error_t e;
+        CHECK(sync_download_one(cid, NULL, "Council agrees on a new budget", a, "A", &e) >= 0);
+        int k = store_find_article(cid);
+        CHECK(k >= 0 && !store_is_deleted(cid) && !store_article(k)->kept);
+        CHECK(k >= 0 && store_article_has_tag(k, tag) && !store_article_hand_tagged(k));
+        CHECK(!notes_article_deleted(notes_get(0)));
+        char *body = store_load_body(cid);
+        CHECK(body && notes_reanchor(cid, body) == 1);
+        const note_t *n = notes_get(0);
+        CHECK(n && n->end - n->start == 11 && n->start != 2);
+        CHECK(notes_reanchor(cid, "nothing of it") == 0);
+        free(body);
+        /* Already saved: nothing to do. */
+        CHECK(sync_download_one(cid, NULL, NULL, a, "A", NULL) == 1);
+
+        /* Its source deleted: from its page, kept so it is not pruned. */
+        char page[512];
+        snprintf(page, sizeof(page), "%s/page_cp1256.html", argv[1]);
+        store_delete_articles(ids, 1);
+        store_remove_source(0, 0);
+        store_prune();
+        CHECK(sync_download_one(cid, page, "Council", a, "A", &e) >= 0);
+        k = store_find_article(cid);
+        CHECK(k >= 0 && store_article(k)->kept);
+        store_prune();
+        CHECK(store_find_article(cid) >= 0);
+        /* No link and no source: nothing to download from. */
+        store_delete_articles(ids, 1);
+        CHECK(sync_download_one(cid, NULL, "Council", a, "A", &e) == -1 && e == SE_NOT_FOUND);
+        CHECK(store_is_deleted(cid));
+        /* A page that does not answer. */
+        snprintf(page, sizeof(page), "%s/no-such-page.html", argv[1]);
+        CHECK(sync_download_one(cid, page, "Council", a, "A", &e) == -1 && e != SE_NONE);
+        CHECK(store_find_article(cid) < 0 && store_is_deleted(cid));
+    }
     headlines_free(&hl);
     store_shutdown();
     net_shutdown();

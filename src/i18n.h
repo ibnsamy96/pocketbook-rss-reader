@@ -498,6 +498,13 @@ typedef enum {
     S_MAX_INVALID,
     S_MAX_OVER_Q,
     S_MAX_DELETE_NOW,
+    S_DOWNLOAD_AGAIN,
+    S_LINK_QR,
+    S_DOWNLOADING_ONE,
+    S_DOWNLOAD_ONE_FAILED,
+    S_HL_NOT_FOUND,
+    S_QR_LINK_TITLE,
+    S_QR_LINK_HINT,
     S_COUNT
 } str_id;
 

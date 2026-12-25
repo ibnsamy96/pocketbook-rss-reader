@@ -121,6 +121,14 @@ sync_status_t *sync_status_new_download(const headlines_t *hl);
  * Returns 0, or -1 if nothing could be saved. */
 int sync_download(sync_status_t *st, const headlines_t *hl, sync_result_t *res);
 
+/* Downloads one article again (from a note whose article was deleted):
+ * forgets that it was deleted, then saves it with its source (from the feed
+ * when the item is still in it, else from its page), or as kept when the
+ * source is gone. Returns 1 or 0 (some pictures failed) when saved, or -1
+ * (*err says why; err may be NULL). */
+int sync_download_one(const char *id, const char *link, const char *title, const char *source_url,
+                      const char *source_name, sync_error_t *err);
+
 /* Builds article text for one feed item (exposed for tests): uses the
  * feed's full content when it is substantial, else the page text if given. */
 char *sync_article_text(const char *title, const char *content_html, const char *summary_html,
