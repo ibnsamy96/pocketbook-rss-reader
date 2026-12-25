@@ -72,9 +72,9 @@ open any article on your phone.
 | --- | --- | --- | --- |
 | <img src="screenshots/refresh-finished-en.png" width="200"> | <img src="screenshots/keywords-en.png" width="200"> | <img src="screenshots/keywords-ar.png" width="200"> | <img src="screenshots/sources-off-en.png" width="200"> |
 
-| Turned off, in the filters | Fonts | الخطوط | English-only font, Arabic falls back |
+| Turned off, in the filters | Fonts | الخطوط | خط بلا حروف عربية: العربية بخط بديل |
 | --- | --- | --- | --- |
-| <img src="screenshots/filters-off-ar.png" width="200"> | <img src="screenshots/fonts-en.png" width="200"> | <img src="screenshots/fonts-ar.png" width="200"> | <img src="screenshots/font-fallback-en.png" width="200"> |
+| <img src="screenshots/filters-off-ar.png" width="200"> | <img src="screenshots/fonts-en.png" width="200"> | <img src="screenshots/fonts-ar.png" width="200"> | <img src="screenshots/font-fallback-ar.png" width="200"> |
 
 | No Arabic font on the reader | | | |
 | --- | --- | --- | --- |

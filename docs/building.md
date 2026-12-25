@@ -90,15 +90,24 @@ with a sources file that lists them.
 
 ## Screenshots
 
-`screenshots/` is produced by `ui_shots`, using data from a `refresh_cli` run, with
-`packaging/sources-sample.json` copied into the data dir. Use a data dir without
-sources-file links, so the Add sources screenshot shows only the two example links
-the tool adds. To make one:
+`screenshots/` is produced by `ui_shots` from made-up demo articles, never real news:
+nine short stories about tech, sports and science, each in English and Arabic, with
+made-up sources and grayscale drawings. English screenshots show only the English
+articles and Arabic screenshots only the Arabic ones. The demo lives in:
+
+| Path | What |
+| --- | --- |
+| `scripts/demo_stories.py` | the stories, sources and dates (edit these) |
+| `scripts/demo-content.py` | writes the feeds and article pages into `screenshots/demo/` |
+| `scripts/demo-images.mjs` | draws the pictures into `screenshots/demo/img/` (needs `sharp`, for example from the website repo: `node scripts/demo-images.mjs ../pocketbook-rss-reader-site/node_modules`) |
+| `scripts/make-demo-data.sh <dir>` | serves `screenshots/demo/` on a local port and downloads it with `refresh_cli` into `<dir>/en` and `<dir>/ar`, then swaps the local address for made-up site names |
 
 ```sh
-mkdir -p /tmp/shots-data && cp packaging/sources-sample.json /tmp/shots-data/
-build-host/refresh_cli /tmp/shots-data   # downloads the default feeds' articles
+scripts/make-demo-data.sh /tmp/shots-data   # a new folder
 ```
+
+`ui_shots` uses `<data_dir>/en` for the English screens and `<data_dir>/ar` for the Arabic
+ones when both exist (a single data folder still works, for other data).
 
 Then `scripts/update-screenshots.sh /tmp/shots-data` runs `ui_shots` on a copy of it and
 copies the images the README uses into `screenshots/`. `screenshots/map.txt` says which

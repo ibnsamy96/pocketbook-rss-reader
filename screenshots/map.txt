@@ -24,7 +24,7 @@ filtered-en en_list_filtered
 filters-ar ar_filters_choosing
 filters-en en_filters_choosing
 filters-off-ar ar_filters_source_off
-font-fallback-en en_article_ar_serif
+font-fallback-ar ar_article_ar_serif
 font-help-ar ar_font_help
 font-help-en en_font_help
 fonts-ar ar_fonts
