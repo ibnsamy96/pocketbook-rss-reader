@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.0 - 2026-12-25
+
+- No more automatic deletion after 50 articles per source: each source can have its own maximum instead. Starred articles and articles you tagged yourself are never deleted.
+- A note whose article was deleted can download it again, or show its link as a QR code.
+- Safer saving: each data file keeps a backup copy, and your reading place is saved when the app goes to the background.
+- Notes export now updates the Library too.
+- Fixes: select mode keeps your place, words joined in some pages, pages load in the app's language.
+- The guide shows the Statistics, Tags and Notes buttons.
+
 ## 1.5.1 - 2026-12-24
 
 - After you export a PDF or change Settings → Device Library, the app now asks the reader to update its Library, so you usually don't need to restart the reader.
