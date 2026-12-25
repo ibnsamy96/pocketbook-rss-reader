@@ -13,7 +13,8 @@ update format and the updater: `docs/releasing.md`.
 
 1. **Make sure the work is committed and pushed.** The tree must be clean and on
    `main`. Run the usual checks first (host build, `ctest`, screenshots if the UI
-   changed). Every new UI string must exist in both English and Arabic.
+   changed). Every new UI string must exist in both English and Arabic. Features
+   added or changed should already be on the website (`update-website` skill).
 2. **Pick the version** from `VERSION` and the last tag (`git describe --tags --abbrev=0`):
    - patch (1.2.**3**): fixes only;
    - minor (1.**3**.0): new features or visible changes;
@@ -42,7 +43,10 @@ update format and the updater: `docs/releasing.md`.
    `rssreader-debug-app.bin`, `cacert.pem`, `NOTICES`, `sources-sample.json`, both
    `IBMPlexSansArabic-*.ttf` files and `OFL.txt`.
    `rssreader-pocketbook.zip` must not contain the debug app.
-7. **Tell the user**: the version, what's in it, the release link, and how to update
+7. **Update the website** with the `update-website` skill: the new version in the site
+   repo's `src/data/app.ts`, and any feature or screenshot this release changed (if that
+   wasn't already done along with the feature). Check, commit and push the site repo.
+8. **Tell the user**: the version, what's in it, the release link, and how to update
    (Settings → Check for updates, or the zip from Releases).
    - Check `gh repo view --json visibility`. If it is still PRIVATE, remind them that
      the in-app update can't download anything until they make the repo public.
