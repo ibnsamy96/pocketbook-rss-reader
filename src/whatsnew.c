@@ -9,6 +9,15 @@
  * short lines written for the reader's owner). scripts/release.sh checks
  * that the version being released is here. */
 const whatsnew_t whatsnew_table[] = {
+    {"1.7.0",
+     "• An update can be cancelled while it downloads or installs: tap Cancel (or Back) on the "
+     "progress box. Nothing is changed, and the app stays the version it was.\n"
+     "• If the reader turns off in the middle of an update, the next start puts things back in order.\n"
+     "• Small text fixes.",
+     "• يمكن إلغاء التحديث أثناء التنزيل أو التثبيت: اضغط إلغاء (أو زر الرجوع) في نافذة التقدم. "
+     "لا يتغير شيء، ويبقى التطبيق على إصداره.\n"
+     "• إذا انطفأ الجهاز في منتصف التحديث، يرتّب التطبيق الملفات عند تشغيله التالي.\n"
+     "• تصحيحات صغيرة في النصوص."},
     {"1.6.0",
      "• Articles are no longer deleted automatically after 50 per source. Each source can have a "
      "maximum instead (Manage sources → the source); starred articles and articles you tagged "
