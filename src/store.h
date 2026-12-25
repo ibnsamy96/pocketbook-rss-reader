@@ -241,6 +241,9 @@ char *store_load_body(const char *id); /* malloc'd or NULL */
 /* Keeps the newest max_per_source articles of each source, drops articles of
  * removed sources and deletes unreferenced body and image files. */
 void store_prune(int max_per_source);
+/* 1 when a data file couldn't be read at start (kept as <file>.broken): the
+ * app then deletes nothing automatically until the next start. */
+int store_data_damaged(void);
 int store_save_index(void);
 
 /* Builds paths inside the data directory. */

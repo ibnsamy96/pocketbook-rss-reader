@@ -494,6 +494,8 @@ static const char *const strings_en[S_COUNT] = {
     [S_TAG_BTN] = "Tag",
     [S_TAGS_D] = "Make tags and choose their colors",
     [S_TAG_NO_TAGS_PICK] = "No tags yet. Make one with New tag.",
+    [S_DATA_DAMAGED] = "Some saved data couldn't be read, maybe because the reader turned off while saving. What's left of it is kept in the app's folder, in a file ending in .broken. Until the app is opened again, nothing is deleted automatically.",
+    [S_TICK_HEADLINES_FIRST] = "Tick the headlines you want to download first.",
 };
 
 static const char *const strings_ar[S_COUNT] = {
@@ -983,6 +985,8 @@ static const char *const strings_ar[S_COUNT] = {
     [S_TAG_BTN] = "وسم",
     [S_TAGS_D] = "أنشئ وسومًا واختر ألوانها",
     [S_TAG_NO_TAGS_PICK] = "لا توجد وسوم بعد. أنشئ وسمًا بزر «وسم جديد».",
+    [S_DATA_DAMAGED] = "تعذّرت قراءة بعض البيانات المحفوظة، ربما لأن القارئ انطفأ أثناء الحفظ. ما تبقّى منها محفوظ في مجلد التطبيق، في ملف ينتهي بـ \xE2\x80\x8E" ".broken. لن يُحذف أي شيء تلقائيًا حتى يُفتح التطبيق من جديد.",
+    [S_TICK_HEADLINES_FIRST] = "حدّد العناوين التي تريد تنزيلها أولاً.",
 };
 
 static const char *const months_en[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",

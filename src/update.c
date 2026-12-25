@@ -1,6 +1,7 @@
 #include "update.h"
 
 #include "cJSON.h"
+#include "datafiles.h"
 #include "net.h"
 #include "sha256.h"
 #include "util.h"
@@ -92,13 +93,16 @@ int update_remove_path_ok(const char *p)
         tmp[n - 1] = 0;
     if (!update_path_ok(tmp))
         return 0;
-    static const char *const keep[] = {"rssreader/settings.json", "rssreader/sources.json", "rssreader/articles",
-                                       "rssreader/images", "rssreader/deleted.json",
-                                       "rssreader/seen.json", "rssreader/notes.json", "rssreader/reading.json"};
-    for (size_t i = 0; i < sizeof(keep) / sizeof(keep[0]); i++) {
-        size_t k = strlen(keep[i]);
-        if (!strncmp(tmp, keep[i], k) && (tmp[k] == 0 || tmp[k] == '/'))
+    /* The user's data (datafiles.h) is never removed. */
+    if (strncmp(tmp, "rssreader/", 10) == 0) {
+        const char *rest = tmp + 10;
+        if (!strchr(rest, '/') && data_file_name(rest))
             return 0;
+        for (size_t i = 0; i < sizeof(data_folders) / sizeof(data_folders[0]); i++) {
+            size_t k = strlen(data_folders[i]);
+            if (!strncmp(rest, data_folders[i], k) && (rest[k] == 0 || rest[k] == '/'))
+                return 0;
+        }
     }
     return 1;
 }

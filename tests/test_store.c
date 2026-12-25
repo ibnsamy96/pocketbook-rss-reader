@@ -659,6 +659,11 @@ static void test_update(void)
     CHECK(!update_remove_path_ok("rssreader/articles"));
     CHECK(!update_remove_path_ok("rssreader/articles/"));
     CHECK(!update_remove_path_ok("rssreader/articles/0123.txt"));
+    CHECK(!update_remove_path_ok("rssreader/tags.json"));
+    CHECK(!update_remove_path_ok("rssreader/notes.json.bak"));
+    CHECK(!update_remove_path_ok("rssreader/sources.json.broken"));
+    CHECK(!update_remove_path_ok("rssreader/reading.json"));
+    CHECK(update_remove_path_ok("rssreader/tags.jsonx"));
     CHECK(!update_remove_path_ok("rssreader/images/a.jpg"));
     CHECK(update_remove_path_ok("rssreader/articlesX"));
     CHECK(!update_remove_path_ok("../x"));
@@ -1056,6 +1061,53 @@ static void test_keywords(const char *dir)
     store_shutdown();
 }
 
+
+static void write_text(const char *dir, const char *rel, const char *txt)
+{
+    char p[600];
+    snprintf(p, sizeof(p), "%s/%s", dir, rel);
+    FILE *f = fopen(p, "w");
+    if (f) {
+        fputs(txt, f);
+        fclose(f);
+    }
+}
+
+/* Saves keep a backup; a damaged file falls back to it; with no usable copy
+ * nothing is deleted automatically. */
+static void test_safe_files(const char *dir)
+{
+    char p[600];
+    CHECK(store_init(dir) == 0);
+    CHECK(store_add_source("A", "https://a.example/feed.xml", NULL) == SRC_ADDED);
+    CHECK(store_save_sources() == 0);
+    CHECK(store_add_source("B", "https://b.example/feed.xml", NULL) == SRC_ADDED);
+    CHECK(store_save_sources() == 0); /* the first save is now sources.json.bak */
+    store_shutdown();
+    snprintf(p, sizeof(p), "%s/sources.json.bak", dir);
+    CHECK(file_exists(p));
+
+    write_text(dir, "sources.json", ""); /* power lost while saving */
+    CHECK(store_init(dir) == 0);
+    CHECK(store_source_count() == 1); /* from the backup */
+    CHECK(!store_data_damaged());
+    store_shutdown();
+
+    write_text(dir, "sources.json", "{\"sources\":[");
+    write_text(dir, "sources.json.bak", "garbage");
+    write_text(dir, "articles/0123456789abcdef.rsa", "body");
+    CHECK(store_init(dir) == 0);
+    CHECK(store_source_count() == 0);
+    CHECK(store_data_damaged());
+    snprintf(p, sizeof(p), "%s/sources.json.broken", dir);
+    CHECK(file_exists(p));
+    CHECK(store_add_defaults_if_new() == 0); /* not mistaken for a first start */
+    store_prune(50);
+    snprintf(p, sizeof(p), "%s/articles/0123456789abcdef.rsa", dir);
+    CHECK(file_exists(p)); /* the unknown article file is not deleted */
+    store_shutdown();
+}
+
 int main(void)
 {
     char dir[] = "/tmp/pbrss-test-XXXXXX";
@@ -1111,6 +1163,12 @@ int main(void)
     if (!mkdtemp(strcpy(dir10, "/tmp/pbrss-test-XXXXXX")))
         return 1;
     test_keywords(dir10);
+    snprintf(cmd0, sizeof(cmd0), "rm -rf '%s'", dir10);
+    if (system(cmd0)) {
+    }
+    if (!mkdtemp(strcpy(dir10, "/tmp/pbrss-test-XXXXXX")))
+        return 1;
+    test_safe_files(dir10);
     snprintf(cmd0, sizeof(cmd0), "rm -rf '%s'", dir10);
     if (system(cmd0)) {
     }

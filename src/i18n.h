@@ -489,6 +489,8 @@ typedef enum {
     S_TAG_BTN,
     S_TAGS_D,
     S_TAG_NO_TAGS_PICK,
+    S_DATA_DAMAGED,
+    S_TICK_HEADLINES_FIRST,
     S_COUNT
 } str_id;
 

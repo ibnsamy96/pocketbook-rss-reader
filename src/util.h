@@ -28,6 +28,9 @@ void sb_free(strbuf *b);
 char *file_read(const char *path, size_t *len);
 /* Writes atomically (temp file + rename). Returns 0 on success. */
 int file_write(const char *path, const void *data, size_t len);
+/* Like file_write, for files that matter: flushed to the storage before it
+ * replaces path, and the previous version is kept as path.bak. */
+int file_write_safe(const char *path, const void *data, size_t len);
 int file_exists(const char *path);
 int mkdir_p(const char *path);
 

@@ -284,6 +284,14 @@ static int handler(int type, int par1, int par2)
         else
             show_init_error();
         break;
+    case EVT_BACKGROUND:
+        if (ready)
+            ui_app_background();
+        break;
+    case EVT_FOREGROUND:
+        if (ready)
+            ui_app_foreground();
+        break;
     case EVT_PANEL_SETREADINGMODE_INVERT:
         panel_invert = !(panel_invert > 0);
         if (ready && prefs_theme_mode() == THEME_DEVICE) {
@@ -341,7 +349,12 @@ static int handler(int type, int par1, int par2)
         break;
     case EVT_EXIT:
         if (ready) {
-            ui_shutdown(); /* stops a refresh still running */
+            if (!ui_shutdown()) {
+                /* A download is still saving: freeing its data could crash
+                 * it mid-save. The process ends anyway. */
+                fprintf(stderr, "rssreader: exit while a download was still running\n");
+                break;
+            }
             store_shutdown();
             net_shutdown();
             fonts_shutdown();

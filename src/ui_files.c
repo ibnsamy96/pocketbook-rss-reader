@@ -1,5 +1,6 @@
 /* File picker: .json files on the reader (main folder, Download, the app's
  * folder, SD card). Picking one adds its sources once. */
+#include "datafiles.h"
 #include "platform.h"
 #include "store.h"
 #include "ui_internal.h"
@@ -48,7 +49,7 @@ static int is_own_file(const char *dir, const char *name)
     char a[PATH_MAX], b[PATH_MAX];
     if (!realpath(dir, a) || !realpath(store_dir(), b) || strcmp(a, b) != 0)
         return 0;
-    return strcmp(name, "settings.json") == 0 || strcmp(name, "sources.json") == 0;
+    return data_file_name(name);
 }
 
 static void scan_dir(const char *dir)

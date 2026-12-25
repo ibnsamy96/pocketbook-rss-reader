@@ -8,8 +8,14 @@
 typedef enum { UIK_NEXT, UIK_PREV, UIK_BACK, UIK_MENU } ui_key_t;
 
 void ui_init(void);
-/* Stops background work (a running refresh) before the app exits. */
-void ui_shutdown(void);
+/* Stops background work (a running refresh) before the app exits. Returns 0
+ * if it is still running after a few seconds: then nothing may be freed. */
+int ui_shutdown(void);
+/* The app went to the background (Home, another app): saves the reading
+ * place and time, in case the reader closes the app there. */
+void ui_app_background(void);
+/* The app is shown again: reading time counts from now. */
+void ui_app_foreground(void);
 /* Redraws the current screen with a full e-ink refresh. */
 void ui_redraw_full(void);
 /* Called once at start, after ui_init: the guide on a fresh install, or

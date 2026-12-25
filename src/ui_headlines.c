@@ -445,7 +445,7 @@ static void action(action_t a, int param)
         break;
     case ACT_HL_DOWNLOAD:
         if (!picked_count()) {
-            ui_message(tr(S_SELECT_FIRST));
+            ui_message(tr(S_TICK_HEADLINES_FIRST));
             return;
         }
         start_download();
@@ -454,7 +454,7 @@ static void action(action_t a, int param)
         for (int i = 0; i < H()->n; i++) /* all but the excluded ones */
             H()->items[i].picked = !H()->items[i].excluded;
         if (!picked_count()) {
-            ui_message(tr(S_SELECT_FIRST));
+            ui_message(tr(S_TICK_HEADLINES_FIRST));
             return;
         }
         start_download();

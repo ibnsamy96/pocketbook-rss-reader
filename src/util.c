@@ -2,6 +2,7 @@
 
 #include <ctype.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -132,20 +133,72 @@ char *file_read(const char *path, size_t *len)
     return sb_take(&b);
 }
 
-int file_write(const char *path, const void *data, size_t len)
+/* Flushes the folder entry of path (the renames) to the storage. */
+static void sync_dir_of(const char *path)
 {
-    char tmp[1024];
-    snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    char dir[1024];
+    snprintf(dir, sizeof(dir), "%s", path);
+    char *slash = strrchr(dir, '/');
+    if (!slash)
+        return;
+    *slash = 0;
+    int fd = open(dir[0] ? dir : "/", O_RDONLY);
+    if (fd >= 0) {
+        fsync(fd);
+        close(fd);
+    }
+}
+
+/* Writes path.tmp; with sync, also flushes it to the storage before use. */
+static int write_tmp(const char *tmp, const void *data, size_t len, int sync_it)
+{
     FILE *f = fopen(tmp, "wb");
     if (!f)
         return -1;
     int ok = fwrite(data, 1, len, f) == len;
     ok = (fflush(f) == 0) && ok;
+    if (sync_it)
+        ok = (fsync(fileno(f)) == 0) && ok;
     ok = (fclose(f) == 0) && ok;
-    if (!ok || rename(tmp, path) != 0) {
+    if (!ok) {
         unlink(tmp);
         return -1;
     }
+    return 0;
+}
+
+int file_write(const char *path, const void *data, size_t len)
+{
+    char tmp[1024];
+    snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    if (write_tmp(tmp, data, len, 0))
+        return -1;
+    if (rename(tmp, path) != 0) {
+        unlink(tmp);
+        return -1;
+    }
+    return 0;
+}
+
+int file_write_safe(const char *path, const void *data, size_t len)
+{
+    char tmp[1024], bak[1024];
+    snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    snprintf(bak, sizeof(bak), "%s.bak", path);
+    if (write_tmp(tmp, data, len, 1))
+        return -1;
+    /* The previous version becomes the backup. Between the two renames only
+     * the backup exists, which the loaders fall back to. */
+    if (file_exists(path) && rename(path, bak) != 0) {
+        unlink(tmp);
+        return -1;
+    }
+    if (rename(tmp, path) != 0) {
+        rename(bak, path);
+        unlink(tmp);
+        return -1;
+    }
+    sync_dir_of(path);
     return 0;
 }
 

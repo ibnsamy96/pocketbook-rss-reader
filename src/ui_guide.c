@@ -107,6 +107,10 @@ int guide_start_whatsnew(const char *since, const char *current)
 
 void guide_on_start(void)
 {
+    if (store_data_damaged()) {
+        ui_message(tr(S_DATA_DAMAGED)); /* the tour or What's new waits for the next start */
+        return;
+    }
     const char *last = store_last_version();
     if (strcmp(last, APP_VERSION) == 0)
         return;

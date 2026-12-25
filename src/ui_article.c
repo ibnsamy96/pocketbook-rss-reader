@@ -817,6 +817,22 @@ static void note_page(void)
         stats_finished(a->id, a->source_url, store_article_words(index_), now);
 }
 
+void ui_app_background(void)
+{
+    if (ui_current() != SCR_ARTICLE || !store_article(index_))
+        return;
+    note_page();
+    page_since = 0; /* time away doesn't count as reading */
+    store_save_index();
+    stats_save();
+}
+
+void ui_app_foreground(void)
+{
+    if (ui_current() == SCR_ARTICLE && store_article(index_))
+        page_since = time(NULL);
+}
+
 void article_leave(void)
 {
     if (!store_article(index_))

@@ -158,22 +158,58 @@ static int save_json(const char *rel, cJSON *root)
         return -1;
     char path[1024];
     store_path(path, sizeof(path), rel);
-    int rc = file_write(path, txt, strlen(txt));
+    int rc = file_write_safe(path, txt, strlen(txt));
     free(txt);
     return rc;
 }
 
-static cJSON *load_json(const char *rel)
+/* Set when a data file exists but neither it nor its backup can be read:
+ * the app then doesn't delete anything automatically this session, because
+ * what it knows about the articles and sources may be incomplete. */
+static int s_data_damaged;
+
+int store_data_damaged(void) { return s_data_damaged; }
+
+static cJSON *parse_file(const char *path, int *existed)
 {
-    char path[1024];
-    store_path(path, sizeof(path), rel);
     size_t len;
     char *txt = file_read(path, &len);
+    *existed = txt != NULL;
     if (!txt)
         return NULL;
-    cJSON *root = cJSON_ParseWithLength(txt, len);
+    cJSON *root = len ? cJSON_ParseWithLength(txt, len) : NULL;
     free(txt);
     return root;
+}
+
+/* Loads a JSON data file, or its .bak when it is missing or damaged (power
+ * lost while saving). A damaged file without a usable backup is kept as
+ * <file>.broken, so the next save doesn't overwrite what is left of it. */
+static cJSON *load_json(const char *rel)
+{
+    char path[1024], bak[1100];
+    store_path(path, sizeof(path), rel);
+    snprintf(bak, sizeof(bak), "%s.bak", path);
+    int existed, bak_existed;
+    cJSON *root = parse_file(path, &existed);
+    if (root)
+        return root;
+    root = parse_file(bak, &bak_existed);
+    if (root) {
+        if (existed)
+            fprintf(stderr, "store: %s was damaged, using its backup\n", rel);
+        return root;
+    }
+    if (existed || bak_existed) {
+        char broken[1100];
+        snprintf(broken, sizeof(broken), "%s.broken", path);
+        if (existed)
+            rename(path, broken);
+        fprintf(stderr, "store: %s can't be read (kept as %s.broken); nothing is deleted automatically\n", rel,
+                rel);
+        s_data_damaged = 1;
+    }
+    return NULL;
 }
 
 struct cJSON *store_json_load(const char *rel) { return load_json(rel); }
@@ -1062,8 +1098,10 @@ int store_add_defaults_if_new(void)
 {
     char path[1024];
     store_path(path, sizeof(path), "sources.json");
-    if (file_exists(path))
-        return 0;
+    char bak[1100];
+    snprintf(bak, sizeof(bak), "%s.bak", path);
+    if (file_exists(path) || file_exists(bak) || s_data_damaged)
+        return 0; /* not a first start */
     int added = 0;
     for (size_t i = 0; i < sizeof(default_sources) / sizeof(default_sources[0]); i++)
         added += store_add_source(default_sources[i].name, default_sources[i].url, NULL) == SRC_ADDED;
@@ -1573,6 +1611,8 @@ int store_save_index(void)
 /* Deletes files in dir whose name does not start with a known article id. */
 static void delete_orphans(const char *sub)
 {
+    if (s_data_damaged)
+        return; /* the index may be incomplete: its files would look orphaned */
     char dir[1024];
     store_path(dir, sizeof(dir), sub);
     DIR *d = opendir(dir);
@@ -1621,6 +1661,8 @@ static void delete_article_files(const char *id)
 
 void store_prune(int max_per_source)
 {
+    if (s_data_damaged)
+        return;
     /* Articles are sorted newest first, so count per source while walking. */
     int *counts = calloc((size_t)(s_nsources ? s_nsources : 1), sizeof(int));
     if (!counts)
@@ -1699,6 +1741,7 @@ void store_set_pdf_font(const char *family, const char *regular, const char *bol
 int store_init(const char *dir)
 {
     snprintf(data_dir, sizeof(data_dir), "%s", dir);
+    s_data_damaged = 0;
     char path[1024];
     store_path(path, sizeof(path), "articles");
     if (mkdir_p(path))

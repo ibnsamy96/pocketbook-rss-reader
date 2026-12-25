@@ -424,12 +424,12 @@ void refresh_overlay_back(void)
         refresh_overlay_action(ACT_REFRESH_CLOSE);
 }
 
-void ui_shutdown(void)
+int ui_shutdown(void)
 {
     if (ui_current() == SCR_ARTICLE)
         article_leave(); /* closing the app on an article keeps the place */
     if (!st || !running)
-        return;
+        return 1;
     sync_status_cancel(st);
     /* Downloads abort at once; give the worker a few seconds to save. */
     for (int i = 0; i < 100; i++) {
@@ -438,9 +438,10 @@ void ui_shutdown(void)
         sync_status_get(st, &rows, &n, &finished, NULL);
         free(rows);
         if (finished)
-            break;
+            return 1;
         usleep(50 * 1000);
     }
+    return 0; /* still running: the caller must not free what it uses */
 }
 
 /* ---- test hook: shows the overlay for a staged status, without running */
