@@ -99,13 +99,24 @@ The script copies the files under their asset names into `build-release/assets/`
 1. It skips files whose SHA-256 already matches the installed file.
 2. It downloads every other file from `…/releases/download/vX.Y.Z/<asset>` to
    `<path>.new`, and checks the size and SHA-256.
-3. **Only when all files are good**, it renames each `.new` file over the installed
-   one. `rssreader.app` goes last, and `.app` files get mode 0755. Then it runs `sync()`.
-4. Then it deletes the `remove` paths (a missing one is fine).
-5. On any failure the `.new` files are deleted. The installed app is unchanged.
+3. **Only when all files are good**, it puts each `.new` file in place: the installed
+   file is first renamed to `<path>.old`, then `.new` is renamed over it.
+   `rssreader.app` goes last, and `.app` files get mode 0755.
+4. When every file is in place it deletes the `.old` copies and the `remove` paths (a
+   missing one is fine), then runs `sync()`.
+5. On any failure, or a **cancel**, the `.old` files are renamed back, files that had no
+   old copy are deleted, and the `.new` files are deleted: the installed app is
+   unchanged and `update_install` returns `UPD_CANCELLED` (or the error).
+   The cancel flag (`Cancel` or Back on the progress box) stops a download at once
+   (`net_set_abort_flag`) and is checked before each file is put in place. After the
+   last file it is too late, and the box no longer shows Cancel.
+   The install runs in a worker thread; the screen polls its progress every 300 ms.
+   After a power cut in the middle, the next start cleans up
+   (`update_clean_leftovers`): `.new` files are deleted, and an `.old` file is put back
+   if its file is missing, otherwise deleted.
 6. The screen shows a progress bar for each phase: downloading (megabytes, redrawn
    every 2%, from `net_set_progress`) and installing (one step per file, then the
-   deleting the old files and the sync), with a note not to close the app.
+   deleting the old files and the sync), with a note and a **Cancel** button.
 7. The app says it will close, and closes after 8 seconds or on OK; the user opens it
    again. The running process keeps
    the old binary until it exits, which is normal on Linux.

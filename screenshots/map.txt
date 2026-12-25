@@ -104,3 +104,7 @@ tag-colors-gray tags
 tag-colors-color tags_color
 source-max-en en_source_max_question
 note-deleted-ar ar_note_deleted
+update-cancel-en en_update_downloading
+update-cancel-ar ar_update_installing
+update-cancelled-en en_update_cancelled
+update-cancelled-ar ar_update_cancelled

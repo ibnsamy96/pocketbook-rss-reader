@@ -112,6 +112,10 @@ open any article on your phone.
 | --- | --- | --- | --- |
 | <img src="screenshots/update-en.png" width="200"> | <img src="screenshots/update-ar.png" width="200"> | <img src="screenshots/guide-en.png" width="200"> | <img src="screenshots/guide-ar.png" width="200"> |
 
+| Downloading, with Cancel | التثبيت، مع الإلغاء | Update cancelled | أُلغي التحديث |
+| --- | --- | --- | --- |
+| <img src="screenshots/update-cancel-en.png" width="200"> | <img src="screenshots/update-cancel-ar.png" width="200"> | <img src="screenshots/update-cancelled-en.png" width="200"> | <img src="screenshots/update-cancelled-ar.png" width="200"> |
+
 | What's new | ما الجديد | Debug report | تقرير التشخيص |
 | --- | --- | --- | --- |
 | <img src="screenshots/whatsnew-en.png" width="200"> | <img src="screenshots/whatsnew-ar.png" width="200"> | <img src="screenshots/debug-report-en.png" width="200"> | <img src="screenshots/debug-report-ar.png" width="200"> |
@@ -546,6 +550,11 @@ Then it installs them, with a second progress bar. While it installs, don't clos
 the app: it closes by itself when it is done (or when you tap OK). Open it again
 yourself from Applications. If anything goes wrong, nothing is changed. Your
 settings, sources and articles are kept.
+
+**Cancel** (or the Back key) stops the update while it downloads or installs. The
+files already installed are put back, so the app stays the version it was, and it
+says "Update cancelled. Nothing was changed." Only the very last moment, after the
+last file is in place, can't be cancelled: the button goes away then.
 
 ## Fonts
 
