@@ -51,7 +51,7 @@ int main(int argc, char **argv)
         return (int)r;
     }
     printf("notes: %s\n", u.notes);
-    r = update_install(&u, argv[2], progress, NULL);
+    r = update_install(&u, argv[2], progress, NULL, NULL);
     printf("install: %s\n", name(r));
     update_info_free(&u);
     update_set_base_url(NULL);

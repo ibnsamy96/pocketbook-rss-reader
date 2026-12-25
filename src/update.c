@@ -11,6 +11,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <dirent.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -126,8 +127,72 @@ int update_remove_paths(const char *apps_dir, const char *const *paths, int n)
     return removed;
 }
 
+/* One leftover of an interrupted update: "<x>.new" is deleted; "<x>.old" is
+ * put back when <x> is missing (the power went off between the two renames
+ * of a file), otherwise deleted. */
+static int clean_leftover(const char *dir, const char *name)
+{
+    size_t n = strlen(name);
+    if (n < 5 || (strcmp(name + n - 4, ".new") && strcmp(name + n - 4, ".old")))
+        return 0;
+    char p[1200], target[1200];
+    snprintf(p, sizeof(p), "%s/%s", dir, name);
+    if (!strcmp(name + n - 4, ".old")) {
+        snprintf(target, sizeof(target), "%s/%.*s", dir, (int)(n - 4), name);
+        struct stat st;
+        if (stat(target, &st) != 0)
+            return rename(p, target) == 0;
+    }
+    return unlink(p) == 0;
+}
+
+/* The update's own files only: the app folder's two programs and the files
+ * inside rssreader/, but not the user's articles and pictures. */
+static int clean_dir(const char *dir, int depth)
+{
+    DIR *d = opendir(dir);
+    if (!d)
+        return 0;
+    int n = 0;
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        if (e->d_name[0] == '.' || !strcmp(e->d_name, "articles") || !strcmp(e->d_name, "images"))
+            continue;
+        char p[1200];
+        snprintf(p, sizeof(p), "%s/%s", dir, e->d_name);
+        struct stat st;
+        if (stat(p, &st) != 0)
+            continue;
+        if (S_ISDIR(st.st_mode)) {
+            if (depth < 3)
+                n += clean_dir(p, depth + 1);
+        } else {
+            n += clean_leftover(dir, e->d_name);
+        }
+    }
+    closedir(d);
+    return n;
+}
+
+int update_clean_leftovers(const char *apps_dir)
+{
+    static const char *const top[] = {"rssreader.app.new", "rssreader.app.old", "rssreader-debug.app.new",
+                                      "rssreader-debug.app.old"};
+    int n = 0;
+    for (int i = 0; i < (int)(sizeof(top) / sizeof(top[0])); i++) {
+        char p[1200];
+        snprintf(p, sizeof(p), "%s/%s", apps_dir, top[i]);
+        if (file_exists(p))
+            n += clean_leftover(apps_dir, top[i]);
+    }
+    char dir[1200];
+    snprintf(dir, sizeof(dir), "%s/rssreader", apps_dir);
+    return n + clean_dir(dir, 0);
+}
+
 int update_remove_obsolete(const char *apps_dir)
 {
+    update_clean_leftovers(apps_dir);
     return update_remove_paths(apps_dir, obsolete_files, (int)(sizeof(obsolete_files) / sizeof(obsolete_files[0])));
 }
 
@@ -309,10 +374,15 @@ static void on_bytes(size_t got, void *ud)
     d->fn(UPD_PHASE_DOWNLOAD, d->before + (long)got, d->total, d->file, d->files, d->ud);
 }
 
-update_result_t update_install(const update_info_t *u, const char *apps_dir, update_progress_fn progress, void *ud)
+static int cancelled(const int *cancel) { return cancel && __atomic_load_n(cancel, __ATOMIC_RELAXED); }
+
+update_result_t update_install(const update_info_t *u, const char *apps_dir, update_progress_fn progress, void *ud,
+                               const int *cancel)
 {
     if (!u || u->nfiles <= 0 || !apps_dir)
         return UPD_BAD_RELEASE;
+    /* need[i]: 1 to download; after the install step, 2 = put in place with
+     * the old file kept as .old, 3 = put in place where there was none. */
     char *need = calloc((size_t)u->nfiles, 1);
     if (!need)
         return UPD_WRITE_FAILED;
@@ -329,15 +399,20 @@ update_result_t update_install(const update_info_t *u, const char *apps_dir, upd
             bytes += u->files[i].size;
     }
 
-    update_result_t rc = UPD_OK;
+    update_result_t rc = cancelled(cancel) ? UPD_CANCELLED : UPD_OK;
     dl_progress_t d = {progress, ud, 0, bytes, 0, count};
-    if (progress) {
+    if (progress && rc == UPD_OK) {
         progress(UPD_PHASE_DOWNLOAD, 0, bytes, count ? 1 : 0, count, ud);
         net_set_progress(on_bytes, &d);
     }
+    net_set_abort_flag(cancel);
     for (int i = 0; i < u->nfiles && rc == UPD_OK; i++) {
         if (!need[i])
             continue;
+        if (cancelled(cancel)) {
+            rc = UPD_CANCELLED;
+            break;
+        }
         const update_file_t *f = &u->files[i];
         d.file++;
         char url[1400], np[1200];
@@ -345,7 +420,10 @@ update_result_t update_install(const update_info_t *u, const char *apps_dir, upd
         target_path(apps_dir, f->path, ".new", np, sizeof(np));
         http_resp_t r;
         if (net_get(url, (size_t)f->size + 1, 300, 0, &r)) {
-            rc = r.error == NET_ERR_OTHER && r.status >= 200 && r.status < 300 ? UPD_BAD_RELEASE : UPD_NO_SERVER;
+            if (r.error == NET_ERR_CANCELLED || cancelled(cancel))
+                rc = UPD_CANCELLED;
+            else
+                rc = r.error == NET_ERR_OTHER && r.status >= 200 && r.status < 300 ? UPD_BAD_RELEASE : UPD_NO_SERVER;
         } else {
             char got[65];
             sha256_hex(r.data, r.len, got);
@@ -357,11 +435,16 @@ update_result_t update_install(const update_info_t *u, const char *apps_dir, upd
         http_resp_free(&r);
         d.before += f->size;
     }
+    net_set_abort_flag(NULL);
     net_set_progress(NULL, NULL);
+    if (rc == UPD_OK && cancelled(cancel))
+        rc = UPD_CANCELLED;
     if (progress && rc == UPD_OK)
         progress(UPD_PHASE_DOWNLOAD, bytes, bytes, count, count, ud);
 
-    /* Put the new files in place: everything else first, the app last.
+    /* Put the new files in place: everything else first, the app last. Each
+     * installed file is kept as .old until the end, so a cancel or a failure
+     * puts everything back. After the last file, a cancel is too late.
      * Steps: one per file, deleting the old files, then the final sync. */
     int step = 0, steps = count + (u->nremove > 0) + 1;
     if (progress && rc == UPD_OK)
@@ -369,29 +452,63 @@ update_result_t update_install(const update_info_t *u, const char *apps_dir, upd
     for (int pass = 0; pass < 2 && rc == UPD_OK; pass++) {
         for (int i = 0; i < u->nfiles && rc == UPD_OK; i++) {
             const char *rel = u->files[i].path;
-            if (!need[i] || (pass == 0) == !strcmp(rel, "rssreader.app"))
+            if (need[i] != 1 || (pass == 0) == !strcmp(rel, "rssreader.app"))
                 continue;
-            char np[1200], p[1200];
+            if (cancelled(cancel)) {
+                rc = UPD_CANCELLED;
+                break;
+            }
+            char np[1200], p[1200], op[1200];
             target_path(apps_dir, rel, ".new", np, sizeof(np));
             target_path(apps_dir, rel, "", p, sizeof(p));
+            target_path(apps_dir, rel, ".old", op, sizeof(op));
             if (is_program(rel))
                 chmod(np, 0755);
-            if (rename(np, p))
+            int had = file_exists(p);
+            unlink(op);
+            if (had && rename(p, op)) {
                 rc = UPD_WRITE_FAILED;
-            else if (progress) {
-                step++;
+                break;
+            }
+            if (rename(np, p)) {
+                if (had)
+                    rename(op, p);
+                rc = UPD_WRITE_FAILED;
+                break;
+            }
+            need[i] = had ? 2 : 3;
+            step++;
+            if (progress)
                 progress(UPD_PHASE_INSTALL, step, steps, step, count, ud);
+        }
+    }
+    if (rc != UPD_OK) {
+        /* Back to how it was: the old files return, files that are new go. */
+        for (int i = 0; i < u->nfiles; i++) {
+            char p[1200], op[1200];
+            target_path(apps_dir, u->files[i].path, "", p, sizeof(p));
+            target_path(apps_dir, u->files[i].path, ".old", op, sizeof(op));
+            if (need[i] == 2)
+                rename(op, p);
+            else if (need[i] == 3)
+                unlink(p);
+        }
+    } else {
+        for (int i = 0; i < u->nfiles; i++) {
+            char op[1200];
+            target_path(apps_dir, u->files[i].path, ".old", op, sizeof(op));
+            if (need[i] == 2)
+                unlink(op);
+        }
+        if (u->nremove > 0) {
+            update_remove_paths(apps_dir, (const char *const *)u->remove, u->nremove);
+            if (progress) {
+                step++;
+                progress(UPD_PHASE_INSTALL, step, steps, count, count, ud);
             }
         }
     }
-    if (rc == UPD_OK && u->nremove > 0) {
-        update_remove_paths(apps_dir, (const char *const *)u->remove, u->nremove);
-        if (progress) {
-            step++;
-            progress(UPD_PHASE_INSTALL, step, steps, count, count, ud);
-        }
-    }
-    /* On failure, remove what was downloaded. */
+    /* What was downloaded and not put in place. */
     for (int i = 0; i < u->nfiles; i++) {
         if (!need[i])
             continue;

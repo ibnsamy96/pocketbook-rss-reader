@@ -618,7 +618,7 @@ static void test_update(void)
             if (f)
                 fclose(f);
             int calls = 0;
-            CHECK(update_install(&u, apps, count_progress, &calls) == UPD_OK); /* nothing to download */
+            CHECK(update_install(&u, apps, count_progress, &calls, NULL) == UPD_OK); /* nothing to download */
             snprintf(p, sizeof(p), "%s/rssreader-debug.app", apps);
             CHECK(!file_exists(p));
             CHECK(last_count == 0);

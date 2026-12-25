@@ -1,19 +1,181 @@
 /* Check feeds in two steps against feeds served locally (run_sync_test.sh):
  * headlines, turned-off and failing sources, suggested words, seen ids,
  * downloading only the picked ones, deleted articles not offered again, and
- * downloading one again from its note. */
+ * downloading one again from its note. Also an update from a fake release
+ * (tests/data/download/v9.9.9): installed, cancelled while downloading, and
+ * cancelled while installing (everything put back). */
 #include "check.h"
 #include "net.h"
 #include "notes.h"
 #include "store.h"
 #include "tags.h"
+#include "sha256.h"
 #include "sync.h"
+#include "update.h"
 #include "util.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
+
+/* ---- updates */
+
+static const char *const upd_body[3] = {"new app\n", "new cert\n", "extra\n"};
+
+static void upd_info(update_info_t *u, update_file_t *files)
+{
+    static const char *asset[3] = {"rssreader-app.bin", "cacert.pem", "extra.txt"};
+    static const char *path[3] = {"rssreader.app", "rssreader/cacert.pem", "rssreader/extra.txt"};
+    memset(u, 0, sizeof(*u));
+    snprintf(u->version, sizeof(u->version), "9.9.9");
+    for (int i = 0; i < 3; i++) {
+        files[i].asset = (char *)asset[i];
+        files[i].path = (char *)path[i];
+        files[i].size = (long)strlen(upd_body[i]);
+        files[i].optional = 0;
+        sha256_hex(upd_body[i], strlen(upd_body[i]), files[i].sha256);
+    }
+    u->files = files;
+    u->nfiles = 3;
+}
+
+/* An installed app: rssreader.app and rssreader/cacert.pem, the old ones. */
+static void upd_apps(char *apps)
+{
+    char p[600];
+    strcpy(apps, "/tmp/pbrss-upd-XXXXXX");
+    if (!mkdtemp(apps))
+        return;
+    snprintf(p, sizeof(p), "%s/rssreader", apps);
+    mkdir(p, 0755);
+    snprintf(p, sizeof(p), "%s/rssreader.app", apps);
+    file_write(p, "old app\n", 8);
+    snprintf(p, sizeof(p), "%s/rssreader/cacert.pem", apps);
+    file_write(p, "old cert\n", 9);
+}
+
+static int upd_is(const char *apps, const char *rel, const char *want)
+{
+    char p[600];
+    snprintf(p, sizeof(p), "%s/%s", apps, rel);
+    size_t len = 0;
+    char *d = file_read(p, &len);
+    int ok = want ? d && len == strlen(want) && !memcmp(d, want, len) : !d && !file_exists(p);
+    free(d);
+    return ok;
+}
+
+/* No .new or .old left next to the files. */
+static int upd_clean(const char *apps)
+{
+    static const char *rel[] = {"rssreader.app", "rssreader/cacert.pem", "rssreader/extra.txt"};
+    for (int i = 0; i < 3; i++)
+        for (int k = 0; k < 2; k++) {
+            char p[600];
+            snprintf(p, sizeof(p), "%s/%s%s", apps, rel[i], k ? ".old" : ".new");
+            if (file_exists(p))
+                return 0;
+        }
+    return 1;
+}
+
+static void upd_rm(const char *apps)
+{
+    char cmd[256];
+    snprintf(cmd, sizeof(cmd), "rm -rf '%s'", apps);
+    if (system(cmd)) {
+    }
+}
+
+static int upd_flag;
+static long upd_cancel_at; /* install step that sets the flag */
+
+static void upd_progress(update_phase_t phase, long done, long total, int file, int files, void *ud)
+{
+    (void)total;
+    (void)file;
+    (void)files;
+    (void)ud;
+    if (phase == UPD_PHASE_INSTALL && done == upd_cancel_at)
+        __atomic_store_n(&upd_flag, 1, __ATOMIC_RELAXED);
+}
+
+static void test_update(const char *base)
+{
+    update_set_base_url(base);
+    update_info_t u;
+    update_file_t files[3];
+    upd_info(&u, files);
+    char apps[64];
+
+    /* Installed: the new files in place, nothing left over. */
+    upd_apps(apps);
+    upd_flag = 0;
+    upd_cancel_at = -1;
+    CHECK(update_install(&u, apps, upd_progress, NULL, &upd_flag) == UPD_OK);
+    CHECK(upd_is(apps, "rssreader.app", "new app\n"));
+    CHECK(upd_is(apps, "rssreader/cacert.pem", "new cert\n"));
+    CHECK(upd_is(apps, "rssreader/extra.txt", "extra\n"));
+    CHECK(upd_clean(apps));
+    upd_rm(apps);
+
+    /* Cancelled before anything was downloaded. */
+    upd_apps(apps);
+    upd_flag = 1;
+    CHECK(update_install(&u, apps, upd_progress, NULL, &upd_flag) == UPD_CANCELLED);
+    CHECK(upd_is(apps, "rssreader.app", "old app\n"));
+    CHECK(upd_is(apps, "rssreader/cacert.pem", "old cert\n"));
+    CHECK(upd_is(apps, "rssreader/extra.txt", NULL));
+    CHECK(upd_clean(apps));
+    upd_rm(apps);
+
+    /* Cancelled while installing, after two of the three files: put back
+     * (the old cacert.pem returns, the new extra.txt goes). */
+    upd_apps(apps);
+    upd_flag = 0;
+    upd_cancel_at = 2;
+    CHECK(update_install(&u, apps, upd_progress, NULL, &upd_flag) == UPD_CANCELLED);
+    CHECK(upd_is(apps, "rssreader.app", "old app\n"));
+    CHECK(upd_is(apps, "rssreader/cacert.pem", "old cert\n"));
+    CHECK(upd_is(apps, "rssreader/extra.txt", NULL));
+    CHECK(upd_clean(apps));
+    upd_rm(apps);
+
+    /* After the last file a cancel is too late: the update finishes. */
+    upd_apps(apps);
+    upd_flag = 0;
+    upd_cancel_at = 3;
+    CHECK(update_install(&u, apps, upd_progress, NULL, &upd_flag) == UPD_OK);
+    CHECK(upd_is(apps, "rssreader.app", "new app\n"));
+    CHECK(upd_clean(apps));
+
+    /* Leftovers of a power cut: .new deleted, .old put back where its file
+     * is missing and deleted where it is not; articles untouched. */
+    {
+        char p[600];
+        snprintf(p, sizeof(p), "%s/rssreader.app.old", apps);
+        file_write(p, "x", 1);
+        snprintf(p, sizeof(p), "%s/rssreader/cacert.pem", apps);
+        unlink(p);
+        snprintf(p, sizeof(p), "%s/rssreader/cacert.pem.old", apps);
+        file_write(p, "old cert\n", 9);
+        snprintf(p, sizeof(p), "%s/rssreader/extra.txt.new", apps);
+        file_write(p, "x", 1);
+        snprintf(p, sizeof(p), "%s/rssreader/articles", apps);
+        mkdir(p, 0755);
+        snprintf(p, sizeof(p), "%s/rssreader/articles/a.new", apps);
+        file_write(p, "x", 1);
+        CHECK(update_clean_leftovers(apps) == 3);
+        CHECK(upd_is(apps, "rssreader.app", "new app\n"));
+        CHECK(upd_is(apps, "rssreader/cacert.pem", "old cert\n"));
+        CHECK(upd_clean(apps));
+        CHECK(upd_is(apps, "rssreader/articles/a.new", "x"));
+    }
+    upd_rm(apps);
+    update_set_base_url(NULL);
+}
 
 int main(int argc, char **argv)
 {
@@ -199,6 +361,7 @@ int main(int argc, char **argv)
         CHECK(store_find_article(cid) < 0 && store_is_deleted(cid));
     }
     headlines_free(&hl);
+    test_update(argv[1]);
     store_shutdown();
     net_shutdown();
     char cmd[256];
