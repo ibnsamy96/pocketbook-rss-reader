@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 - 2026-12-25
+
+- Cancel an update while it downloads or installs (Cancel or Back on the progress box). Nothing is changed.
+- If the reader turns off during an update, the next start puts the files back in order.
+- Small text fixes.
+
 ## 1.6.0 - 2026-12-25
 
 - No more automatic deletion after 50 articles per source: each source can have its own maximum instead. Starred articles and articles you tagged yourself are never deleted.
