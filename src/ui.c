@@ -646,7 +646,17 @@ void ui_progress(const char *title, const char *line, int done, int total)
 
 void ui_progress_note(const char *title, const char *line, const char *note, int done, int total)
 {
+    ui_progress_box(title, line, note, done, total, NULL, ACT_NONE, 1);
+}
+
+/* The progress box, with a button under it when btn is not NULL (action
+ * ACT_NONE draws it as plain text: nothing to tap). update: 1 shows it now
+ * (partial update); 0 only draws, as part of a whole screen. */
+void ui_progress_box(const char *title, const char *line, const char *note, int done, int total, const char *btn,
+                     action_t action, int update)
+{
     int m = px(90), pad = px(44), w = ui_W - 2 * m;
+    int bth = px(84), btgap = px(36);
     text_layout_t *nl = NULL;
     int h = px(330);
     if (note && *note) {
@@ -655,6 +665,8 @@ void ui_progress_note(const char *title, const char *line, const char *note, int
             h = pad + text_line_height(FS.button + px(4)) + px(16) + text_line_height(FS.summary) + px(28) + px(34) +
                 px(32) + text_layout_height(nl, 0, text_layout_lines(nl)) + pad;
     }
+    if (btn)
+        h += btgap + bth;
     int y = (ui_H - h) / 2;
     gfx_fill(m - px(8), y - px(8), w + px(16), h + px(16), GFX_WHITE);
     gfx_frame(m, y, w, h, px(5), GFX_BLACK);
@@ -675,7 +687,13 @@ void ui_progress_note(const char *title, const char *line, const char *note, int
         text_draw(nl, 0, text_layout_lines(nl), m + pad, ty + bh + px(32), w - 2 * pad, TALIGN_CENTER, GFX_BLACK);
         text_layout_free(nl);
     }
-    gfx_update(m - px(8), y - px(8), w + px(16), h + px(16), 0);
+    if (btn) {
+        int btw = px(360);
+        draw_button((ui_W - btw) / 2, y + h - pad - bth, btw, bth, btn,
+                    action == ACT_NONE ? BTN_PLAIN : BTN_OUTLINE, action, 0);
+    }
+    if (update)
+        gfx_update(m - px(8), y - px(8), w + px(16), h + px(16), 0);
 }
 
 /* ------------------------------------------------------------ navigation */
@@ -705,6 +723,8 @@ void ui_refresh_screen(int full)
         filters_draw();
     else
         screens[ui_current()]->draw();
+    if (settings_update_active() && dlg.type == DLG_NONE)
+        settings_update_draw(0); /* the update's progress, over the screen */
     if (dlg.type != DLG_NONE)
         draw_dialog();
     /* Dark backgrounds ghost sooner on e-ink. */
@@ -915,9 +935,16 @@ static void dispatch(action_t a, int param)
 
 void ui_tap(int x, int y)
 {
+    int updating = settings_update_active() && !ui_dialog_active();
     for (int i = nhits - 1; i >= 0; i--) {
         const hit_t *h = &hits[i];
+        if (updating && h->action != ACT_UPDATE_CANCEL)
+            continue; /* the screen below can't be used while updating */
         if (x >= h->x && x < h->x + h->w && y >= h->y && y < h->y + h->h) {
+            if (h->action == ACT_UPDATE_CANCEL) {
+                settings_update_cancel();
+                return;
+            }
             dispatch(h->action, h->param);
             return;
         }
@@ -926,7 +953,8 @@ void ui_tap(int x, int y)
 
 int ui_hold(int x, int y)
 {
-    if (ui_dialog_active() || guide_active() || filters_active() || refresh_overlay_active())
+    if (ui_dialog_active() || guide_active() || filters_active() || refresh_overlay_active() ||
+        settings_update_active())
         return 0;
     if (ui_current() == SCR_ARTICLE)
         return article_hold(x, y);
@@ -969,7 +997,7 @@ void ui_refresh_band(int y0, int y1, int fast)
 
 void ui_swipe(int dir)
 {
-    if (ui_dialog_active())
+    if (ui_dialog_active() || settings_update_active())
         return;
     if (guide_active()) {
         guide_key(i18n_rtl() ? dir > 0 : dir < 0, 0);
@@ -987,6 +1015,11 @@ void ui_key(ui_key_t key)
             dialog_close(0);
         else if (dlg.type == DLG_MESSAGE)
             dialog_close(1);
+        return;
+    }
+    if (settings_update_active()) {
+        if (key == UIK_BACK || key == UIK_MENU)
+            settings_update_cancel(); /* the keys do what Cancel does */
         return;
     }
     if (ui_current() == SCR_REPORT && (key == UIK_BACK || key == UIK_MENU)) {

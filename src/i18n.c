@@ -57,9 +57,13 @@ static const char *const strings_en[S_COUNT] = {
     [S_UPDATE_DOWNLOADING] = "Downloading: %s of %s MB (%d%%)",
     [S_UPDATE_INSTALLING] = "Installing: %d%%",
     [S_UPDATE_DONT_CLOSE] = "Download complete. Please don't close the app. It will close by itself when the "
-                            "installation finishes. Then open it again yourself.",
+                            "installation finishes. Then open it again yourself. Cancel puts the old version back.",
     [S_UPDATE_REOPEN] = "Downloading the update. When it finishes, it will be installed and the app will close. "
-                        "Then open it again yourself.",
+                        "Then open it again yourself. Tap Cancel to stop.",
+    [S_UPDATE_CANCELLING] = "Cancelling\xE2\x80\xA6",
+    [S_UPDATE_CANCELLED] = "Update cancelled. Nothing was changed.",
+    [S_UPDATE_ALMOST] = "Almost done. Please don't close the app. It will close by itself in a moment. Then open "
+                        "it again yourself.",
     [S_UPDATE_DONE] = "Version %s is installed.\nThe app will close now. Open it again yourself to use the new "
                       "version.",
     [S_UPDATE_NO_SERVER] = "Could not reach the update server. Check the Wi-Fi connection and try again.",
@@ -569,8 +573,13 @@ static const char *const strings_ar[S_COUNT] = {
     [S_UPDATE_DOWNLOADING] = "التنزيل: %s من %s ميغابايت (%d%%)",
     [S_UPDATE_INSTALLING] = "التثبيت: %d%%",
     [S_UPDATE_DONT_CLOSE] = "اكتمل التنزيل. من فضلك لا تغلق التطبيق، فسيُغلق تلقائيًا عند انتهاء التثبيت. "
-                            "بعدها افتحه بنفسك مرة أخرى.",
-    [S_UPDATE_REOPEN] = "جارٍ تنزيل التحديث. عند انتهائه سيُثبَّت ويُغلق التطبيق، ثم افتحه بنفسك مرة أخرى.",
+                            "بعدها افتحه بنفسك مرة أخرى. زر الإلغاء يعيد الإصدار القديم.",
+    [S_UPDATE_REOPEN] = "جارٍ تنزيل التحديث. عند انتهائه سيُثبَّت ويُغلق التطبيق، ثم افتحه بنفسك مرة أخرى. "
+                        "اضغط إلغاء للإيقاف.",
+    [S_UPDATE_CANCELLING] = "جارٍ الإلغاء\xE2\x80\xA6",
+    [S_UPDATE_CANCELLED] = "أُلغي التحديث. لم يتغير شيء.",
+    [S_UPDATE_ALMOST] = "أوشك التحديث على الانتهاء. من فضلك لا تغلق التطبيق، فسيُغلق تلقائيًا بعد لحظات. بعدها "
+                        "افتحه بنفسك مرة أخرى.",
     [S_UPDATE_DONE] = "تم تثبيت الإصدار %s.\nسيُغلق التطبيق الآن. افتحه بنفسك مرة أخرى لاستخدام الإصدار الجديد.",
     [S_UPDATE_NO_SERVER] = "تعذّر الوصول إلى خادم التحديثات. تحقق من اتصال Wi-Fi وحاول مرة أخرى.",
     [S_UPDATE_BAD] = "تعذّر التحقق من التحديث، فلم يتغير شيء. حاول لاحقًا.",

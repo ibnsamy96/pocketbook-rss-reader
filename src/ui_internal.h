@@ -155,6 +155,7 @@ typedef enum {
     ACT_SEARCH,
     ACT_SHARE,
     ACT_REFRESH_CANCEL,
+    ACT_UPDATE_CANCEL, /* the update progress box */
     ACT_REFRESH_CLOSE,
     ACT_SYNC_FILE,       /* param: sources file index */
     ACT_REMOVE_FILE,     /* param: sources file index */
@@ -298,6 +299,8 @@ int ui_dialog_active(void);
 void ui_progress(const char *title, const char *line, int done, int total);
 /* The same, with a bold note under the bar (up to six lines; NULL for none). */
 void ui_progress_note(const char *title, const char *line, const char *note, int done, int total);
+void ui_progress_box(const char *title, const char *line, const char *note, int done, int total, const char *btn,
+                     action_t action, int update);
 
 /* ---- actions shared between screens */
 void ui_do_refresh(void);
@@ -413,7 +416,15 @@ void fonts_open(int for_pdf);
 void settings_update_checked(int result, const char *version, const char *notes);
 void settings_update_installed(int result, const char *version);
 /* Draws the update's progress: the update_install callback. */
-void settings_update_progress(update_phase_t phase, long done, long total, int file, int files, void *ud);
+/* The update runs in a background thread; its progress box (with Cancel)
+ * stays over the screen until it ends. */
+int settings_update_active(void);
+void settings_update_draw(int update);
+void settings_update_cancel(void);
+/* ui_shots: shows the box in a given state without updating anything;
+ * active 0 hides it again. */
+void settings_update_stage(int active, update_phase_t phase, long done, long total, int file, int files,
+                           int cancelling);
 
 /* ---- guide overlay (ui_guide.c): drawn instead of the current screen. */
 int guide_active(void);

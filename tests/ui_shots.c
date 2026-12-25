@@ -798,10 +798,31 @@ static void run(lang_t lang)
     settings_update_checked(UPD_NO_SERVER, NULL, NULL);
     shot("update_no_server");
     ui_key(UIK_BACK);
-    settings_update_progress(UPD_PHASE_DOWNLOAD, 1300000, 3145728, 1, 3, NULL);
-    shot("update_downloading");
-    settings_update_progress(UPD_PHASE_INSTALL, 2, 4, 2, 3, NULL);
-    shot("update_installing");
+    /* The progress box with Cancel: downloading, installing, cancelling,
+     * the last step (too late: no button), then cancelled. */
+    {
+        int bx, by, bw, bh;
+        settings_update_stage(1, UPD_PHASE_DOWNLOAD, 1300000, 3145728, 1, 3, 0);
+        shot("update_downloading");
+        if (hit_rect(ACT_UPDATE_CANCEL, &bx, &by, &bw, &bh) != 0)
+            fprintf(stderr, "update-check: FAIL no Cancel while downloading\n");
+        settings_update_stage(1, UPD_PHASE_INSTALL, 2, 4, 2, 3, 0);
+        shot("update_installing");
+        if (hit_rect(ACT_UPDATE_CANCEL, &bx, &by, &bw, &bh) != 0)
+            fprintf(stderr, "update-check: FAIL no Cancel while installing\n");
+        settings_update_stage(1, UPD_PHASE_DOWNLOAD, 2200000, 3145728, 2, 3, 1);
+        shot("update_cancelling");
+        if (hit_rect(ACT_UPDATE_CANCEL, &bx, &by, &bw, &bh) == 0)
+            fprintf(stderr, "update-check: FAIL Cancel still tappable while cancelling\n");
+        settings_update_stage(1, UPD_PHASE_INSTALL, 3, 4, 3, 3, 0);
+        shot("update_last_step");
+        if (hit_rect(ACT_UPDATE_CANCEL, &bx, &by, &bw, &bh) == 0)
+            fprintf(stderr, "update-check: FAIL Cancel shown after the last file\n");
+        settings_update_stage(0, UPD_PHASE_DOWNLOAD, 0, 0, 0, 0, 0);
+        settings_update_installed(UPD_CANCELLED, next);
+        shot("update_cancelled");
+        ui_key(UIK_BACK);
+    }
     settings_update_installed(UPD_OK, next);
     shot("update_done");
     ui_key(UIK_BACK); /* closes the app in the real one */

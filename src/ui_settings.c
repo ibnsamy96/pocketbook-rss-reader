@@ -8,6 +8,7 @@
 #include "tags.h"
 #include "ui_internal.h"
 #include "update.h"
+#include "util.h"
 #include "version.h"
 
 #include <stdio.h>
@@ -181,6 +182,11 @@ static void close_app_timer(void) { platform_exit(); }
 
 void settings_update_installed(int result, const char *version)
 {
+    update_info_free(&pending);
+    if (result == UPD_CANCELLED) {
+        ui_message(tr(S_UPDATE_CANCELLED));
+        return;
+    }
     if (result != UPD_OK) {
         ui_message(failure_text(result));
         return;
@@ -191,32 +197,120 @@ void settings_update_installed(int result, const char *version)
     platform_timer(8000, close_app_timer); /* otherwise it closes by itself */
 }
 
-/* Shows how far the update is. Downloads report every few KB, and each
- * e-ink redraw is slow, so the bar is redrawn only every 2%. */
-void settings_update_progress(update_phase_t phase, long done, long total, int file, int files, void *ud)
+/* The update runs in a worker thread; the UI thread polls its progress
+ * (atomics, below) and draws the box with Cancel. */
+#define UPD_TICK_MS 300
+static int upd_active;    /* the box is shown (UI thread) */
+static int upd_staged;    /* ui_shots: shown without a worker */
+static int upd_cancel;    /* set by Cancel, read by update_install */
+static int upd_finished;  /* set by the worker at the end */
+static int upd_result;
+static int upd_phase, upd_file, upd_files;
+static long upd_done, upd_total;
+static int shown_phase = -1, shown_pct = -1, shown_cancel, shown_button = -1;
+static char upd_version[32];
+
+int settings_update_active(void) { return upd_active; }
+
+static void progress_cb(update_phase_t phase, long done, long total, int file, int files, void *ud)
 {
-    (void)file;
-    (void)files;
     (void)ud;
-    static int last_phase = -1, last_pct = -1;
+    __atomic_store_n(&upd_done, done, __ATOMIC_RELAXED);
+    __atomic_store_n(&upd_total, total, __ATOMIC_RELAXED);
+    __atomic_store_n(&upd_file, file, __ATOMIC_RELAXED);
+    __atomic_store_n(&upd_files, files, __ATOMIC_RELAXED);
+    __atomic_store_n(&upd_phase, (int)phase, __ATOMIC_RELEASE);
+}
+
+static int pct_now(void)
+{
+    long done = __atomic_load_n(&upd_done, __ATOMIC_RELAXED), total = __atomic_load_n(&upd_total, __ATOMIC_RELAXED);
     int pct = total > 0 ? (int)(done * 100 / total) : 0;
-    if (pct > 100)
-        pct = 100;
-    if ((int)phase == last_phase && pct < 100 && pct - last_pct < 2 && pct >= last_pct)
+    return pct > 100 ? 100 : pct < 0 ? 0 : pct;
+}
+
+/* Once the last file is in place a cancel is too late: no button then. */
+static int past_return(void)
+{
+    int phase = __atomic_load_n(&upd_phase, __ATOMIC_ACQUIRE);
+    int file = __atomic_load_n(&upd_file, __ATOMIC_RELAXED), files = __atomic_load_n(&upd_files, __ATOMIC_RELAXED);
+    return phase == UPD_PHASE_INSTALL && files > 0 && file >= files;
+}
+
+void settings_update_draw(int update)
+{
+    if (!upd_active)
         return;
-    last_phase = (int)phase;
-    last_pct = pct;
+    int phase = __atomic_load_n(&upd_phase, __ATOMIC_ACQUIRE), pct = pct_now();
+    int cancelling = __atomic_load_n(&upd_cancel, __ATOMIC_RELAXED);
     char line[128];
+    const char *note;
     if (phase == UPD_PHASE_DOWNLOAD) {
         char a[16], b[16];
-        snprintf(a, sizeof(a), "%.1f", done / 1048576.0);
-        snprintf(b, sizeof(b), "%.1f", total / 1048576.0);
+        snprintf(a, sizeof(a), "%.1f", __atomic_load_n(&upd_done, __ATOMIC_RELAXED) / 1048576.0);
+        snprintf(b, sizeof(b), "%.1f", __atomic_load_n(&upd_total, __ATOMIC_RELAXED) / 1048576.0);
         snprintf(line, sizeof(line), tr(S_UPDATE_DOWNLOADING), a, b, pct);
-        ui_progress_note(tr(S_UPDATING), line, tr(S_UPDATE_REOPEN), pct, 100);
+        note = tr(S_UPDATE_REOPEN);
     } else {
         snprintf(line, sizeof(line), tr(S_UPDATE_INSTALLING), pct);
-        ui_progress_note(tr(S_UPDATING), line, tr(S_UPDATE_DONT_CLOSE), pct, 100);
+        note = tr(past_return() ? S_UPDATE_ALMOST : S_UPDATE_DONT_CLOSE);
     }
+    int button = past_return() ? 0 : cancelling ? 2 : 1;
+    ui_progress_box(tr(S_UPDATING), line, note, pct, 100,
+                    button == 0 ? NULL : button == 2 ? tr(S_UPDATE_CANCELLING) : tr(S_CANCEL),
+                    button == 1 ? ACT_UPDATE_CANCEL : ACT_NONE, update);
+    shown_phase = phase;
+    shown_pct = pct;
+    shown_cancel = cancelling;
+    shown_button = button;
+}
+
+void settings_update_cancel(void)
+{
+    if (!upd_active || upd_staged || __atomic_load_n(&upd_cancel, __ATOMIC_RELAXED) || past_return())
+        return;
+    __atomic_store_n(&upd_cancel, 1, __ATOMIC_RELAXED);
+    ui_refresh_screen(0); /* the box loses its hit area under the new button */
+}
+
+static void upd_tick(void)
+{
+    if (!upd_active || upd_staged)
+        return;
+    if (__atomic_load_n(&upd_finished, __ATOMIC_ACQUIRE)) {
+        upd_active = 0;
+        settings_update_installed(upd_result, upd_version);
+        return;
+    }
+    /* e-ink redraws are slow: only when the bar moved 2% or the box changed. */
+    int phase = __atomic_load_n(&upd_phase, __ATOMIC_ACQUIRE), pct = pct_now();
+    int button = past_return() ? 0 : __atomic_load_n(&upd_cancel, __ATOMIC_RELAXED) ? 2 : 1;
+    if (phase != shown_phase || button != shown_button || pct - shown_pct >= 2 || pct < shown_pct ||
+        (pct == 100 && shown_pct != 100)) {
+        if (button != shown_button)
+            ui_refresh_screen(0); /* the button's hit area changes */
+        else
+            settings_update_draw(1);
+    }
+    platform_timer(UPD_TICK_MS, upd_tick);
+}
+
+static void upd_worker(void *ud)
+{
+    char *dir = ud;
+    int r = update_install(&pending, dir, progress_cb, NULL, &upd_cancel);
+    free(dir);
+    upd_result = r;
+    __atomic_store_n(&upd_finished, 1, __ATOMIC_RELEASE);
+}
+
+void settings_update_stage(int active, update_phase_t phase, long done, long total, int file, int files,
+                           int cancelling)
+{
+    upd_active = upd_staged = active;
+    progress_cb(phase, done, total, file, files, NULL);
+    upd_cancel = cancelling;
+    ui_refresh_screen(0);
 }
 
 static void install(int yes, void *ud)
@@ -226,17 +320,26 @@ static void install(int yes, void *ud)
         update_info_free(&pending);
         return;
     }
+    snprintf(upd_version, sizeof(upd_version), "%s", pending.version);
     ui_progress(tr(S_UPDATING), tr(S_CONNECTING), 0, 0);
-    int r = UPD_NO_SERVER;
-    if (platform_connect() == 0) {
-        char dir[1024];
-        apps_dir(dir, sizeof(dir));
-        r = update_install(&pending, dir, settings_update_progress, NULL);
+    if (platform_connect() != 0) {
+        update_info_free(&pending);
+        settings_update_installed(UPD_NO_SERVER, upd_version);
+        return;
     }
-    char version[32];
-    snprintf(version, sizeof(version), "%s", pending.version);
-    update_info_free(&pending);
-    settings_update_installed(r, version);
+    char dir[1024];
+    apps_dir(dir, sizeof(dir));
+    upd_cancel = upd_finished = 0;
+    upd_staged = 0;
+    upd_result = UPD_NO_SERVER;
+    progress_cb(UPD_PHASE_DOWNLOAD, 0, 0, 0, 0, NULL);
+    shown_phase = shown_pct = shown_button = -1;
+    upd_active = 1;
+    ui_refresh_screen(0);
+    char *d = xstrdup(dir);
+    if (d && platform_run_async(upd_worker, d))
+        upd_worker(d); /* no thread: run here; the box shows the end */
+    upd_tick();
 }
 
 void settings_update_checked(int result, const char *version, const char *notes)
