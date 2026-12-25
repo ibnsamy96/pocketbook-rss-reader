@@ -297,6 +297,7 @@ typedef struct {
     int n, cap;
     strbuf cur;
     int pending_space;
+    int word_break; /* after </time>: a space if a word follows */
     int list_item;
     /* container tracking: instance id and nesting depth per kind */
     int next_id;
@@ -316,6 +317,7 @@ static void flush_para(conv_t *c)
     char *t = sb_take(&c->cur);
     str_trim(t);
     c->pending_space = 0;
+    c->word_break = 0;
     if (!*t) {
         free(t);
         return;
@@ -454,6 +456,13 @@ static void add_text(conv_t *c, const char *p, const char *end)
             src = p++;
             ulen = 1;
         }
+        if (c->word_break && c->cur.len && !c->pending_space) {
+            unsigned char ch = (unsigned char)src[0];
+            int word = ch >= 0x80 || (ch >= '0' && ch <= '9') || ((ch | 0x20) >= 'a' && (ch | 0x20) <= 'z');
+            if (word && c->cur.s[c->cur.len - 1] != ' ')
+                sb_putc(&c->cur, ' ');
+        }
+        c->word_break = 0;
         if (c->pending_space && c->cur.len)
             sb_putc(&c->cur, ' ');
         c->pending_space = 0;
@@ -566,6 +575,10 @@ static void convert(conv_t *c, const char *html, size_t len)
             flush_para(c);
             if (!t.closing && strcmp(t.name, "li") == 0)
                 c->list_item = 1;
+        } else if (strcmp(t.name, "time") == 0 && t.closing) {
+            /* A date is often followed by more text with only a drawn
+             * divider between them ("2026</time><span>|</span><span>Updated"). */
+            c->word_break = 1;
         } else if (strcmp(t.name, "img") == 0 && !t.closing) {
             if (c->keep_images)
                 add_image(c, &t);

@@ -363,6 +363,8 @@ int article_back(void);
 void article_open_at(int index, int pos);
 extern const screen_t screen_qr, screen_note, screen_notes, screen_notes_export;
 int list_page_of(int article_index);
+/* The store index of the first article on the current page, or -1. */
+int list_first_visible(void);
 /* The home header: title, count, Search, the filter button (filled when
  * filters are on) and a reset × next to it. */
 void list_draw_header(void);

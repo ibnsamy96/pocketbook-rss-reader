@@ -97,7 +97,7 @@ if(PB_DEVICE)
   set_target_properties(refresh_cli_arm PROPERTIES LINKER_LANGUAGE CXX)
 
   # ARM build of the update tool: checks downloads and file replacement under qemu-arm.
-  add_executable(update_cli_arm tests/update_cli.c src/update.c src/sha256.c src/net.c src/util.c third_party/cjson/cJSON.c)
+  add_executable(update_cli_arm tests/update_cli.c src/update.c src/sha256.c src/net.c src/i18n.c src/util.c third_party/cjson/cJSON.c)
   target_include_directories(update_cli_arm PRIVATE src third_party/cjson)
   target_link_libraries(update_cli_arm curl ssl crypto z m pthread)
 else()

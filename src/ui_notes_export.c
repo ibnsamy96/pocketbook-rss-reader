@@ -148,6 +148,7 @@ static void save(void)
         ui_message(tr(S_NX_FAILED));
         return;
     }
+    platform_library_scan(); /* PDF and text files are listed in the Library */
     const char *name = strrchr(saved_path, '/');
     char msg[2048];
     snprintf(msg, sizeof(msg), tr(S_NX_SAVED), name ? name + 1 : saved_path);

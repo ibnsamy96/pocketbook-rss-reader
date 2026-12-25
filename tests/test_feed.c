@@ -146,6 +146,13 @@ static void test_html(void)
     t = html_clean_inline("  Tom &amp; <i>Jerry</i>\n &#8211; 1 ");
     CHECK_STR(t, "Tom & Jerry \xE2\x80\x93 1");
     free(t);
+    {
+        const char *h = "<p><time datetime=\"2026-12-21\">21 Dec 2026</time><span><span aria-hidden=\"true\">"
+                        "</span></span><span>Updated: <time>22 Dec</time>.</span></p>";
+        char *d = html_to_text(h, strlen(h));
+        CHECK(d && strstr(d, "2026 Updated") && strstr(d, "22 Dec."));
+        free(d);
+    }
     t = html_to_text("a < b and 3<4", 13);
     CHECK_STR(t, "a < b and 3<4");
     free(t);

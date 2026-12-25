@@ -446,6 +446,23 @@ static void run(lang_t lang)
         ui_go_back();
     }
 
+    /* Entering and leaving select mode keeps the same articles in view,
+     * though a page holds fewer rows while selecting. */
+    ui_open_screen(SCR_LIST);
+    list_reset();
+    for (int i = 0; i < 4; i++)
+        ui_key(UIK_NEXT);
+    {
+        int first = list_first_visible();
+        screen_list.action(ACT_SELECT_MODE, 0);
+        if (first < 0 || list_page_of(first) != list_page_of(list_first_visible()))
+            fprintf(stderr, "select-check: FAIL first article not in view after entering select mode\n");
+        first = list_first_visible();
+        screen_list.action(ACT_SELECT_DONE, 0);
+        if (list_page_of(first) != list_page_of(list_first_visible()))
+            fprintf(stderr, "select-check: FAIL first article not in view after leaving select mode\n");
+    }
+
     /* Select mode: tick two, mark one read, ask to delete. */
     ui_open_screen(SCR_LIST);
     list_reset();
@@ -1095,7 +1112,12 @@ static void notes_shots(lang_t lang)
         fprintf(stderr, "notes-check: FAIL Export did not open\n");
     screen_notes_export.action(ACT_NX_FORMAT, NEXP_PDF);
     shot("notes_export_pdf");
-    screen_notes_export.action(ACT_NX_SAVE, 0);
+    {
+        int scans = library_scans;
+        screen_notes_export.action(ACT_NX_SAVE, 0);
+        if (library_scans != scans + 1)
+            fprintf(stderr, "library-scan-check: FAIL notes export did not ask for a library scan\n");
+    }
     shot("notes_export_saved");
     ui_key(UIK_BACK);
     screen_notes_export.action(ACT_NX_FORMAT, NEXP_MD);

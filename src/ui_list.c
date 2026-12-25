@@ -54,20 +54,27 @@ static int sel_all_shown(void)
     return nview > 0;
 }
 
+static void keep_in_view(int first);
+static int first_visible(void);
+
 static void select_begin(void)
 {
+    int first = first_visible();
     free(sel);
     sel_n = store_article_count();
     sel = calloc(sel_n ? (size_t)sel_n : 1, 1);
     selecting = 1;
+    keep_in_view(first); /* the "Select all" row leaves room for fewer rows */
 }
 
 static void select_end(void)
 {
+    int first = first_visible();
     free(sel);
     sel = NULL;
     sel_n = 0;
     selecting = 0;
+    keep_in_view(first);
 }
 
 int list_selecting(void) { return selecting; }
@@ -93,6 +100,24 @@ static void layout(int *list_y, int *list_h, int *item_h, int *pager_y, int *pag
 }
 
 static int pages(void) { return nview ? (nview + per_page - 1) / per_page : 1; }
+
+/* The store index of the first article on the page, or -1. */
+static int first_visible(void)
+{
+    int k = page * per_page;
+    return k >= 0 && k < nview ? view[k] : -1;
+}
+
+int list_first_visible(void) { return first_visible(); }
+
+/* Recomputes the rows per page and turns to the page showing article first. */
+static void keep_in_view(int first)
+{
+    int a, b, c, d, e, f, g;
+    layout(&a, &b, &c, &d, &e, &f, &g);
+    if (first >= 0)
+        page = list_page_of(first);
+}
 
 int list_page_of(int index)
 {

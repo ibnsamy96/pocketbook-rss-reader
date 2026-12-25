@@ -1,5 +1,7 @@
 #include "net.h"
 
+#include "i18n.h"
+
 #include "util.h"
 
 #include <ctype.h>
@@ -159,6 +161,21 @@ static size_t on_header(char *ptr, size_t size, size_t nmemb, void *ud)
     return n;
 }
 
+/* url without a "user:password@" part, for the log (copied into debug reports). */
+static const char *loggable_url(const char *url, char *buf, size_t n)
+{
+    const char *host = strstr(url, "://");
+    if (!host)
+        return url;
+    host += 3;
+    const char *end = host + strcspn(host, "/?#");
+    const char *at = memchr(host, '@', (size_t)(end - host));
+    if (!at)
+        return url;
+    snprintf(buf, n, "%.*s%s", (int)(host - url), url, at + 1);
+    return buf;
+}
+
 int net_get(const char *url, size_t max_bytes, int timeout_s, int kind_image, http_resp_t *out)
 {
     memset(out, 0, sizeof(*out));
@@ -206,7 +223,9 @@ int net_get(const char *url, size_t max_bytes, int timeout_s, int kind_image, ht
     hdrs = curl_slist_append(hdrs, kind_image ? "Accept: image/jpeg,image/png,image/gif;q=0.8,*/*;q=0.1"
                                               : "Accept: application/rss+xml,application/atom+xml,"
                                                 "application/xml,text/xml,text/html;q=0.9,*/*;q=0.8");
-    hdrs = curl_slist_append(hdrs, "Accept-Language: ar,en;q=0.8");
+    /* Sites with several languages send the one the app is in. */
+    hdrs = curl_slist_append(hdrs, i18n_lang() == LANG_AR ? "Accept-Language: ar,en;q=0.8"
+                                                           : "Accept-Language: en,ar;q=0.8");
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, hdrs);
 
     CURLcode rc = curl_easy_perform(curl);
@@ -229,8 +248,11 @@ int net_get(const char *url, size_t max_bytes, int timeout_s, int kind_image, ht
     free(u);
 
     if (rc != CURLE_OK || x.too_big || out->status < 200 || out->status >= 300) {
-        if (rc != CURLE_OK && !x.too_big)
-            fprintf(stderr, "net: %s: curl %d %s (%s)\n", url, (int)rc, curl_easy_strerror(rc), errbuf);
+        if (rc != CURLE_OK && !x.too_big) {
+            char lb[2048];
+            fprintf(stderr, "net: %s: curl %d %s (%s)\n", loggable_url(url, lb, sizeof(lb)), (int)rc,
+                    curl_easy_strerror(rc), errbuf);
+        }
         out->error = classify(rc, out->status, x.too_big);
         sb_free(&x.body);
         free(out->final_url);
