@@ -24,6 +24,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -58,6 +59,11 @@ void platform_timer(int ms, void (*cb)(void))
 }
 
 static const char *storage_root = ".";
+/* With <data_dir>/en and <data_dir>/ar (scripts/make-demo-data.sh), each
+ * language's screens use their own folder, so they show only articles in
+ * that language. */
+static char lang_dir[2][1100];
+static int per_lang;
 const char *platform_storage_root(void) { return storage_root; }
 int platform_open_file(const char *path) { (void)path; return 0; }
 static int library_scans;
@@ -93,6 +99,13 @@ static int find_article(int want_rtl)
  * of two downloaded articles). Returns its index, or -1. */
 static int make_picture_article(void)
 {
+    for (int i = 0; i < store_article_count(); i++) {
+        char *b = store_load_body(store_article(i)->id);
+        int has = b && strchr(b, '\x1E');
+        free(b);
+        if (has)
+            return i;
+    }
     int src[2] = {find_article(1), find_article(0)};
     char path[1024];
     article_t a;
@@ -135,41 +148,34 @@ static int make_picture_article(void)
 
 /* The refresh overlay in every state, from a staged status table. */
 /* Staged headlines (no network): three sources, new and seen ones, two
- * suggested by the words added earlier (climate / Apple, المناخ / غزة). */
+ * suggested by the words added earlier (battery / comet, البطاريات / المذنب). */
 static void stage_headlines(lang_t lang)
 {
     headlines_t *h = refresh_headlines();
     headlines_free(h);
+    /* Row: source, new, title. Two match the suggested words (battery,
+     * comet), one the excluded word (rumour), one the search (cup). */
     static const char *en[][3] = {
-        {"0", "1", "UN climate talks reach a late deal on funding"},
-        {"0", "1", "Train strike planned for next week"},
-        {"0", "0", "Museum returns stolen paintings to Italy"},
-        {"0", "0", "How the city plans to cut traffic by 2030"},
-        {"1", "1", "Apple shows a new e-ink tablet for students"},
-        {"1", "0", "A beginner's guide to home networking"},
-        {"1", "0", "The best books of the year, picked by readers"},
-        {"2", "1", "Local team wins the cup after penalties"},
-        {"2", "0", "Rain expected over the weekend"},
+        {"0", "1", "Phone makers agree on one battery size for repairs"},
+        {"0", "1", "Rumour: a folding e-reader is coming next spring"},
+        {"0", "0", "How a town library lends laptops like books"},
+        {"0", "0", "Small satellites learn to share their radio time"},
+        {"1", "1", "Harbour City win the cup after extra time"},
+        {"1", "0", "Why more runners are training at night"},
+        {"1", "0", "A swimming pool heated by a data centre"},
+        {"2", "1", "Amateurs track a bright comet over the desert"},
+        {"2", "0", "Moss walls cool a school playground by four degrees"},
     };
     static const char *ar[][3] = {
-        {"0", "1", "\xD9\x82\xD9\x85\xD8\xA9 \xD8\xA7\xD9\x84\xD9\x85\xD9\x86\xD8\xA7\xD8\xAE "
-                   "\xD8\xAA\xD8\xB5\xD9\x84 \xD8\xA5\xD9\x84\xD9\x89 \xD8\xA7\xD8\xAA\xD9\x81\xD8\xA7\xD9\x82 "
-                   "\xD9\x85\xD8\xAA\xD8\xA3\xD8\xAE\xD8\xB1"}, /* قمة المناخ تصل إلى اتفاق متأخر */
-        {"0", "1", "\xD8\xA5\xD8\xB6\xD8\xB1\xD8\xA7\xD8\xA8 \xD9\x84\xD9\x84\xD9\x82\xD8\xB7\xD8\xA7\xD8\xB1\xD8\xA7\xD8\xAA "
-                   "\xD8\xA7\xD9\x84\xD8\xA3\xD8\xB3\xD8\xA8\xD9\x88\xD8\xB9 \xD8\xA7\xD9\x84\xD9\x85\xD9\x82\xD8\xA8\xD9\x84"}, /* إضراب للقطارات الأسبوع المقبل */
-        {"0", "0", "\xD9\x85\xD8\xAA\xD8\xAD\xD9\x81 \xD9\x8A\xD8\xB9\xD9\x8A\xD8\xAF \xD9\x84\xD9\x88\xD8\xAD\xD8\xA7\xD8\xAA "
-                   "\xD9\x85\xD8\xB3\xD8\xB1\xD9\x88\xD9\x82\xD8\xA9"}, /* متحف يعيد لوحات مسروقة */
-        {"0", "0", "\xD8\xAE\xD8\xB7\xD8\xA9 \xD9\x84\xD8\xAA\xD8\xAE\xD9\x81\xD9\x8A\xD9\x81 \xD8\xA7\xD9\x84\xD8\xB2\xD8\xAD\xD8\xA7\xD9\x85 "
-                   "\xD9\x81\xD9\x8A \xD8\xA7\xD9\x84\xD9\x85\xD8\xAF\xD9\x8A\xD9\x86\xD8\xA9"}, /* خطة لتخفيف الزحام في المدينة */
-        {"1", "1", "\xD9\x85\xD8\xB3\xD8\xA7\xD8\xB9\xD8\xAF\xD8\xA7\xD8\xAA \xD8\xAC\xD8\xAF\xD9\x8A\xD8\xAF\xD8\xA9 "
-                   "\xD8\xA5\xD9\x84\xD9\x89 \xD8\xBA\xD8\xB2\xD8\xA9"}, /* مساعدات جديدة إلى غزة */
-        {"1", "0", "\xD8\xAF\xD9\x84\xD9\x8A\xD9\x84 \xD8\xA7\xD9\x84\xD9\x85\xD8\xA8\xD8\xAA\xD8\xAF\xD8\xA6\xD9\x8A\xD9\x86 "
-                   "\xD8\xA5\xD9\x84\xD9\x89 \xD8\xA7\xD9\x84\xD8\xB4\xD8\xA8\xD9\x83\xD8\xA7\xD8\xAA"}, /* دليل المبتدئين إلى الشبكات */
-        {"1", "0", "\xD8\xA3\xD9\x81\xD8\xB6\xD9\x84 \xD9\x83\xD8\xAA\xD8\xA8 \xD8\xA7\xD9\x84\xD8\xB9\xD8\xA7\xD9\x85"}, /* أفضل كتب العام */
-        {"2", "1", "\xD8\xA7\xD9\x84\xD9\x81\xD8\xB1\xD9\x8A\xD9\x82 \xD8\xA7\xD9\x84\xD9\x85\xD8\xAD\xD9\x84\xD9\x8A "
-                   "\xD9\x8A\xD9\x81\xD9\x88\xD8\xB2 \xD8\xA8\xD8\xA7\xD9\x84\xD9\x83\xD8\xA3\xD8\xB3"}, /* الفريق المحلي يفوز بالكأس */
-        {"2", "0", "\xD8\xA3\xD9\x85\xD8\xB7\xD8\xA7\xD8\xB1 \xD9\x85\xD8\xAA\xD9\x88\xD9\x82\xD8\xB9\xD8\xA9 "
-                   "\xD9\x86\xD9\x87\xD8\xA7\xD9\x8A\xD8\xA9 \xD8\xA7\xD9\x84\xD8\xA3\xD8\xB3\xD8\xA8\xD9\x88\xD8\xB9"}, /* أمطار متوقعة نهاية الأسبوع */
+        {"0", "1", "عودة البطاريات القابلة للاستبدال إلى الهواتف"},
+        {"0", "1", "شائعة: قارئ إلكتروني قابل للطي في الربيع المقبل"},
+        {"0", "0", "مكتبة البلدة تعير الحواسيب كما تعير الكتب"},
+        {"0", "0", "أقمار صناعية صغيرة تتقاسم وقت البث"},
+        {"1", "1", "فريق الميناء يفوز بالكأس بعد الوقت الإضافي"},
+        {"1", "0", "لماذا يتدرب العداؤون ليلاً أكثر من قبل؟"},
+        {"1", "0", "مسبح يُدفأ بحرارة مركز بيانات"},
+        {"2", "1", "هواة يرصدون المذنب اللامع فوق الصحراء"},
+        {"2", "0", "جدران من الطحالب تبرد ساحة مدرسة أربع درجات"},
     };
     const char *(*rows)[3] = lang == LANG_AR ? ar : en;
     int n = 9;
@@ -182,7 +188,7 @@ static void stage_headlines(lang_t lang)
         snprintf(x->id, sizeof(x->id), "%016x", 0xabc0 + i);
         x->title = xstrdup(rows[i][2]);
         x->link = xstrdup("https://example.invalid/a");
-        x->date = 1766300000 - i * 2400;
+        x->date = 1798020000 - i * 2400; /* 22 Dec 2026 */
         x->feed_pos = i;
         x->is_new = rows[i][1][0] == '1';
         x->excluded = store_title_excluded(x->title);
@@ -217,7 +223,8 @@ static void stage_stats(void)
             stats_opened(a->id, a->source_url, t);
             int views = 2 + (d + k) % 6;
             for (int v = 0; v < views; v++)
-                stats_page_view(a->id, a->source_url, 90 + (d * 37 + v * 53) % 200, t + v * 120);
+                stats_page_view(a->id, a->source_url, (90 + (d * 37 + v * 53) % 200) * (n < 60 ? n : 60) / 60 + 10,
+                                t + v * 120);
             if ((d + k) % 3 != 1)
                 stats_finished(a->id, a->source_url, 300 + (d * 97 + k * 41) % 1400, t + views * 120);
         }
@@ -268,7 +275,7 @@ static void headlines_shots(lang_t lang)
     if (!store_seen(refresh_headlines()->items[0].id))
         fprintf(stderr, "headlines-check: FAIL shown headlines not marked seen\n");
     /* Tick all of the first source with its header, then untick one. */
-    /* The excluded one (strike / إضراب): hidden, then shown grayed. */
+    /* The excluded one (rumour / شائعة): hidden, then shown grayed. */
     screen_headlines.action(ACT_HL_EXCLUDED, 0);
     shot("headlines_excluded_shown");
     screen_headlines.action(ACT_HL_ALL, 0);
@@ -302,16 +309,27 @@ static void headlines_shots(lang_t lang)
 
 static void overlay_shots(void)
 {
-    static const char *extra[][2] = {
-        {"Reuters", "https://example.com/reuters.xml"},
-        {"الشرق الأوسط", "https://example.com/aawsat.xml"},
-        {"Le Monde", "https://example.com/lemonde.xml"},
-        {"DW عربية", "https://example.com/dw.xml"},
-        {"Hacker News", "https://example.com/hn.xml"},
-        {"France 24", "https://example.com/f24.xml"},
-        {"سكاي نيوز عربية", "https://example.com/sky.xml"},
+    /* Made-up sources, in the language of the screens. */
+    static const char *extra_en[][2] = {
+        {"Orbit Weekly", "https://orbit-weekly.example/rss.xml"},
+        {"Trail & Track", "https://trail-and-track.example/rss.xml"},
+        {"Byte Garden", "https://byte-garden.example/rss.xml"},
+        {"Tide Tables", "https://tide-tables.example/rss.xml"},
+        {"The Quiet Lab", "https://quiet-lab.example/rss.xml"},
+        {"Pitchside", "https://pitchside.example/rss.xml"},
+        {"Morning Circuit", "https://morning-circuit.example/rss.xml"},
     };
-    const int nextra = (int)(sizeof(extra) / sizeof(extra[0]));
+    static const char *extra_ar[][2] = {
+        {"أخبار المدار", "https://madar.example/rss.xml"},
+        {"المضمار", "https://midmar.example/rss.xml"},
+        {"حديقة البيانات", "https://bayanat.example/rss.xml"},
+        {"المد والجزر", "https://madd.example/rss.xml"},
+        {"المختبر الهادئ", "https://hadi.example/rss.xml"},
+        {"على خط التماس", "https://tamas.example/rss.xml"},
+        {"دوائر الصباح", "https://sabah.example/rss.xml"},
+    };
+    const char *(*extra)[2] = i18n_lang() == LANG_AR ? extra_ar : extra_en;
+    const int nextra = (int)(sizeof(extra_en) / sizeof(extra_en[0]));
     int before = store_source_count();
     for (int i = 0; i < nextra; i++)
         store_add_source(extra[i][0], extra[i][1], 0);
@@ -623,9 +641,9 @@ static void run(lang_t lang)
     if (ui_current() != SCR_KEYWORDS)
         fprintf(stderr, "keywords-check: FAIL Settings did not open the page\n");
     shot("keywords_empty");
-    keywords_add_word(lang == LANG_AR ? "\xD8\xA7\xD9\x84\xD9\x85\xD9\x86\xD8\xA7\xD8\xAE" /* المناخ */ : "climate");
-    keywords_add_word(lang == LANG_AR ? "\xD8\xBA\xD8\xB2\xD8\xA9" /* غزة */ : "Apple");
-    keywords_add_word(lang == LANG_AR ? "\xD8\xBA\xD8\xB2\xD8\xA9" : "apple");
+    keywords_add_word(lang == LANG_AR ? "البطاريات" : "battery");
+    keywords_add_word(lang == LANG_AR ? "المذنب" : "Comet");
+    keywords_add_word(lang == LANG_AR ? "المذنب" : "comet");
     if (store_keyword_count() != 2)
         fprintf(stderr, "keywords-check: FAIL %d words\n", store_keyword_count());
     shot("keywords_repeated");
@@ -645,7 +663,7 @@ static void run(lang_t lang)
     shot("settings_sources");
     screen_section.action(ACT_EXCLUDED, 0);
     shot("excluded_empty");
-    keywords_add_word(lang == LANG_AR ? "\xD8\xA5\xD8\xB6\xD8\xB1\xD8\xA7\xD8\xA8" /* إضراب */ : "strike");
+    keywords_add_word(lang == LANG_AR ? "شائعة" : "rumour");
     if (store_words_count(KW_EXCLUDE) != 1 || store_words_count(KW_SUGGEST) != 2)
         fprintf(stderr, "keywords-check: FAIL excluded list\n");
     shot("excluded");
@@ -790,11 +808,11 @@ static void run(lang_t lang)
     exit_requested = 0;
     ui_go_back();
 
-    /* Search: English (any case), Arabic without hamza (matches إيران),
+    /* Search: English (any case), Arabic without hamza (matches الأمطار),
      * nothing found; an article opened from the results. */
     ui_open_screen(SCR_LIST);
-    input_queue[0] = "GIFT";
-    input_queue[1] = "ايران";
+    input_queue[0] = "COMET";
+    input_queue[1] = "الامطار";
     input_queue[2] = "xyzzy";
     input_n = 3;
     input_pos = 0;
@@ -919,17 +937,17 @@ static void run(lang_t lang)
                 si = i;
             }
         }
-        if (si >= 0 && most > 10) {
+        if (si >= 0 && most > 2) {
             int before = store_article_count();
             source_edit_open(si);
-            input_queue[0] = "10";
+            input_queue[0] = "2";
             input_queue[1] = "12x";
             input_queue[2] = "";
             input_n = 3;
             input_pos = 0;
             screen_edit.action(ACT_EDIT_FIELD, 2);
             shot("source_max_question");
-            if (!ui_dialog_active() || store_source_max(si) != 10)
+            if (!ui_dialog_active() || store_source_max(si) != 2)
                 fprintf(stderr, "max-check: FAIL no question, or the maximum was not set\n");
             ui_key(UIK_BACK); /* Later */
             if (store_article_count() != before)
@@ -937,7 +955,7 @@ static void run(lang_t lang)
             shot("source_max_details");
             screen_edit.action(ACT_EDIT_FIELD, 2); /* "12x": refused */
             shot("source_max_invalid");
-            if (store_source_max(si) != 10)
+            if (store_source_max(si) != 2)
                 fprintf(stderr, "max-check: FAIL an invalid number changed the maximum\n");
             ui_key(UIK_BACK);
             screen_edit.action(ACT_EDIT_FIELD, 2); /* empty: no limit */
@@ -945,7 +963,7 @@ static void run(lang_t lang)
                 fprintf(stderr, "max-check: FAIL empty did not mean no limit\n");
             ui_go_back();
         } else {
-            fprintf(stderr, "max-check: FAIL no source with more than 10 articles\n");
+            fprintf(stderr, "max-check: FAIL no source with more than 2 articles\n");
         }
     }
 
@@ -963,8 +981,11 @@ static void run(lang_t lang)
     shot("add_sources_dup");
     ui_key(UIK_BACK);
     {
-        const char *j = "{\"sources\":[{\"name\":\"Le Monde\",\"url\":\"https://example.com/lemonde.xml\"},"
-                        "{\"name\":\"France 24\",\"url\":\"https://example.com/f24.xml\"}]}";
+        const char *j = lang == LANG_AR
+                            ? "{\"sources\":[{\"name\":\"المد والجزر\",\"url\":\"https://madd.example/rss.xml\"},"
+                              "{\"name\":\"على خط التماس\",\"url\":\"https://tamas.example/rss.xml\"}]}"
+                            : "{\"sources\":[{\"name\":\"Tide Tables\",\"url\":\"https://tide-tables.example/rss.xml\"},"
+                              "{\"name\":\"Pitchside\",\"url\":\"https://pitchside.example/rss.xml\"}]}";
         store_sync_imported("file:///mnt/ext1/news-sources.json", j, strlen(j), NULL, NULL);
         store_save_sources();
         store_save_settings();
@@ -980,11 +1001,18 @@ static void run(lang_t lang)
         snprintf(sp, sizeof(sp), "%s/my-sources.json", storage_root);
         char j[600]; /* each language run adds its own */
         const char *lc = lang == LANG_AR ? "ar" : "en";
-        snprintf(j, sizeof(j),
-                 "{\"sources\":[{\"name\":\"Ars Technica\",\"url\":\"https://example.com/ars-%s.xml\"},"
-                 "{\"name\":\"NPR News\",\"url\":\"https://example.com/npr-%s.xml\"},"
-                 "{\"name\":\"BBC News\",\"url\":\"https://feeds.bbci.co.uk/news/rss.xml\"}]}",
-                 lc, lc);
+        if (lang == LANG_AR)
+            snprintf(j, sizeof(j),
+                     "{\"sources\":[{\"name\":\"أخبار المدار\",\"url\":\"https://madar.example/%s/rss.xml\"},"
+                     "{\"name\":\"المضمار\",\"url\":\"https://midmar.example/%s/rss.xml\"},"
+                     "{\"name\":\"حديقة البيانات\",\"url\":\"https://bayanat.example/rss.xml\"}]}",
+                     lc, lc);
+        else
+            snprintf(j, sizeof(j),
+                     "{\"sources\":[{\"name\":\"Orbit Weekly\",\"url\":\"https://orbit-weekly.example/%s/rss.xml\"},"
+                     "{\"name\":\"Trail & Track\",\"url\":\"https://trail-and-track.example/%s/rss.xml\"},"
+                     "{\"name\":\"Byte Garden\",\"url\":\"https://byte-garden.example/rss.xml\"}]}",
+                     lc, lc);
         file_write(sp, j, strlen(j));
     }
     screen_add_sources.action(ACT_CHOOSE_FILE, 0);
@@ -1014,7 +1042,7 @@ static void run(lang_t lang)
         shot_no = keep;
     }
     ui_open_screen(SCR_LIST);
-    ui_progress(tr(S_REFRESHING), "الجزيرة نت", 3, 7);
+    ui_progress(tr(S_REFRESHING), lang == LANG_AR ? "مختبر وحقل" : "Field & Lab", 3, 7);
     shot("progress");
     char msg[256];
     int k = snprintf(msg, sizeof(msg), tr(S_NEW_ARTICLES), 42);
@@ -1269,24 +1297,28 @@ static void tag_shots(lang_t lang)
     input_n = input_pos = 0;
 
     /* More tags, and some articles of the scene's language tagged. */
-    static const char *en_names[] = {"Technology", "Middle East", "Read later", "Economy", "Science"};
-    static const char *ar_names[] = {"\xD8\xAA\xD9\x82\xD9\x86\xD9\x8A\xD8\xA9",                     /* تقنية */
-                                     "\xD8\xA7\xD9\x84\xD8\xB4\xD8\xB1\xD9\x82 \xD8\xA7\xD9\x84\xD8\xA3\xD9\x88\xD8\xB3\xD8\xB7", /* الشرق الأوسط */
-                                     "\xD8\xA3\xD9\x82\xD8\xB1\xD8\xA3 \xD9\x84\xD8\xA7\xD8\xAD\xD9\x82\xD9\x8B\xD8\xA7", /* أقرأ لاحقًا */
-                                     "\xD8\xA7\xD9\x82\xD8\xAA\xD8\xB5\xD8\xA7\xD8\xAF",                 /* اقتصاد */
-                                     "\xD8\xB9\xD9\x84\xD9\x88\xD9\x85"};                                /* علوم */
+    static const char *en_names[] = {"Technology", "Space", "Read later", "Football", "Science"};
+    static const char *ar_names[] = {"تقنية", "الفضاء", "اقرأ لاحقاً", "كرة القدم", "علوم"};
     static const tag_color_t colors[] = {TAG_BLUE, TAG_ORANGE, TAG_PURPLE, TAG_YELLOW, TAG_TEAL};
     int ids[6];
     ids[0] = tags_get(0)->id;
     for (int i = 0; i < 5; i++)
         tags_add(ar ? ar_names[i] : en_names[i], colors[i], &ids[i + 1]);
     int k = 0;
+    /* By topic: the demo's sources are tech, sports and science, in order. */
+    int per_topic[3] = {0, 0, 0};
     for (int i = 0; i < store_article_count(); i++) {
-        store_article_set_tag(i, ids[k % 3], 1);
-        if (k % 2 == 0)
-            store_article_set_tag(i, ids[2], 1);
+        int topic = store_source_index(store_article(i)->source_url) % 3;
+        if (topic < 0)
+            topic = k % 3;
+        if (++per_topic[topic] != 2) /* not all: the source's tag question below needs untagged ones */
+            store_article_set_tag(i, topic == 0 ? ids[1] : topic == 1 ? ids[0] : ids[5], 1);
+        if (topic == 2 && k % 2 == 0)
+            store_article_set_tag(i, ids[2], 1); /* Space */
+        if (topic == 1 && k % 2 == 1)
+            store_article_set_tag(i, ids[4], 1); /* Football */
         if (k % 3 == 0)
-            store_article_set_tag(i, ids[3], 1);
+            store_article_set_tag(i, ids[3], 1); /* Read later */
         k++;
     }
     tags_save();
@@ -1471,13 +1503,21 @@ int main(int argc, char **argv)
     }
     out_dir = argv[3];
     storage_root = argv[2];
+    {
+        struct stat stv;
+        snprintf(lang_dir[LANG_EN], sizeof(lang_dir[0]), "%s/en", argv[2]);
+        snprintf(lang_dir[LANG_AR], sizeof(lang_dir[1]), "%s/ar", argv[2]);
+        per_lang = stat(lang_dir[LANG_EN], &stv) == 0 && stat(lang_dir[LANG_AR], &stv) == 0;
+        if (per_lang)
+            storage_root = lang_dir[LANG_EN];
+    }
     /* The device's folders; fonts_dir (the host's DejaVu fonts) stands in
      * for the reader's own fonts. */
     fonts_add_dir(SOURCE_DIR "/fonts", FONT_BUNDLED);
     fonts_add_dir("/mnt/ext1/system/fonts", FONT_ADDED);
     fonts_add_dir(argv[1], FONT_DEVICE);
     fonts_scan();
-    if (gfx_init(1072, 1448) || text_init() || fonts_apply() || store_init(argv[2])) {
+    if (gfx_init(1072, 1448) || text_init() || fonts_apply() || store_init(storage_root)) {
         fprintf(stderr, "init failed\n");
         return 1;
     }
@@ -1488,6 +1528,12 @@ int main(int argc, char **argv)
     icon_sheet();
     tag_sheet();
     run(LANG_EN);
+    if (per_lang) {
+        store_shutdown();
+        storage_root = lang_dir[LANG_AR];
+        store_init(storage_root);
+        prefs_set_tip_seen(TIP_HOLD);
+    }
     run(LANG_AR);
 
     /* A reader with no font that has Arabic letters (DejaVu Serif only):
