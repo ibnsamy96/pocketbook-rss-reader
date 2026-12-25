@@ -5,3 +5,4 @@
 *.a
 .vscode/
 /third_party/harfbuzz/
+__pycache__/
