@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+  <title>Circuit Notes</title>
+  <link>https://demo.invalid/</link>
+  <language>en</language>
+  <item>
+    <title>An e-reader that charges on window light</title>
+    <link>https://demo.invalid/pages/en-window-light-reader.html</link>
+    <guid isPermaLink="false">en-window-light-reader</guid>
+    <pubDate>Thu, 24 Dec 2026 08:10:00 GMT</pubDate>
+    <description>A student team built a reader that runs for a month on the light from an ordinary window.</description>
+    <media:content url="https://demo.invalid/img/reader-sun.jpg" medium="image" width="800" height="500"/>
+  </item>
+  <item>
+    <title>Millbrook publishes the code behind its traffic lights</title>
+    <link>https://demo.invalid/pages/en-open-traffic-lights.html</link>
+    <guid isPermaLink="false">en-open-traffic-lights</guid>
+    <pubDate>Tue, 22 Dec 2026 13:40:00 GMT</pubDate>
+    <description>The town&#x27;s crossings now run on software anyone can read, and residents are already suggesting changes.</description>
+    <media:content url="https://demo.invalid/img/crossroads.jpg" medium="image" width="800" height="500"/>
+  </item>
+  <item>
+    <title>A cheaper way to recover metals from old phone batteries</title>
+    <link>https://demo.invalid/pages/en-battery-recycling.html</link>
+    <guid isPermaLink="false">en-battery-recycling</guid>
+    <pubDate>Sat, 19 Dec 2026 10:05:00 GMT</pubDate>
+    <description>A lab process uses warm salt water instead of furnaces to take batteries apart.</description>
+    <media:content url="https://demo.invalid/img/battery.jpg" medium="image" width="800" height="500"/>
+  </item>
+</channel>
+</rss>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+  <title>صافرة النهاية</title>
+  <link>https://demo.invalid/</link>
+  <language>ar</language>
+  <item>
+    <title>رقم قياسي جديد في ماراثون الميناء تحت الأمطار</title>
+    <link>https://demo.invalid/pages/ar-rain-marathon.html</link>
+    <guid isPermaLink="false">ar-rain-marathon</guid>
+    <pubDate>Wed, 23 Dec 2026 17:30:00 GMT</pubDate>
+    <description>لم تمنع الأمطار الغزيرة والرياح الباردة إينيس كارفاليو من تحطيم رقم صمد اثني عشر عاماً.</description>
+    <media:content url="https://demo.invalid/img/runners.jpg" medium="image" width="800" height="500"/>
+  </item>
+  <item>
+    <title>أكاديمية القرية التي لا تتوقف عن إرسال لاعبين إلى الدوري الممتاز</title>
+    <link>https://demo.invalid/pages/ar-village-academy.html</link>
+    <guid isPermaLink="false">ar-village-academy</guid>
+    <pubDate>Mon, 21 Dec 2026 09:15:00 GMT</pubDate>
+    <description>في أوكريدج ملعب واحد وأربعمئة نسمة، وسبعة من لاعبيها يلعبون الآن بشكل احترافي.</description>
+    <media:content url="https://demo.invalid/img/pitch.jpg" medium="image" width="800" height="500"/>
+  </item>
+  <item>
+    <title>نهائي كرة السلة على الكراسي المتحركة يُحسم في الثانية الأخيرة</title>
+    <link>https://demo.invalid/pages/ar-last-second-final.html</link>
+    <guid isPermaLink="false">ar-last-second-final</guid>
+    <pubDate>Fri, 18 Dec 2026 21:50:00 GMT</pubDate>
+    <description>فاز فريق ريفرسايد باللقب الوطني برمية من الزاوية مع صافرة النهاية.</description>
+    <media:content url="https://demo.invalid/img/hoop.jpg" medium="image" width="800" height="500"/>
+  </item>
+</channel>
+</rss>

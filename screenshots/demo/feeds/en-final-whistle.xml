@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+  <title>Final Whistle</title>
+  <link>https://demo.invalid/</link>
+  <language>en</language>
+  <item>
+    <title>A course record at the harbour marathon, in the rain</title>
+    <link>https://demo.invalid/pages/en-rain-marathon.html</link>
+    <guid isPermaLink="false">en-rain-marathon</guid>
+    <pubDate>Wed, 23 Dec 2026 17:30:00 GMT</pubDate>
+    <description>Heavy rain and cold wind could not stop Ines Carvalho from breaking a twelve-year-old record.</description>
+    <media:content url="https://demo.invalid/img/runners.jpg" medium="image" width="800" height="500"/>
+  </item>
+  <item>
+    <title>The village academy that keeps sending players to the national league</title>
+    <link>https://demo.invalid/pages/en-village-academy.html</link>
+    <guid isPermaLink="false">en-village-academy</guid>
+    <pubDate>Mon, 21 Dec 2026 09:15:00 GMT</pubDate>
+    <description>Oakridge has one pitch and four hundred people, and seven of its players now play professionally.</description>
+    <media:content url="https://demo.invalid/img/pitch.jpg" medium="image" width="800" height="500"/>
+  </item>
+  <item>
+    <title>Wheelchair basketball final decided in the last second</title>
+    <link>https://demo.invalid/pages/en-last-second-final.html</link>
+    <guid isPermaLink="false">en-last-second-final</guid>
+    <pubDate>Fri, 18 Dec 2026 21:50:00 GMT</pubDate>
+    <description>Riverside Rollers won the national title with a shot from the corner as the buzzer sounded.</description>
+    <media:content url="https://demo.invalid/img/hoop.jpg" medium="image" width="800" height="500"/>
+  </item>
+</channel>
+</rss>

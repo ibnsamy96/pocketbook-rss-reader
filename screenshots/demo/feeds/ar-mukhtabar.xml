@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+  <title>مختبر وحقل</title>
+  <link>https://demo.invalid/</link>
+  <language>ar</language>
+  <item>
+    <title>فلكيان هاويان يرصدان مذنباً جديداً قبل المراصد</title>
+    <link>https://demo.invalid/pages/ar-new-comet.html</link>
+    <guid isPermaLink="false">ar-new-comet</guid>
+    <pubDate>Thu, 24 Dec 2026 06:00:00 GMT</pubDate>
+    <description>اكتشف صديقان بتلسكوب في حديقة المنزل المذنب الخافت قبل أي أحد آخر بثلاث ليالٍ.</description>
+    <media:content url="https://demo.invalid/img/comet.jpg" medium="image" width="800" height="500"/>
+  </item>
+  <item>
+    <title>حدائق الأسطح تعيد النحل البري إلى وسط المدينة</title>
+    <link>https://demo.invalid/pages/ar-rooftop-bees.html</link>
+    <guid isPermaLink="false">ar-rooftop-bees</guid>
+    <pubDate>Tue, 22 Dec 2026 11:20:00 GMT</pubDate>
+    <description>وجد إحصاء استمر ثلاث سنوات ستة وعشرين نوعاً من النحل البري على الأسطح الخضراء الجديدة.</description>
+    <media:content url="https://demo.invalid/img/rooftop.jpg" medium="image" width="800" height="500"/>
+  </item>
+  <item>
+    <title>خريطة لأصوات أعماق البحر بميكروفونات عائمة</title>
+    <link>https://demo.invalid/pages/ar-ocean-sounds.html</link>
+    <guid isPermaLink="false">ar-ocean-sounds</guid>
+    <pubDate>Sun, 20 Dec 2026 15:45:00 GMT</pubDate>
+    <description>سجّلت أربعون أداة استماع عائمة عاماً كاملاً من أصوات الحيتان والعواصف والسفن في المحيط الشمالي.</description>
+    <media:content url="https://demo.invalid/img/waves.jpg" medium="image" width="800" height="500"/>
+  </item>
+</channel>
+</rss>

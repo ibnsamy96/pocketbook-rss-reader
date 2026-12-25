@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+  <title>نشرة الدوائر</title>
+  <link>https://demo.invalid/</link>
+  <language>ar</language>
+  <item>
+    <title>قارئ إلكتروني يشحن من ضوء النافذة</title>
+    <link>https://demo.invalid/pages/ar-window-light-reader.html</link>
+    <guid isPermaLink="false">ar-window-light-reader</guid>
+    <pubDate>Thu, 24 Dec 2026 08:10:00 GMT</pubDate>
+    <description>فريق من الطلاب صنع قارئاً يعمل شهراً كاملاً على ضوء نافذة عادية.</description>
+    <media:content url="https://demo.invalid/img/reader-sun.jpg" medium="image" width="800" height="500"/>
+  </item>
+  <item>
+    <title>بلدة ميلبروك تنشر برنامج إشارات المرور للجميع</title>
+    <link>https://demo.invalid/pages/ar-open-traffic-lights.html</link>
+    <guid isPermaLink="false">ar-open-traffic-lights</guid>
+    <pubDate>Tue, 22 Dec 2026 13:40:00 GMT</pubDate>
+    <description>أصبحت تقاطعات البلدة تعمل ببرنامج يستطيع أي شخص قراءته، والسكان بدأوا يقترحون تعديلات.</description>
+    <media:content url="https://demo.invalid/img/crossroads.jpg" medium="image" width="800" height="500"/>
+  </item>
+  <item>
+    <title>طريقة أرخص لاستخراج المعادن من بطاريات الهواتف القديمة</title>
+    <link>https://demo.invalid/pages/ar-battery-recycling.html</link>
+    <guid isPermaLink="false">ar-battery-recycling</guid>
+    <pubDate>Sat, 19 Dec 2026 10:05:00 GMT</pubDate>
+    <description>عملية مخبرية تستخدم الماء المالح الدافئ بدلاً من الأفران لتفكيك البطاريات.</description>
+    <media:content url="https://demo.invalid/img/battery.jpg" medium="image" width="800" height="500"/>
+  </item>
+</channel>
+</rss>

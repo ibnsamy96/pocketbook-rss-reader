@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+  <title>Field &amp; Lab</title>
+  <link>https://demo.invalid/</link>
+  <language>en</language>
+  <item>
+    <title>Amateur astronomers spot a new comet before the observatories</title>
+    <link>https://demo.invalid/pages/en-new-comet.html</link>
+    <guid isPermaLink="false">en-new-comet</guid>
+    <pubDate>Thu, 24 Dec 2026 06:00:00 GMT</pubDate>
+    <description>Two friends with a backyard telescope found the faint comet three nights before anyone else.</description>
+    <media:content url="https://demo.invalid/img/comet.jpg" medium="image" width="800" height="500"/>
+  </item>
+  <item>
+    <title>Rooftop gardens bring wild bees back to the city centre</title>
+    <link>https://demo.invalid/pages/en-rooftop-bees.html</link>
+    <guid isPermaLink="false">en-rooftop-bees</guid>
+    <pubDate>Tue, 22 Dec 2026 11:20:00 GMT</pubDate>
+    <description>A three-year count found twenty-six kinds of wild bee on the city&#x27;s new green roofs.</description>
+    <media:content url="https://demo.invalid/img/rooftop.jpg" medium="image" width="800" height="500"/>
+  </item>
+  <item>
+    <title>A sound map of the deep sea, made with floating microphones</title>
+    <link>https://demo.invalid/pages/en-ocean-sounds.html</link>
+    <guid isPermaLink="false">en-ocean-sounds</guid>
+    <pubDate>Sun, 20 Dec 2026 15:45:00 GMT</pubDate>
+    <description>Forty drifting listeners recorded a year of whales, storms and ships across the northern ocean.</description>
+    <media:content url="https://demo.invalid/img/waves.jpg" medium="image" width="800" height="500"/>
+  </item>
+</channel>
+</rss>
