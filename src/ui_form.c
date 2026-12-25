@@ -17,6 +17,7 @@
 static char ed_name[FIELD_MAX], ed_url[FIELD_MAX];
 static int ed_index = -1; /* -1: new source */
 static int ed_tag;          /* the source's tag (a new source gets it when added) */
+static int ed_max;          /* its maximum articles, 0: no limit (likewise) */
 static char new_link[FIELD_MAX];
 static int links_page, links_per_page = 1;
 
@@ -93,6 +94,7 @@ void source_edit_open(int index)
     snprintf(ed_name, sizeof(ed_name), "%s", s ? s->name : "");
     snprintf(ed_url, sizeof(ed_url), "%s", s ? s->url : "");
     ed_tag = s ? s->tag : 0;
+    ed_max = s ? s->max_articles : 0;
     ui_goto(SCR_EDIT);
 }
 
@@ -103,20 +105,36 @@ static void ed_draw(void)
     y = draw_field(y, tr(S_SOURCE_NAME), ed_name, 0, 0) + px(44);
     y = draw_field(y, tr(S_FEED_URL), ed_url, 1, 1) + px(44);
 
-    /* The tag its new articles get: a chip (or "No tag") and a chevron. */
+    /* Side by side: the tag its new articles get (a chip or "No tag", and a
+     * chevron) and the most articles it keeps ("No limit" or a number). */
     {
-        const int m = px(48), w = ui_W - 2 * m, fh = px(100);
-        text_draw_simple(tr(S_TAG_ROW), FS.label, TFONT_BOLD, mx(m, w), y, w, 1, align_start(), GFX_DARK);
+        const int m = px(48), gap = px(32), fh = px(100);
+        int w = (ui_W - 2 * m - gap) / 2;
+        int tag_x = mx(m, w), max_x = mx(m + w + gap, w);
+        int ly = y;
+        text_draw_simple(tr(S_TAG_ROW), FS.label, TFONT_BOLD, tag_x, ly, w, 1, align_start(), GFX_DARK);
+        text_draw_simple(tr(S_MAX_ROW), FS.label, TFONT_BOLD, max_x, ly, w, 1, align_start(), GFX_DARK);
         y += text_line_height(FS.label) + px(14);
-        gfx_frame(m, y, w, fh, px(3), GFX_BLACK);
+
+        gfx_frame(tag_x, y, w, fh, px(3), GFX_BLACK);
         const tag_t *t = tags_by_id(ed_tag);
-        if (t)
-            tag_chip(m + px(20), y + (fh - px(64)) / 2, px(64), t, NULL, FS.field, w - px(120));
+        int inner = w - px(100), cs = px(30);
+        if (t) /* logical x: mirrored in Arabic */
+            tag_chip(m + px(20), y + (fh - px(64)) / 2, px(64), t, NULL, FS.field, inner);
         else
-            text_draw_simple(tr(S_TAG_NONE), FS.field, TFONT_REGULAR, mx(m + px(24), w - px(120)),
-                             y + (fh - text_line_height(FS.field)) / 2, w - px(120), 1, align_start(), GFX_GRAY);
-        draw_chevron_forward(m + w - px(60), y + (fh - px(34)) / 2, px(34), GFX_DARK);
-        hit_add(m, y, w, fh, ACT_TAG_PICK, 0);
+            text_draw_simple(tr(S_TAG_NONE), FS.field, TFONT_REGULAR, mx(m + px(24), inner),
+                             y + (fh - text_line_height(FS.field)) / 2, inner, 1, align_start(), GFX_GRAY);
+        draw_chevron_forward(m + w - px(50), y + (fh - cs) / 2, cs, GFX_DARK);
+        hit_add(tag_x, y, w, fh, ACT_TAG_PICK, 0);
+
+        gfx_frame(max_x, y, w, fh, px(3), GFX_BLACK);
+        char num[32];
+        if (ed_max)
+            snprintf(num, sizeof(num), "%d", ed_max);
+        text_draw_simple(ed_max ? num : tr(S_MAX_NONE), FS.field, TFONT_REGULAR, max_x + px(24),
+                         y + (fh - text_line_height(FS.field)) / 2, w - px(48), 1, align_start(),
+                         ed_max ? GFX_BLACK : GFX_GRAY);
+        hit_add(max_x, y, w, fh, ACT_EDIT_FIELD, 2);
         y += fh + px(50);
     }
 
@@ -155,7 +173,7 @@ static void on_delete(int yes, void *ud)
     store_remove_source(ed_index, 0);
     store_save_sources();
     store_save_settings();
-    store_prune(STORE_MAX_PER_SOURCE);
+    store_prune();
     store_save_index();
     list_reset();
     ed_index = -1;
@@ -174,8 +192,11 @@ static void ed_save(void)
         return;
     }
     src_result r = s ? store_update_source(ed_index, ed_name, ed_url) : store_add_source(ed_name, ed_url, 0);
-    if (!s && r == SRC_ADDED && ed_tag)
-        store_set_source_tag(store_source_count() - 1, ed_tag);
+    if (!s && r == SRC_ADDED) {
+        if (ed_tag)
+            store_set_source_tag(store_source_count() - 1, ed_tag);
+        store_set_source_max(store_source_count() - 1, ed_max);
+    }
     if (r == SRC_DUPLICATE) {
         ui_message(tr(S_SOURCE_EXISTS));
     } else if (r == SRC_INVALID) {
@@ -227,6 +248,53 @@ static void on_tag_chosen(int tag)
     }
 }
 
+static void on_max_over(int yes, void *ud)
+{
+    (void)ud;
+    if (!yes)
+        return; /* they go after the next download */
+    store_prune();
+    store_save_index();
+    list_reset();
+    ui_refresh_screen(0);
+}
+
+/* The typed maximum: empty or 0 is no limit. A saved source takes it now
+ * and, when it is lower than what the source has, asks about the extra ones. */
+static void on_max_input(const char *text, void *ud)
+{
+    (void)ud;
+    if (!text) {
+        ui_refresh_screen(1);
+        return;
+    }
+    char buf[64];
+    snprintf(buf, sizeof(buf), "%s", text);
+    str_trim(buf);
+    long v = 0;
+    int ok = 1;
+    for (const char *p = buf; *p && ok; p++)
+        ok = *p >= '0' && *p <= '9' && (v = v * 10 + (*p - '0')) <= STORE_MAX_ARTICLES_LIMIT;
+    ui_refresh_screen(1);
+    if (!ok) {
+        char msg[300];
+        snprintf(msg, sizeof(msg), tr(S_MAX_INVALID), STORE_MAX_ARTICLES_LIMIT);
+        ui_message(msg);
+        return;
+    }
+    ed_max = (int)v;
+    if (!store_source(ed_index))
+        return; /* a new source gets it when it is added */
+    store_set_source_max(ed_index, ed_max);
+    store_save_sources();
+    int over = store_source_over_max(ed_index, ed_max);
+    if (over > 0) {
+        char msg[600];
+        snprintf(msg, sizeof(msg), tr(S_MAX_OVER_Q), over);
+        ui_choice(msg, tr(S_LATER), tr(S_MAX_DELETE_NOW), on_max_over, NULL);
+    }
+}
+
 static void ed_action(action_t a, int param)
 {
     if (a == ACT_TAG_PICK) {
@@ -234,9 +302,14 @@ static void ed_action(action_t a, int param)
         return;
     }
     if (a == ACT_EDIT_FIELD) {
-        if (param == 0)
+        if (param == 0) {
             platform_text_input(tr(S_SOURCE_NAME), ed_name, FIELD_MAX - 1, 0, on_input, ed_name);
-        else
+        } else if (param == 2) {
+            char cur[16] = "";
+            if (ed_max)
+                snprintf(cur, sizeof(cur), "%d", ed_max);
+            platform_text_input(tr(S_MAX_INPUT), cur, 6, 0, on_max_input, NULL);
+        } else
             platform_text_input(tr(S_FEED_URL), ed_url[0] ? ed_url : "https://", FIELD_MAX - 1, 1, on_input, ed_url);
     } else if (a == ACT_FORM_OK) {
         ed_save();

@@ -496,6 +496,13 @@ static const char *const strings_en[S_COUNT] = {
     [S_TAG_NO_TAGS_PICK] = "No tags yet. Make one with New tag.",
     [S_DATA_DAMAGED] = "Some saved data couldn't be read, maybe because the reader turned off while saving. What's left of it is kept in the app's folder, in a file ending in .broken. Until the app is opened again, nothing is deleted automatically.",
     [S_TICK_HEADLINES_FIRST] = "Tick the headlines you want to download first.",
+    [S_MAX_ROW] = "Maximum articles",
+    [S_MAX_NONE] = "No limit",
+    [S_MAX_SHORT] = "Max %d",
+    [S_MAX_INPUT] = "Maximum articles (empty: no limit)",
+    [S_MAX_INVALID] = "Type a number from 1 to %d, or leave it empty for no limit.",
+    [S_MAX_OVER_Q] = "This source has %d articles over the new maximum. Delete the oldest now?\nStarred articles and articles you tagged yourself stay. With Later, they are deleted after the next download.",
+    [S_MAX_DELETE_NOW] = "Delete now",
 };
 
 static const char *const strings_ar[S_COUNT] = {
@@ -987,6 +994,13 @@ static const char *const strings_ar[S_COUNT] = {
     [S_TAG_NO_TAGS_PICK] = "لا توجد وسوم بعد. أنشئ وسمًا بزر «وسم جديد».",
     [S_DATA_DAMAGED] = "تعذّرت قراءة بعض البيانات المحفوظة، ربما لأن القارئ انطفأ أثناء الحفظ. ما تبقّى منها محفوظ في مجلد التطبيق، في ملف ينتهي بـ \xE2\x80\x8E" ".broken. لن يُحذف أي شيء تلقائيًا حتى يُفتح التطبيق من جديد.",
     [S_TICK_HEADLINES_FIRST] = "حدّد العناوين التي تريد تنزيلها أولاً.",
+    [S_MAX_ROW] = "أقصى عدد للمقالات",
+    [S_MAX_NONE] = "بلا حد",
+    [S_MAX_SHORT] = "الحد %d",
+    [S_MAX_INPUT] = "أقصى عدد للمقالات (فارغ: بلا حد)",
+    [S_MAX_INVALID] = "اكتب رقمًا من 1 إلى %d، أو اتركه فارغًا ليكون بلا حد.",
+    [S_MAX_OVER_Q] = "لهذا المصدر %d مقالات تزيد على الحد الجديد. هل تحذف الأقدم الآن؟\nتبقى المقالات المميزة بنجمة والتي وضعت عليها وسمًا بنفسك. مع «لاحقًا» تُحذف بعد التنزيل التالي.",
+    [S_MAX_DELETE_NOW] = "احذف الآن",
 };
 
 static const char *const months_en[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",

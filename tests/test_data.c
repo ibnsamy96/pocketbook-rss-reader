@@ -72,7 +72,8 @@ static void test_articles(const char *dir)
     CHECK(k >= 0 && store_article(k)->starred);
     CHECK(store_article(0)->pos == 30 && store_article(0)->progress == 40 && store_article(0)->last_read == 5555);
     /* Pruning to 2 per source keeps the starred one too, without counting it. */
-    store_prune(2);
+    store_set_source_max(0, 2);
+    store_prune();
     CHECK(store_article_count() == 3);
     CHECK(store_find_article(starred_id) >= 0);
     store_shutdown();
@@ -356,6 +357,86 @@ static void test_tags(const char *dir)
     store_shutdown();
 }
 
+/* The user's example: 5 starred, 3 hand-tagged and 2 other articles, a
+ * maximum of 10, then 10 newer ones: the 2 others go, 18 stay. Tags from the
+ * source don't protect; notes outlive their article. */
+static void test_max_articles(const char *dir)
+{
+    CHECK(store_init(dir) == 0);
+    const char *src = "https://m.example/rss";
+    CHECK(store_add_source("M", src, NULL) == SRC_ADDED);
+    int hand = 0, auto_tag = 0;
+    CHECK(tags_add("Keep", TAG_RED, &hand) == TAG_OK);
+    CHECK(tags_add("Feed", TAG_BLUE, &auto_tag) == TAG_OK);
+    store_set_source_tag(0, auto_tag);
+    char other_id[17] = "";
+    for (int i = 0; i < 10; i++) {
+        char seed[16];
+        snprintf(seed, sizeof(seed), "old%d", i);
+        article_t a = mk(seed, src, 1000 + i);
+        CHECK(store_add_article(&a, "text of the article") == 0);
+        int k = store_find_article(a.id);
+        CHECK(store_article_has_tag(k, auto_tag) && !store_article_hand_tagged(k));
+        if (i < 5)
+            store_set_starred(k, 1);
+        else if (i < 8)
+            store_article_set_tag(k, hand, 1);
+        else
+            memcpy(other_id, a.id, 17);
+    }
+    CHECK(notes_add(other_id, 0, 4, "text", "a note") >= 0);
+    store_set_source_max(0, 10);
+    CHECK(store_source_max(0) == 10);
+    CHECK(store_source_over_max(0, 10) == 0);
+    store_prune();
+    CHECK(store_article_count() == 10); /* 2 others, under the maximum */
+    for (int i = 0; i < 10; i++) {
+        char seed[16];
+        snprintf(seed, sizeof(seed), "new%d", i);
+        article_t a = mk(seed, src, 5000 + i);
+        CHECK(store_add_article(&a, "newer text") == 0);
+    }
+    CHECK(store_source_over_max(0, 10) == 2);
+    store_prune();
+    CHECK(store_article_count() == 18);
+    CHECK(store_find_article(other_id) < 0);
+    CHECK(notes_count() == 1 && notes_article_deleted(notes_get(0)));
+
+    /* Adding the source's tag by hand makes it a hand tag; saved and loaded. */
+    int k = store_find_article(mk("new0", src, 0).id);
+    store_article_set_tag(k, auto_tag, 1);
+    CHECK(store_article_hand_tagged(k));
+    store_set_source_max(0, 99999);
+    CHECK(store_source_max(0) == STORE_MAX_ARTICLES_LIMIT);
+    store_set_source_max(0, 10);
+    store_save_index();
+    store_save_sources();
+    tags_save();
+    store_shutdown();
+    CHECK(store_init(dir) == 0);
+    CHECK(store_source_max(0) == 10);
+    k = store_find_article(mk("new0", src, 0).id);
+    CHECK(k >= 0 && store_article_hand_tagged(k));
+    k = store_find_article(mk("new1", src, 0).id);
+    CHECK(k >= 0 && store_article_has_tag(k, auto_tag) && !store_article_hand_tagged(k));
+    store_shutdown();
+
+    /* Data saved before 1.6.0 has no auto_tags: the source's own tag counts
+     * as automatic, any other tag as added by hand. */
+    char p[600];
+    snprintf(p, sizeof(p), "%s/articles/index.json", dir);
+    char json[1200];
+    snprintf(json, sizeof(json),
+             "{\"articles\":[{\"id\":\"%s\",\"source_url\":\"%s\",\"title\":\"x\",\"tags\":[%d]},"
+             "{\"id\":\"%s\",\"source_url\":\"%s\",\"title\":\"y\",\"tags\":[%d,%d]}]}",
+             mk("m1", src, 0).id, src, auto_tag, mk("m2", src, 0).id, src, auto_tag, hand);
+    file_write(p, json, strlen(json));
+    CHECK(store_init(dir) == 0);
+    CHECK(!store_article_hand_tagged(store_find_article(mk("m1", src, 0).id)));
+    CHECK(store_article_hand_tagged(store_find_article(mk("m2", src, 0).id)));
+    store_shutdown();
+}
+
 int main(void)
 {
     setenv("TZ", "UTC", 1);
@@ -375,5 +456,6 @@ int main(void)
     RUN(test_notes);
     RUN(test_stats);
     RUN(test_tags);
+    RUN(test_max_articles);
     CHECK_DONE();
 }

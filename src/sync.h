@@ -107,8 +107,8 @@ void headlines_free(headlines_t *h);
 
 /* Step 1: reads every turned-on feed, one status line each (SS_HEADLINES,
  * SS_NO_NEW or SS_FAILED), and fills out with the headlines that are not
- * saved and were not deleted by the user, up to STORE_MAX_PER_SOURCE per
- * source, grouped by source (sources order), new ones first. Suggested
+ * saved and were not deleted by the user, from the newest 50 items of each
+ * feed (or the source's maximum, when lower), grouped by source (sources order), new ones first. Suggested
  * ones are picked when the suggest mode is SUGGEST_TICK. Returns 0, or -1
  * if no feed could be read. */
 int sync_check(sync_status_t *st, headlines_t *out, sync_result_t *res);

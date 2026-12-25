@@ -162,7 +162,12 @@ static void draw(void)
         k2 += snprintf(info + k2, sizeof(info) - k2, "%s", s->sync_url ? tr(S_IMPORTED_TAG) : tr(S_TYPE_MANUAL));
         snprintf(info + k2, sizeof(info) - k2, "  \xC2\xB7  ");
         k2 = (int)strlen(info);
-        snprintf(info + k2, sizeof(info) - k2, tr(S_SAVED_ARTICLES), na);
+        k2 += snprintf(info + k2, sizeof(info) - k2, tr(S_SAVED_ARTICLES), na);
+        if (s->max_articles && k2 < (int)sizeof(info)) {
+            k2 += snprintf(info + k2, sizeof(info) - k2, "  \xC2\xB7  ");
+            if (k2 < (int)sizeof(info))
+                snprintf(info + k2, sizeof(info) - k2, tr(S_MAX_SHORT), s->max_articles);
+        }
         text_draw_dir(info, FS.small, TFONT_REGULAR, mx(tx, tw), cy + px(4), tw, 1, align_start(), GFX_DARK,
                       i18n_rtl() ? TDIR_RTL : TDIR_LTR);
 
@@ -203,7 +208,7 @@ static void on_delete(int yes, void *ud)
     deleting = 0; /* back to the normal page */
     store_save_sources();
     store_save_settings(); /* remembers deleted imported sources */
-    store_prune(STORE_MAX_PER_SOURCE);
+    store_prune();
     store_save_index();
     list_reset();
 }

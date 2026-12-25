@@ -142,7 +142,11 @@ static void test_store(const char *dir)
     store_image_path(p, sizeof(p), store_article(0)->id, ".img");
     file_write(p, "x", 1);
 
-    store_prune(STORE_MAX_PER_SOURCE);
+    store_prune();
+    CHECK(store_article_count() == 57); /* no maximum: nothing deleted */
+    store_set_source_max(2, 50);           /* a.com */
+    CHECK(store_source_over_max(2, 50) == 5);
+    store_prune();
     CHECK(store_article_count() == 52);
     CHECK(store_find_article(mk("a0", "", 0).id) < 0);    /* oldest dropped */
     CHECK(store_find_article(mk("a54", "", 0).id) >= 0);
@@ -386,7 +390,7 @@ static void test_read_delete(const char *dir)
     CHECK(store_is_deleted(a2.id) && store_is_deleted(b1.id));
     /* Removing source B forgets its tombstones at the next prune. */
     store_remove_source(1, 0);
-    store_prune(STORE_MAX_PER_SOURCE);
+    store_prune();
     CHECK(store_is_deleted(a2.id) && !store_is_deleted(b1.id));
     store_shutdown();
 }
@@ -909,7 +913,7 @@ static void test_words_keep(const char *dir)
     CHECK(store_article_words(store_find_article(a1.id)) == 3);
     store_remove_source(0, 1); /* A, keep */
     store_remove_source(0, 0); /* B, delete */
-    store_prune(STORE_MAX_PER_SOURCE);
+    store_prune();
     store_save_sources();
     store_save_index();
     CHECK(store_source_count() == 0);
@@ -918,7 +922,7 @@ static void test_words_keep(const char *dir)
     CHECK(store_init(dir) == 0);
     int i = store_find_article(a1.id);
     CHECK(i >= 0 && store_article(i)->kept && store_article(i)->words == 3);
-    store_prune(STORE_MAX_PER_SOURCE);
+    store_prune();
     CHECK(store_find_article(a1.id) >= 0);
     char *b = store_load_body(a1.id);
     CHECK(b && strcmp(b, "one two three") == 0);
@@ -1102,7 +1106,7 @@ static void test_safe_files(const char *dir)
     snprintf(p, sizeof(p), "%s/sources.json.broken", dir);
     CHECK(file_exists(p));
     CHECK(store_add_defaults_if_new() == 0); /* not mistaken for a first start */
-    store_prune(50);
+    store_prune();
     snprintf(p, sizeof(p), "%s/articles/0123456789abcdef.rsa", dir);
     CHECK(file_exists(p)); /* the unknown article file is not deleted */
     store_shutdown();

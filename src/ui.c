@@ -1113,7 +1113,7 @@ void ui_sync_file(int i)
     if (n < 0) {
         snprintf(msg, sizeof(msg), "%s\n%s", tr(S_IMPORT_FAILED), sync_error_text(err));
     } else {
-        store_prune(STORE_MAX_PER_SOURCE); /* articles of removed sources */
+        store_prune(); /* articles of removed sources */
         store_save_index();
         list_reset();
         snprintf(msg, sizeof(msg), tr(S_SYNC_RESULT), n, added, removed);

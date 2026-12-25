@@ -19,7 +19,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define STORE_MAX_PER_SOURCE 50
+/* Highest maximum a source can have (articles kept). */
+#define STORE_MAX_ARTICLES_LIMIT 9999
 
 typedef struct {
     char *name;
@@ -27,6 +28,8 @@ typedef struct {
     char *sync_url; /* the sources file it came from, NULL if added by the user */
     int disabled;   /* not checked by Check feeds; its articles stay */
     int tag;        /* tag id given to its new articles, 0: none */
+    int max_articles; /* most articles kept (starred and hand-tagged ones not
+                       * counted), the oldest deleted first; 0: no limit */
 } source_t;
 
 /* A sources file the user syncs with (only when they tap its Sync). */
@@ -58,6 +61,7 @@ typedef struct {
     int64_t last_read; /* last time it was open, 0 never */
     int ntags;
     int tags[ARTICLE_TAGS_MAX]; /* tag ids (tags.h) */
+    unsigned auto_tags;         /* bit k: tags[k] came from its source, not added by hand */
 } article_t;
 
 typedef enum { SRC_ADDED = 0, SRC_DUPLICATE, SRC_INVALID } src_result;
@@ -240,7 +244,21 @@ int store_is_deleted(const char *id);
 char *store_load_body(const char *id); /* malloc'd or NULL */
 /* Keeps the newest max_per_source articles of each source, drops articles of
  * removed sources and deletes unreferenced body and image files. */
-void store_prune(int max_per_source);
+/* Deletes the articles of deleted sources (unless kept), and for each source
+ * with a maximum the oldest articles beyond it. Starred and hand-tagged
+ * articles are never deleted and don't count toward the maximum. Notes stay. */
+void store_prune(void);
+/* 1 if the article is starred, has a tag added by hand, or was kept from a
+ * deleted source: never deleted automatically. */
+int store_article_protected(int i);
+/* 1 if the article has a tag added by hand (not only its source's tag). */
+int store_article_hand_tagged(int i);
+/* Maximum articles of source i (0: no limit), and setting it (clamped to
+ * 0..STORE_MAX_ARTICLES_LIMIT; call store_save_sources after). */
+int store_source_max(int i);
+void store_set_source_max(int i, int max);
+/* How many of source i's articles store_prune would delete with max. */
+int store_source_over_max(int i, int max);
 /* 1 when a data file couldn't be read at start (kept as <file>.broken): the
  * app then deletes nothing automatically until the next start. */
 int store_data_damaged(void);

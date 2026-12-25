@@ -26,6 +26,15 @@ if grep FAIL "$tmp/log"; then
 fi
 grep -v '^#' "$root/screenshots/map.txt" | while read -r dst src; do
     [ -n "$dst" ] || continue
-    cp "$tmp/out/$src.png" "$root/screenshots/$dst.png"
+    if [ -f "$tmp/out/$src.png" ]; then # sheets without a language (tags.png)
+        cp "$tmp/out/$src.png" "$root/screenshots/$dst.png"
+        continue
+    fi
+    lang=${src%%_*}
+    name=${src#*_}
+    # ui_shots names its images <lang>_<number>_<name>.png
+    file=$(ls "$tmp/out/${lang}"_*_"${name}.png" 2>/dev/null | grep -E "/${lang}_[0-9]+_${name}\.png$" | head -1)
+    [ -n "$file" ] || { echo "no ui_shots image for $src" >&2; exit 1; }
+    cp "$file" "$root/screenshots/$dst.png"
 done
 echo "screenshots updated from $(grep -vc '^#' "$root/screenshots/map.txt") ui_shots images"

@@ -22,6 +22,7 @@
 /* Feed content shorter than this is treated as a teaser: fetch the page. */
 #define FULL_CONTENT_MIN_CHARS 600
 #define MAX_INLINE_IMAGES 12
+#define HEADLINES_PER_SOURCE 50 /* items offered per feed on the headlines page */
 
 static size_t utf8_chars(const char *s)
 {
@@ -477,9 +478,13 @@ static int check_source(const source_t *src, sync_status_t *st, int row, headlin
         out->ok_sources[out->nok++] = xstrdup(src->url);
     }
 
-    /* Newest items first, at most the per-source limit. New ones (not seen
-     * on a headlines page before) are listed first, each part in feed order. */
-    int order_n = f.nitems < STORE_MAX_PER_SOURCE ? f.nitems : STORE_MAX_PER_SOURCE;
+    /* The newest items (feeds list them first): at most HEADLINES_PER_SOURCE,
+     * or the source's maximum, so a download never goes over it. New ones
+     * (not seen on a headlines page before) are listed first, each part in
+     * feed order. */
+    int cap = src->max_articles > 0 && src->max_articles < HEADLINES_PER_SOURCE ? src->max_articles
+                                                                               : HEADLINES_PER_SOURCE;
+    int order_n = f.nitems < cap ? f.nitems : cap;
     int first = out->n, added = 0, fresh = 0;
     int64_t now = (int64_t)time(NULL);
     int tick = store_suggest_mode() == SUGGEST_TICK;
@@ -713,7 +718,7 @@ int sync_download(sync_status_t *st, const headlines_t *hl, sync_result_t *res)
     }
     free(urls);
     free(names);
-    store_prune(STORE_MAX_PER_SOURCE);
+    store_prune();
     store_save_index();
     stats_downloaded(res->new_articles, suggested, (time_t)now);
     stats_save();

@@ -908,6 +908,47 @@ static void run(lang_t lang)
     shot("add_filled");
     ui_go_back();
 
+    /* A maximum for a source with more articles: asked about the extra ones
+     * (Later keeps them until the next download), then no limit again. */
+    {
+        int si = -1, most = 0;
+        for (int i = 0; i < store_source_count(); i++) {
+            int n = store_source_articles(store_source(i)->url, NULL);
+            if (n > most) {
+                most = n;
+                si = i;
+            }
+        }
+        if (si >= 0 && most > 10) {
+            int before = store_article_count();
+            source_edit_open(si);
+            input_queue[0] = "10";
+            input_queue[1] = "12x";
+            input_queue[2] = "";
+            input_n = 3;
+            input_pos = 0;
+            screen_edit.action(ACT_EDIT_FIELD, 2);
+            shot("source_max_question");
+            if (!ui_dialog_active() || store_source_max(si) != 10)
+                fprintf(stderr, "max-check: FAIL no question, or the maximum was not set\n");
+            ui_key(UIK_BACK); /* Later */
+            if (store_article_count() != before)
+                fprintf(stderr, "max-check: FAIL Later deleted articles\n");
+            shot("source_max_details");
+            screen_edit.action(ACT_EDIT_FIELD, 2); /* "12x": refused */
+            shot("source_max_invalid");
+            if (store_source_max(si) != 10)
+                fprintf(stderr, "max-check: FAIL an invalid number changed the maximum\n");
+            ui_key(UIK_BACK);
+            screen_edit.action(ACT_EDIT_FIELD, 2); /* empty: no limit */
+            if (store_source_max(si) != 0)
+                fprintf(stderr, "max-check: FAIL empty did not mean no limit\n");
+            ui_go_back();
+        } else {
+            fprintf(stderr, "max-check: FAIL no source with more than 10 articles\n");
+        }
+    }
+
     /* Add sources: two sources files (one synced), then a local file. */
     ui_goto(SCR_ADD_SOURCES);
     shot("add_sources_empty");

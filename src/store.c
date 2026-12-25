@@ -353,6 +353,7 @@ void store_set_filter(int read, const char *const *urls, int n)
 }
 
 static int find_source(const char *url);
+static int set_tag(int i, int tag, int on, int automatic);
 
 int store_filter_prune(void)
 {
@@ -856,6 +857,7 @@ src_result store_add_source(const char *name, const char *url, const char *sync_
     s_sources[s_nsources].sync_url = sync_url ? xstrdup(sync_url) : NULL;
     s_sources[s_nsources].disabled = 0;
     s_sources[s_nsources].tag = 0;
+    s_sources[s_nsources].max_articles = 0;
     s_nsources++;
     return SRC_ADDED;
 }
@@ -1080,6 +1082,7 @@ static void load_sources(void)
             int tag = (int)jint(it, "tag");
             if (tag > 0 && tags_index(tag) >= 0)
                 s_sources[s_nsources - 1].tag = tag;
+            store_set_source_max(s_nsources - 1, (int)jint(it, "max"));
         }
     }
     cJSON_Delete(root);
@@ -1123,6 +1126,8 @@ int store_save_sources(void)
             cJSON_AddTrueToObject(o, "disabled");
         if (s_sources[i].tag)
             cJSON_AddNumberToObject(o, "tag", s_sources[i].tag);
+        if (s_sources[i].max_articles)
+            cJSON_AddNumberToObject(o, "max", s_sources[i].max_articles);
         cJSON_AddItemToArray(arr, o);
     }
     int rc = save_json("sources.json", root);
@@ -1337,8 +1342,11 @@ static int push_article(const article_t *a)
     d->progress = a->progress;
     d->last_read = a->last_read;
     for (int k = 0; k < a->ntags && d->ntags < ARTICLE_TAGS_MAX; k++)
-        if (a->tags[k] > 0)
+        if (a->tags[k] > 0) {
+            if (a->auto_tags & (1u << k))
+                d->auto_tags |= 1u << d->ntags;
             d->tags[d->ntags++] = a->tags[k];
+        }
     return 0;
 }
 
@@ -1353,7 +1361,7 @@ int store_add_article(const article_t *a, const char *body)
         /* New articles get their source's tag. */
         int si = find_source(a->source_url);
         if (si >= 0 && s_sources[si].tag && tags_index(s_sources[si].tag) >= 0)
-            store_article_set_tag(s_narticles - 1, s_sources[si].tag, 1);
+            set_tag(s_narticles - 1, s_sources[si].tag, 1, 1);
     }
     if (body) {
         char path[1024];
@@ -1555,6 +1563,19 @@ static void load_index(void)
             if (cJSON_IsNumber(tg) && a.ntags < ARTICLE_TAGS_MAX && tags_index((int)tg->valuedouble) >= 0)
                 a.tags[a.ntags++] = (int)tg->valuedouble;
         }
+        const cJSON *autos = cJSON_GetObjectItemCaseSensitive(it, "auto_tags");
+        int src_i = a.source_url ? find_source(a.source_url) : -1;
+        for (int k = 0; k < a.ntags; k++) {
+            int automatic = 0;
+            if (autos) {
+                cJSON_ArrayForEach(tg, autos) automatic |= cJSON_IsNumber(tg) && (int)tg->valuedouble == a.tags[k];
+            } else {
+                /* Saved before 1.6.0: the source's own tag came from the source. */
+                automatic = src_i >= 0 && s_sources[src_i].tag == a.tags[k];
+            }
+            if (automatic)
+                a.auto_tags |= 1u << k;
+        }
         if (!a.source_url)
             continue;
         push_article(&a);
@@ -1598,8 +1619,12 @@ int store_save_index(void)
             cJSON_AddNumberToObject(o, "last_read", (double)a->last_read);
         if (a->ntags) {
             cJSON *tg = cJSON_AddArrayToObject(o, "tags");
-            for (int k = 0; k < a->ntags; k++)
+            cJSON *au = cJSON_AddArrayToObject(o, "auto_tags"); /* written even if empty: 1.6.0 data */
+            for (int k = 0; k < a->ntags; k++) {
                 cJSON_AddItemToArray(tg, cJSON_CreateNumber(a->tags[k]));
+                if (a->auto_tags & (1u << k))
+                    cJSON_AddItemToArray(au, cJSON_CreateNumber(a->tags[k]));
+            }
         }
         cJSON_AddItemToArray(arr, o);
     }
@@ -1659,30 +1684,57 @@ static void delete_article_files(const char *id)
     closedir(d);
 }
 
-void store_prune(int max_per_source)
+int store_article_protected(int i)
+{
+    if (i < 0 || i >= s_narticles)
+        return 0;
+    const article_t *a = &s_articles[i];
+    return a->starred || store_article_hand_tagged(i) || (a->kept && find_source(a->source_url) < 0);
+}
+
+int store_source_max(int i) { return i >= 0 && i < s_nsources ? s_sources[i].max_articles : 0; }
+
+void store_set_source_max(int i, int max)
+{
+    if (i < 0 || i >= s_nsources)
+        return;
+    s_sources[i].max_articles = max < 0 ? 0 : max > STORE_MAX_ARTICLES_LIMIT ? STORE_MAX_ARTICLES_LIMIT : max;
+}
+
+int store_source_over_max(int i, int max)
+{
+    if (i < 0 || i >= s_nsources || max <= 0)
+        return 0;
+    int counted = 0, over = 0;
+    for (int k = 0; k < s_narticles; k++) /* newest first */
+        if (!strcmp(s_articles[k].source_url, s_sources[i].url) && !store_article_protected(k))
+            over += ++counted > max;
+    return over;
+}
+
+void store_prune(void)
 {
     if (s_data_damaged)
         return;
-    /* Articles are sorted newest first, so count per source while walking. */
+    /* Articles are sorted newest first, so count per source while walking:
+     * the oldest are the ones beyond the maximum. */
     int *counts = calloc((size_t)(s_nsources ? s_nsources : 1), sizeof(int));
     if (!counts)
         return;
     int j = 0;
     for (int i = 0; i < s_narticles; i++) {
         int src = find_source(s_articles[i].source_url);
-        /* From a deleted source (the user kept it), or starred: never pruned,
-         * and not counted. */
-        if ((s_articles[i].kept && src < 0) || s_articles[i].starred) {
+        int keep;
+        if (store_article_protected(i))
+            keep = 1; /* not counted */
+        else if (src < 0)
+            keep = 0; /* its source was deleted, and the article not kept */
+        else
+            keep = !s_sources[src].max_articles || counts[src]++ < s_sources[src].max_articles;
+        if (keep)
             s_articles[j++] = s_articles[i];
-            continue;
-        }
-        int keep = src >= 0 && counts[src] < max_per_source;
-        if (keep) {
-            counts[src]++;
-            s_articles[j++] = s_articles[i];
-        } else {
+        else
             free_article(&s_articles[i]);
-        }
     }
     s_narticles = j;
     free(counts);
@@ -1826,7 +1878,7 @@ int store_article_has_tag(int i, int tag)
     return 0;
 }
 
-int store_article_set_tag(int i, int tag, int on)
+static int set_tag(int i, int tag, int on, int automatic)
 {
     if (i < 0 || i >= s_narticles || tag <= 0)
         return 0;
@@ -1834,16 +1886,36 @@ int store_article_set_tag(int i, int tag, int on)
     for (int k = 0; k < a->ntags; k++) {
         if (a->tags[k] != tag)
             continue;
-        if (on)
+        if (on) {
+            if (!automatic)
+                a->auto_tags &= ~(1u << k); /* now added by hand too */
             return 0;
+        }
         memmove(&a->tags[k], &a->tags[k + 1], sizeof(int) * (size_t)(a->ntags - k - 1));
+        unsigned low = a->auto_tags & ((1u << k) - 1), high = (a->auto_tags >> (k + 1)) << k;
+        a->auto_tags = low | high;
         a->ntags--;
         return 1;
     }
     if (!on || a->ntags >= ARTICLE_TAGS_MAX)
         return 0;
+    if (automatic)
+        a->auto_tags |= 1u << a->ntags;
     a->tags[a->ntags++] = tag;
     return 1;
+}
+
+int store_article_set_tag(int i, int tag, int on) { return set_tag(i, tag, on, 0); }
+
+int store_article_hand_tagged(int i)
+{
+    if (i < 0 || i >= s_narticles)
+        return 0;
+    const article_t *a = &s_articles[i];
+    for (int k = 0; k < a->ntags; k++)
+        if (!(a->auto_tags & (1u << k)))
+            return 1;
+    return 0;
 }
 
 int store_tag_article_count(int tag)
@@ -1873,7 +1945,7 @@ int store_tag_source_articles(const char *url, int tag)
     int n = 0;
     for (int i = 0; url && i < s_narticles; i++)
         if (!strcmp(s_articles[i].source_url, url))
-            n += store_article_set_tag(i, tag, 1);
+            n += set_tag(i, tag, 1, 1);
     return n;
 }
 

@@ -491,6 +491,13 @@ typedef enum {
     S_TAG_NO_TAGS_PICK,
     S_DATA_DAMAGED,
     S_TICK_HEADLINES_FIRST,
+    S_MAX_ROW,
+    S_MAX_NONE,
+    S_MAX_SHORT,
+    S_MAX_INPUT,
+    S_MAX_INVALID,
+    S_MAX_OVER_Q,
+    S_MAX_DELETE_NOW,
     S_COUNT
 } str_id;
 
