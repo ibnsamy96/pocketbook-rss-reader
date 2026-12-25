@@ -3,6 +3,7 @@
  * Needs DejaVu Sans (fonts-dejavu-core). */
 #include "check.h"
 #include "gfx.h"
+#include "i18n.h"
 #include "text.h"
 
 #include <stdio.h>
@@ -121,8 +122,55 @@ static void test_spacing(void)
     text_layout_free(al);
 }
 
+/* The printf conversions of s ("%d", "%s"...), in order, into out. */
+static void conversions(const char *s, char *out, size_t n)
+{
+    size_t k = 0;
+    for (; *s && k + 1 < n; s++) {
+        if (*s != '%')
+            continue;
+        s++;
+        if (*s == '%')
+            continue;
+        while (*s && strchr("0123456789.-+ l", *s))
+            s++;
+        if (!*s)
+            break;
+        out[k++] = *s;
+    }
+    out[k] = 0;
+}
+
+/* Every string has English and Arabic (except a few meant to stay as they
+ * are), and both have the same printf conversions, so snprintf can't read a
+ * missing or wrong argument. */
+static void test_i18n(void)
+{
+    static const str_id same[] = {S_LANG_NAME_EN, S_LANG_NAME_AR, S_PAGE_OF, S_NO_ARABIC_FONT, S_NX_PDF, S_NX_MD};
+    for (int i = 0; i < S_COUNT; i++) {
+        i18n_set_lang(LANG_EN);
+        const char *en = tr((str_id)i);
+        i18n_set_lang(LANG_AR);
+        const char *ar = tr((str_id)i);
+        int allowed = 0;
+        for (size_t k = 0; k < sizeof(same) / sizeof(same[0]); k++)
+            allowed |= same[k] == i;
+        if (!*en || (ar == en && !allowed))
+            fprintf(stderr, "string %d: missing %s\n", i, *en ? "Arabic" : "English");
+        CHECK(*en && (ar != en || allowed));
+        char ce[32], ca[32];
+        conversions(en, ce, sizeof(ce));
+        conversions(ar, ca, sizeof(ca));
+        if (strcmp(ce, ca))
+            fprintf(stderr, "string %d: conversions differ: %s\n", i, en);
+        CHECK(strcmp(ce, ca) == 0);
+    }
+    i18n_set_lang(LANG_EN);
+}
+
 int main(void)
 {
+    test_i18n();
     if (gfx_init(200, 200) || text_init() || text_set_fallback(FONT, FONTB)) {
         fprintf(stderr, "no DejaVu Sans: skipped\n");
         return 77;

@@ -8,6 +8,7 @@
 #include "icons.h"
 #include "img.h"
 #include "util.h"
+#include "version.h"
 #include "net.h"
 #include "platform.h"
 #include "prefs.h"
@@ -761,9 +762,16 @@ static void run(lang_t lang)
     exit_requested = 0;
     ui_go_back();
     /* Update dialogs, from staged results (no network here). */
-    settings_update_checked(UPD_OK, "1.1.0",
-                            lang == LANG_AR ? "• تصدير المقال إلى PDF\n• تحديث التطبيق من الإعدادات"
-                                            : "• Export an article as PDF\n• Update the app from Settings");
+    /* A version just above this one, so the dialog reads like a real offer. */
+    char next[32];
+    {
+        int ma = 0, mi = 0;
+        sscanf(APP_VERSION, "%d.%d", &ma, &mi);
+        snprintf(next, sizeof(next), "%d.%d.0", ma, mi + 1);
+    }
+    settings_update_checked(UPD_OK, next,
+                            lang == LANG_AR ? "• قوائم أسرع\n• إصلاحات وتحسينات صغيرة"
+                                            : "• Faster lists\n• Fixes and small improvements");
     shot("update_available");
     ui_key(UIK_BACK);
     settings_update_checked(UPD_LATEST, NULL, NULL);
@@ -776,7 +784,7 @@ static void run(lang_t lang)
     shot("update_downloading");
     settings_update_progress(UPD_PHASE_INSTALL, 2, 4, 2, 3, NULL);
     shot("update_installing");
-    settings_update_installed(UPD_OK, "1.1.0");
+    settings_update_installed(UPD_OK, next);
     shot("update_done");
     ui_key(UIK_BACK); /* closes the app in the real one */
     exit_requested = 0;
@@ -805,7 +813,7 @@ static void run(lang_t lang)
 
     /* Fonts: the list, an English-only font chosen (Arabic falls back), the
      * list and an article in it, the help page, then the default again. */
-    ui_goto(SCR_FONTS);
+    fonts_open(0);
     shot("fonts");
     int serif = -1;
     for (int i = 0; i < fonts_count(); i++)
@@ -813,6 +821,8 @@ static void run(lang_t lang)
             serif = i;
     if (serif >= 0) {
         screen_fonts.action(ACT_PICK_FONT, serif);
+        if (!store_font_regular() || !strstr(store_font_regular(), "Serif"))
+            fprintf(stderr, "fonts-check: FAIL the reading font is not DejaVu Serif\n");
         shot("fonts_serif");
         ui_go_back();
         ui_open_article(ar);
@@ -825,12 +835,12 @@ static void run(lang_t lang)
         shot("list_serif");
         ui_goto(SCR_SETTINGS);
         shot("settings_serif");
-        ui_goto(SCR_FONTS);
+        fonts_open(0);
         screen_fonts.action(ACT_PICK_FONT, 0);
         ui_go_back();
         ui_go_back();
     }
-    ui_goto(SCR_FONTS);
+    fonts_open(0);
     screen_fonts.action(ACT_FONT_HELP, 0);
     shot("font_help");
     ui_go_back();
@@ -923,9 +933,27 @@ static void run(lang_t lang)
     screen_add_sources.action(ACT_REMOVE_FILE, 0);
     shot("remove_link");
     ui_key(UIK_BACK);
+    {
+        /* A sources file in the reader's main folder: the newest file, so first. */
+        char sp[1100];
+        snprintf(sp, sizeof(sp), "%s/my-sources.json", storage_root);
+        char j[600]; /* each language run adds its own */
+        const char *lc = lang == LANG_AR ? "ar" : "en";
+        snprintf(j, sizeof(j),
+                 "{\"sources\":[{\"name\":\"Ars Technica\",\"url\":\"https://example.com/ars-%s.xml\"},"
+                 "{\"name\":\"NPR News\",\"url\":\"https://example.com/npr-%s.xml\"},"
+                 "{\"name\":\"BBC News\",\"url\":\"https://feeds.bbci.co.uk/news/rss.xml\"}]}",
+                 lc, lc);
+        file_write(sp, j, strlen(j));
+    }
     screen_add_sources.action(ACT_CHOOSE_FILE, 0);
     shot("files");
-    screen_files.action(ACT_PICK_FILE, 0);
+    {
+        int before = store_source_count();
+        screen_files.action(ACT_PICK_FILE, 0);
+        if (store_source_count() <= before)
+            fprintf(stderr, "files-check: FAIL picking the sources file added nothing\n");
+    }
     shot("file_imported");
     ui_key(UIK_BACK);
 
