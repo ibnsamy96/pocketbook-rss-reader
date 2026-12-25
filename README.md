@@ -16,9 +16,9 @@ open any article on your phone.
 | --- | --- | --- | --- |
 | <img src="screenshots/list-tags-en.png" width="200"> | <img src="screenshots/tag-pick-many-ar.png" width="200"> | <img src="screenshots/source-tag-en.png" width="200"> | <img src="screenshots/filters-tags-ar.png" width="200"> |
 
-| A tag's articles | Tag colors on a gray screen | The same on a color screen |  |
+| A tag's articles | Tag colors on a gray screen | The same on a color screen | ملاحظة مقال محذوف |
 | --- | --- | --- | --- |
-| <img src="screenshots/tag-articles-en.png" width="200"> | <img src="screenshots/tag-colors-gray.png" width="200"> | <img src="screenshots/tag-colors-color.png" width="200"> |  |
+| <img src="screenshots/tag-articles-en.png" width="200"> | <img src="screenshots/tag-colors-gray.png" width="200"> | <img src="screenshots/tag-colors-color.png" width="200"> | <img src="screenshots/note-deleted-ar.png" width="200"> |
 
 | Select text | تحديد النص | Highlights | بطاقة التظليل |
 | --- | --- | --- | --- |
@@ -92,9 +92,9 @@ open any article on your phone.
 | --- | --- | --- | --- |
 | <img src="screenshots/manage-en.png" width="200"> | <img src="screenshots/manage-ar.png" width="200"> | <img src="screenshots/delete-mode-en.png" width="200"> | <img src="screenshots/delete-mode-ar.png" width="200"> |
 
-| Keep the articles? | Source details | | |
+| Keep the articles? | Source details | Over the maximum | |
 | --- | --- | --- | --- |
-| <img src="screenshots/delete-ar.png" width="200"> | <img src="screenshots/source-details-ar.png" width="200"> | | |
+| <img src="screenshots/delete-ar.png" width="200"> | <img src="screenshots/source-details-ar.png" width="200"> | <img src="screenshots/source-max-en.png" width="200"> | |
 
 | Add source | Add sources | إضافة مصادر | Added from a file |
 | --- | --- | --- | --- |
@@ -196,7 +196,7 @@ filters on, only the articles that pass them).
 
 - **Mark read** / **Mark unread** change the ticked articles at once.
 - **Star** / **Unstar** do the same for stars. Starred articles are never deleted
-  automatically.
+  automatically, and don't count toward a source's maximum (see Manage sources).
 - **Tag** opens the tag list for the ticked articles. A tag all of them have is
   ticked, one only some have shows a dash. Tap a tag to add it to all of them; tap a
   ticked tag to take it off all of them.
@@ -228,6 +228,10 @@ tags and give each one a color.
   article from that source gets the tag when it is downloaded. If the source already
   has articles, the app asks whether to tag them too: **Only new ones** or **Tag them
   too**. Choose **No tag** to stop. Manage sources shows each source's tag.
+- **Tags you add yourself keep an article**: an article with a tag you put on it (on
+  the article, or with Select → Tag) is never deleted automatically and doesn't count
+  toward its source's maximum. A tag it got from its source doesn't keep it, unless
+  you add that tag again yourself.
 - **Show only some tags**: the Tags group in Filters (see above).
 
 ### Check feeds
@@ -343,6 +347,15 @@ Tap a highlight to open it: the article, the quote, your note, and when it was m
 edited. **Open in article** goes to its page; **Edit note** / **Add note**, **Share as
 QR** and **Delete** (asks first) do what they say.
 
+When its article was deleted, the card has two more buttons:
+
+- **Download again** connects and downloads the article again (from its feed when the
+  item is still there, else from its page). It goes back to its source, or is kept on
+  its own if the source was deleted, and opens at the highlight. Its highlights are
+  moved to the new text; if the text changed and some aren't found, the app says how
+  many, and they stay in Notes.
+- **Link as QR** shows the article's link as a QR code, to open it on a phone.
+
 **Notes** on the home bar lists all of them:
 
 - **By article** (grouped, the article you read last first, in text order inside) or
@@ -357,8 +370,8 @@ QR** and **Delete** (asks first) do what they say.
   link. A PDF uses the template, colors and font of the article export. The file goes to
   the same `Articles` folder, named `Notes_<date>.<ext>`.
 
-Notes are kept when you delete their article. They then show the article's title marked
-"Deleted article", and keep their text.
+Notes are kept when you delete their article, and when a source's maximum removes it.
+They then show the article's title marked "Deleted article", and keep their text.
 
 ### Statistics
 
@@ -412,8 +425,18 @@ Open it from **Settings → Manage sources**.
   "Off".
 - **Tap a source** to see its details: the full link, whether you added it yourself
   or it came from a sources file, how many articles are saved, and the date of the
-  latest one. There you can change its name or link, give it a tag (see Tags), or
-  delete it.
+  latest one. There you can change its name or link, give it a tag (see Tags), set its
+  maximum, or delete it.
+- **Maximum articles** (on the details page, and when adding a source): the most
+  articles the source keeps. **No limit** is the default. Type a number from 1 to 9999,
+  or leave it empty for no limit. After each download the oldest articles beyond it
+  are deleted. Starred articles and articles with a tag you added yourself are never
+  deleted and don't count. For example, a source has 5 starred articles, 3 you tagged
+  and 2 others, with a maximum of 10. The next download of 10 new articles deletes
+  the 2 older others, and 18 remain (5 + 3 + 10). Check feeds offers at most that many
+  headlines from the source. Lowering the maximum below what the source has asks
+  whether to delete the extra ones now (**Delete now**) or after the next download
+  (**Later**). Manage sources shows "Max N" on sources that have one.
 - **Add** opens the **Add sources** page, which has the three ways to add sources:
   - **Add source**: type a name and a feed link (RSS or Atom). If you leave the name
     empty, the site's address is used.
@@ -569,13 +592,21 @@ The list is updated each time you open it, so there's no need to reinstall anyth
 ## Your data
 
 Everything is stored in `applications/rssreader/` on the reader, out of the reader's
-Library unless you turn on Settings → Device Library. At most **50
-articles per source** are kept. Older ones and their pictures are deleted
-automatically. Starred articles, and articles you kept when deleting their source, are
-never deleted automatically. Highlights and notes are in `notes.json` and reading
-statistics in `reading.json`, in the same folder; deleting articles doesn't touch them.
-Your tags are in `tags.json`; which articles and sources have them is saved with the
-articles and sources.
+Library unless you turn on Settings → Device Library. Articles are **not deleted
+automatically** unless you give a source a maximum (see Manage sources); then its
+oldest articles beyond it, and their pictures, are deleted after each download.
+Starred articles, articles with a tag you added yourself, and articles you kept when
+deleting their source are never deleted automatically. Highlights and notes are in
+`notes.json` and reading statistics in `reading.json`, in the same folder; deleting
+articles doesn't touch them. Your tags are in `tags.json`; which articles and sources
+have them is saved with the articles and sources.
+
+Each save is written to a new file first and then put in place, and the previous
+version is kept as `<name>.bak` (for example `sources.json.bak`), so a reader that
+turns off in the middle of a save keeps your data. If a file still can't be read at
+start, the app uses the `.bak` copy. If neither can be read, it renames the file to
+`<name>.broken`, says so, and deletes nothing until the next start, so you can copy
+the files to a computer first.
 
 ## Troubleshooting
 

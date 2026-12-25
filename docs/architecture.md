@@ -25,16 +25,18 @@ and PC tools that render the same screens to PNG.
 | `src/icons.c` | icons drawn with gfx shapes (status icons, search, share, tag) |
 | `src/feed.c` | RSS 2.0 / RDF / Atom parser (expat), dates, images (media:*, enclosure) |
 | `src/html.c` | HTML to text, main-article extraction, og:image discovery, picture markers and their URLs |
-| `src/charset.c` | windows-1256, ISO-8859-6, windows-1252 to UTF-8 |
+| `src/charset.c`, `charset_tables.c` | windows-1256, ISO-8859-6, windows-1252 to UTF-8 (the code-page tables are in `charset_tables.c`) |
+| `src/util.c` | strings, URLs, hashing, dates; file helpers: `file_write` (temp file and rename, for bodies and pictures) and `file_write_safe` (also fsync and a `.bak` of the previous version, for the JSON data files) |
+| `src/datafiles.h` | the one list of the user's data files and folders, used by the updater's cleanup (never removes them) and the file picker (never lists them) |
 | `src/net.c` | libcurl downloads (one reused handle, retry on timeout), failure reasons, abort flag, Wi-Fi connect |
 | `src/img.c` | picture decoding (stb_image), list thumbnails, article picture and pictures in the text |
-| `src/store.c` | settings (with suggested words), sources (with the on/off flag), seen headlines, sources files, article index and read marks, deleted-article tombstones, 50-per-source limit, export/merge |
-| `src/sync.c` | Check feeds: step 1 `sync_check` (feeds → headlines), step 2 `sync_download` (full text, pictures of the picked ones); sources-file sync (http or file, on demand); status table shared with the overlay |
+| `src/store.c` | settings (with suggested words), sources (with the on/off flag), seen headlines, sources files, article index and read marks, deleted-article tombstones, per-source maximum (`store_prune`), hand and automatic tags, `.bak` fallback and the damaged-data guard, export/merge |
+| `src/sync.c` | Check feeds: step 1 `sync_check` (feeds → headlines), step 2 `sync_download` (full text, pictures of the picked ones); `sync_download_one` (one deleted article again, from a note); sources-file sync (http or file, on demand); status table shared with the overlay |
 | `src/i18n.c` | English and Arabic string tables |
 | `src/ui.c` | screen stack, Menu key (home), hit testing, dialogs, progress, header with icon buttons, shared article row, RTL mirroring helpers |
 | `src/ui_list.c`, `ui_article.c` | news list with select mode; paginated article with pictures, read and star toggles, zen, the saved position, highlights, hold-and-drag selection and its bar |
-| `src/ui_qr.c` | a text as a QR code (selection or note), cut to what one code holds |
-| `src/ui_note.c` | one highlight: quote, note, times, Open in article, Edit, QR, Delete |
+| `src/ui_qr.c` | a text as a QR code (selection or note), cut to what one code holds; `qr_show_link` for a link |
+| `src/ui_note.c` | one highlight: quote, note, times, Open in article, Edit, QR, Delete; for a deleted article Download again and Link as QR |
 | `src/ui_notes.c` | Notes: by article or all, search, filter panel, select, delete |
 | `src/ui_notes_export.c` | notes export screen: file type, grouping, order, what to include, PDF look |
 | `src/ui_stats.c` | Statistics page: Overview, Time, Sources and Habits tabs with bar charts |
@@ -64,13 +66,13 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 | Path | Contents |
 | --- | --- |
 | `settings.json` | language, `library_visible` (0/1), `last_version`, font (`{"family","regular","bold"}` file paths, absent = Automatic), `sync_files` (`[{"url","last_sync","count"}]`), `pdf` (`{"template","theme","font"}`, font absent = the app's font), deleted synced sources ("ignored"), `filter` (`{"read":0 all/1 unread/2 read,"star","sources":[urls],"tags":[tag ids],"untagged":true}`, absent = no filters; an article passes the tag part if it has any of the tags, or no tag with `untagged`), `keywords` (`[words]`, at most 50), `suggest` (`"highlight"` or `"tick"`), `excluded` (`[words]`), `theme` (`{"mode":"device|light|dark|custom","bg","fg","invert_pictures"}`), `reading` (sizes, spacing, margin, align; the mode is worked out from the values), `zen`, `tips` (bits of one-time tips shown), `notes_view` (`"article"`/`"all"`), `notes_export` (`{"format","group","newest","include"}`) |
-| `notes.json` | `{"notes":[{"id","article_id","article_title","source_name","link","quote","note","start","end","created","edited"}]}`; `start`/`end` are character offsets in the article text (all text blocks in order). The title and quote are copies, so a note outlives its article |
+| `notes.json` | `{"notes":[{"id","article_id","article_title","source_name","link","quote","note","start","end","created","edited"}]}`; `start`/`end` are character offsets in the article text (all text blocks in order). The title and quote are copies, so a note outlives its article. After a Download again, `notes_reanchor` moves each highlight whose quote is no longer at `start`/`end` to where the quote is found |
 | `tags.json` | `{"next":7,"tags":[{"id":3,"name":"Sport","color":"green"}]}`, at most 50; names are unique after `search_normalize`; `next` keeps ids from being reused. Colors: red, orange, yellow, green, teal, blue, purple, pink, brown, gray |
 | `reading.json` | reading statistics: per day (seconds, pages, opened, finished, words), per article, per hour and weekday. One page view counts at most 5 minutes |
-| `sources.json` | `{"sources":[{"name","url","sync","disabled","tag"}]}`, `sync` = the sources file a source came from, `"disabled":true` = turned off (not checked, articles kept), `tag` = the tag id its new articles get (`store_add_article` adds it). Exported sources files don't carry tags |
+| `sources.json` | `{"sources":[{"name","url","sync","disabled","tag","max"}]}`, `sync` = the sources file a source came from, `"disabled":true` = turned off (not checked, articles kept), `tag` = the tag id its new articles get (`store_add_article` adds it), `max` = most articles kept (absent = no limit, at most 9999). Exported sources files don't carry tags |
 | `seen.json` | headlines already shown on the headlines page `{"seen":[{"id","src"}]}`; the others are marked New. Ids a feed no longer has are dropped when that feed was read without error |
 | `deleted.json` | tombstones of deleted articles `[{"id","source_url","time"}]`, kept 90 days or until the source is removed |
-| `articles/index.json` | article metadata (with `"read":true`; `"kept":true` for articles kept when their source was deleted, never pruned; `"words"`, counted when saved or the first time shown; `"starred"`, never pruned; `"pos"`, the character offset of the page left, and `"progress"`, 0–100; `"tags"`, up to 8 tag ids), newest first. Ids of tags that no longer exist are dropped when loading |
+| `articles/index.json` | article metadata (with `"read":true`; `"kept":true` for articles kept when their source was deleted, never pruned; `"words"`, counted when saved or the first time shown; `"starred"`, never pruned; `"pos"`, the character offset of the page left, and `"progress"`, 0–100; `"tags"`, up to 8 tag ids; `"auto_tags"`, those of them that came from the source (`store_add_article`, "Tag them too"), which don't protect the article; adding one by hand drops it from the list. Data from before 1.6.0 has no `auto_tags`: the source's own tag counts as automatic), newest first. Ids of tags that no longer exist are dropped when loading |
 | `articles/<id>.rsa` | article text, paragraphs separated by `\n`; a paragraph `\x1E<k>` stands for picture k |
 | `images/<id>.thumb` | 168×168 grayscale list thumbnail (raw, "PBT1" header) |
 | `images/<id>.rsp` | grayscale article picture (JPEG), at most 960×640 |
@@ -87,8 +89,19 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
   scan requested, rc N"); the notes still tell how to rescan by hand if it does nothing.
 - Article ids are the first 16 hex characters of FNV-1a 64 over
   `source_url|guid` (or the link, or the title).
-- After every download, `store_prune` keeps the newest 50 articles per source and deletes
-  orphaned files.
+- After every download, `store_prune` deletes the articles of deleted sources (unless
+  kept) and, for each source with a maximum (`max_articles`, 0 = no limit, the default),
+  its oldest articles beyond it. Protected articles (`store_article_protected`: starred,
+  with a hand-added tag, or kept) are never deleted and not counted. Then it deletes
+  orphaned files. `sync_check` offers at most `min(50, max)` headlines per feed.
+- JSON data files are saved with `file_write_safe`: temp file, fsync, the old file
+  renamed to `<name>.bak`, the temp file renamed into place, fsync of the folder.
+  `load_json` falls back to the `.bak`. When a file exists but neither copy parses, it
+  is renamed `<name>.broken`, `store_data_damaged()` turns on, and pruning, orphan
+  cleanup and the first-start defaults are skipped for that session; the guide shows a
+  message instead of the tour.
+- The app saves the reading position and statistics on `EVT_BACKGROUND` too
+  (`ui_app_background`), since the reader may be turned off while it is in the background.
 - If `sources.json` doesn't exist, the defaults (Al Jazeera, BBC News) are written. If
   the user deletes them, they are not re-added.
 

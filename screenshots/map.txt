@@ -102,3 +102,5 @@ filters-tags-ar ar_filters_tags
 tag-articles-en en_tag_articles
 tag-colors-gray tags
 tag-colors-color tags_color
+source-max-en en_source_max_question
+note-deleted-ar ar_note_deleted

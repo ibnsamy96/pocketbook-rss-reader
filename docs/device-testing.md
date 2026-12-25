@@ -45,8 +45,8 @@
 16. **Share**: open an article, tap Share, and scan the QR code with a phone camera.
 17. **Export PDF**: from Share, try each template and color and a different font; the
     preview follows. Export, tap **Open** in the "Saved" message, and check Arabic is
-    joined and right to left and the pictures are there. After a restart, the file
-    should also be in the Library (`Articles` folder).
+    joined and right to left and the pictures are there. Within a few seconds the file
+    should also be in the Library (`Articles` folder), without a restart (item 43).
     Copy the file to a computer and check the text can be selected and searched.
 18. **Updates** (needs a newer release, and the repository public): Settings shows the
     version. **Check for updates** shows what's new; **Later** closes it. **Update**
@@ -56,10 +56,10 @@
     new version, and your sources, articles and settings are still there. With Wi-Fi
     off, or while the repository is private, the check says it can't reach the update
     server, and nothing changes.
-19. **Library**: after downloading articles and a restart of the reader, the downloaded articles
-    and their pictures are not in the Library. Turn on **Show downloaded articles in the
-    Library**, restart the reader: they appear. Turn it off again: they disappear after
-    the next restart. Articles still open with their pictures in the app either way.
+19. **Library**: after downloading articles, the downloaded articles and their pictures
+    are not in the Library. Turn on **Show downloaded articles in the Library**: they
+    appear after a few seconds (the app asks the reader to scan the Library, item 43).
+    Turn it off again: they disappear. Articles still open with their pictures in the app either way.
 20. **Guide**: on a fresh install (no `applications/rssreader/settings.json`, no
     articles) the guide opens by itself: the buttons, then a card. After the first download,
     Settings → **How to use** shows 4 steps whose boxes point at the real buttons; tap
@@ -133,7 +133,29 @@
     open the Library: within a few seconds the PDF is in `Articles`. Then in the app turn
     **Show downloaded articles in the Library** on: the articles appear in the Library
     without a restart; turn it off: they go away. `run.log` shows "library scan
-    requested, rc 0" (a negative rc means the request couldn't be sent).
+    requested, rc 0" (a negative rc means the request couldn't be sent). Notes export
+    asks for the same scan.
+44. **Saved in the background**: read an article to page 4, press Home (the app goes to
+    the background), then hold the power button and restart the reader. Open the app and
+    the article: page 4, and Statistics counts the reading time.
+45. **Maximum articles**: give a source with many articles a maximum of 5 (Manage
+    sources → the source → Maximum articles). The question says how many are over;
+    **Later**, then Check feeds: the headlines page offers at most 5 from it, and after
+    the download only the 5 newest stay, plus starred ones and ones with a tag you
+    added. **Delete now** deletes them at once. Their notes stay in Notes. Manage
+    sources shows "Max 5". Leave it empty: "No limit".
+46. **Tags you add keep articles**: give the source a tag (Only new ones), Check feeds;
+    on one of its new articles add another tag with **+ Tag**. With a maximum that
+    leaves out older articles, the hand-tagged one stays, the one with only the
+    source's tag doesn't.
+47. **Download again**: delete an article that has a highlight. In Notes, open the
+    highlight: **Download again** and **Link as QR** are there. Link as QR: scan the
+    link with a phone. Download again (Wi-Fi on): the article opens at the highlight,
+    with the band in place. With Wi-Fi off: "No internet connection".
+48. **Damaged data**: copy `sources.json` to a computer, then write a few random
+    characters over the reader's `sources.json` and delete `sources.json.bak`. Open the
+    app: a message says the data couldn't be read and was renamed `.broken`; nothing
+    is deleted. Put the copy back to recover.
 
 ## Debugging
 

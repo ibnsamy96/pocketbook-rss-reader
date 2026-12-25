@@ -54,7 +54,7 @@ You need the -dev packages of freetype, harfbuzz, fribidi, libpng, expat and lib
 
 ```sh
 cmake -S . -B build-host && cmake --build build-host -j
-(cd build-host && ctest)                 # store, feed, parser, text tests; sync (two-step check against tests/data served by a local python3 http.server)
+(cd build-host && ctest)                 # store, feed (parser), text (with the EN/AR strings check), data (stars, notes, tags, maximum), sync (two-step check and downloading again, against tests/data served by a local python3 http.server)
 ```
 
 Tools:
@@ -77,7 +77,8 @@ Run the tests under AddressSanitizer and UBSan:
 cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug \
   -DCMAKE_C_FLAGS="-fsanitize=address,undefined" -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined" \
   -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
-cmake --build build-asan -j && build-asan/test_store && build-asan/test_feed && sh tests/run_sync_test.sh build-asan/test_sync tests/data
+cmake --build build-asan -j && build-asan/test_store && build-asan/test_feed && build-asan/test_text && \
+  build-asan/test_data && sh tests/run_sync_test.sh build-asan/test_sync tests/data
 ```
 
 Checking and downloading run in a thread on the device. To check the cancel path for races, build
@@ -92,7 +93,17 @@ with a sources file that lists them.
 `screenshots/` is produced by `ui_shots`, using data from a `refresh_cli` run, with
 `packaging/sources-sample.json` copied into the data dir. Use a data dir without
 sources-file links, so the Add sources screenshot shows only the two example links
-the tool adds.
+the tool adds. To make one:
+
+```sh
+mkdir -p /tmp/shots-data && cp packaging/sources-sample.json /tmp/shots-data/
+build-host/refresh_cli /tmp/shots-data   # downloads the default feeds' articles
+```
+
+Then `scripts/update-screenshots.sh /tmp/shots-data` runs `ui_shots` on a copy of it and
+copies the images the README uses into `screenshots/`. `screenshots/map.txt` says which
+`ui_shots` image each README file comes from (by name, without its number, so new
+scenes don't break it). Look at the changed images before committing.
 
 ## Checking PDFs
 
