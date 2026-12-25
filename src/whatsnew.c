@@ -9,6 +9,23 @@
  * short lines written for the reader's owner). scripts/release.sh checks
  * that the version being released is here. */
 const whatsnew_t whatsnew_table[] = {
+    {"1.6.0",
+     "• Articles are no longer deleted automatically after 50 per source. Each source can have a "
+     "maximum instead (Manage sources → the source); starred articles and articles you tagged "
+     "yourself don't count and are never deleted.\n"
+     "• A note whose article was deleted can download it again, or show its link as a QR code.\n"
+     "• Your data is saved more safely, with a backup copy of each file, and the reading position "
+     "is saved when the app goes to the background.\n"
+     "• Fixes: notes export updates the Library, select mode keeps your place, some words joined "
+     "in page text, pages in your app's language first. The guide shows the newer buttons.",
+     "• لم تعد المقالات تُحذف تلقائيًا بعد 50 مقالًا لكل مصدر. يمكن بدلًا من ذلك تحديد حد أقصى لكل "
+     "مصدر (إدارة المصادر ← المصدر)؛ المقالات المميزة بنجمة والتي وضعت عليها وسمًا بنفسك لا تُحتسب "
+     "ولا تُحذف أبدًا.\n"
+     "• يمكن من ملاحظة حُذف مقالها تنزيل المقال مجددًا، أو عرض رابطه كرمز QR.\n"
+     "• تُحفظ بياناتك بأمان أكبر مع نسخة احتياطية من كل ملف، ويُحفظ موضع القراءة عند انتقال "
+     "التطبيق إلى الخلفية.\n"
+     "• إصلاحات: تصدير الملاحظات يحدّث المكتبة، ووضع الاختيار يحافظ على موضعك، وكلمات ملتصقة في نص "
+     "الصفحات، والصفحات بلغة التطبيق أولًا. ويعرض الدليل الأزرار الأحدث."},
     {"1.5.1",
      "• After you export a PDF or change Settings → Device Library, the app asks the reader to "
      "update its Library, so you usually don't need to restart it.",

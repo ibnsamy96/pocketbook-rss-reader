@@ -744,12 +744,12 @@ static void run(lang_t lang)
     if (guide_active() || ui_current() != SCR_SETTINGS)
         fprintf(stderr, "guide-check: FAIL tour did not end in Settings\n");
     ui_refresh_screen(1);
-    if (guide_start_whatsnew("1.4.1", "1.5.0")) {
+    if (guide_start_whatsnew("1.5.1", "1.6.0")) {
         ui_refresh_screen(1);
         shot("whatsnew");
         ui_key(UIK_BACK);
     } else {
-        fprintf(stderr, "guide-check: FAIL no What's new for 1.5.0\n");
+        fprintf(stderr, "guide-check: FAIL no What's new for 1.6.0\n");
     }
     if (guide_active())
         fprintf(stderr, "guide-check: FAIL Back did not close What's new\n");
