@@ -21,13 +21,12 @@
    are not offered again.
 9. **Manage sources**: tick two sources, delete them, and check their articles are gone.
    Open a source, rename it, and check the list shows the new name.
-10. **Export**, then check `rssreader-sources-<date>.json` in the main folder over USB.
+10. **Export**, then check `Al-Saheefa-sources-<date>.json` in the main folder over USB.
 11. **Add → Choose file → sources-sample.json**: new sources are added and duplicates
     are skipped.
-12. **Add → Add link** twice: `file:///mnt/ext1/rssreader-sources-<date>.json` and an
-    online sources file. Tap each one's **Sync**: only that file's sources change, and
-    its line shows the count and time. Edit the file over USB, Check feeds (nothing changes),
-    then Sync (the changes appear). Remove a link with X: its sources stay.
+12. **Update from 2.0.0 with a synced sources file**: its sources are still there, as
+    your own (a source's details no longer say where it came from), and Add sources
+    no longer offers Sync with sources files.
 13. **Check feeds overlay**: each line goes from Waiting to Loading feed to its headline
     count, and while downloading to "N of M", without the whole screen flashing. Tap
     **Cancel** during a download: it stops within a second

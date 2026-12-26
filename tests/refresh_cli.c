@@ -1,10 +1,14 @@
 /* Host tool: runs a real refresh into a data folder.
- * Usage: refresh_cli <data_dir> [--import URL] [--add NAME URL]... [--cancel-after SECONDS]
+ * Usage: refresh_cli <data_dir> [--import FILE] [--add NAME URL]... [--cancel-after SECONDS]
+ * --import adds the sources of a JSON or OPML file once (folders become tags).
  * --cancel-after presses Cancel from another thread, like the overlay does. */
 #include "img.h"
 #include "net.h"
+#include "srcfile.h"
 #include "store.h"
 #include "sync.h"
+#include "tags.h"
+#include "util.h"
 
 #include <pthread.h>
 #include <stdio.h>
@@ -15,8 +19,8 @@
 
 static const char *state_names[] = {"waiting", "loading feed", "articles", "done", "headlines", "no new", "partly done",
                                      "failed", "skipped"};
-static const char *error_names[] = {"", "no internet", "timeout", "not found", "invalid feed", "invalid sources file",
-                                    "server error", "unknown error"};
+static const char *error_names[] = {"", "no internet", "timeout", "not found", "invalid feed", "server error",
+                                    "unknown error"};
 
 static sync_status_t *st;
 static int cancel_after = -1;
@@ -33,22 +37,33 @@ static void *canceller(void *ud)
 int main(int argc, char **argv)
 {
     if (argc < 2) {
-        fprintf(stderr, "usage: %s <data_dir> [--import URL] [--add NAME URL] [--cancel-after S]...\n", argv[0]);
+        fprintf(stderr, "usage: %s <data_dir> [--import FILE] [--add NAME URL] [--cancel-after S]...\n", argv[0]);
         return 2;
     }
     if (store_init(argv[1]) || net_init("assets/cacert.pem"))
         return 1;
     for (int i = 2; i < argc; i++) {
         if (strcmp(argv[i], "--import") == 0 && i + 1 < argc) {
-            /* Lists the sources file and syncs it once, before the refresh. */
-            const char *u = argv[++i];
-            store_add_sync_file(u);
-            sync_error_t err;
-            int added, removed;
-            int n = sync_import_ex(u, &err, &added, &removed);
-            printf("sync %s: %d sources, added %d, removed %d, error %s\n", u, n, added, removed, error_names[err]);
+            const char *path = argv[++i];
+            size_t len;
+            char *txt = file_read(path, &len);
+            srcfile_t f;
+            int n = -1;
+            if (txt && (n = srcfile_read_json(txt, len, &f)) < 0)
+                n = srcfile_read_opml(txt, len, &f);
+            free(txt);
+            if (n < 0) {
+                printf("import %s: not a sources file\n", path);
+                continue;
+            }
+            int skipped, made;
+            int added = store_import_sources(&f, 1, &skipped, &made);
+            srcfile_free(&f);
+            if (made)
+                tags_save();
+            printf("import %s: %d sources, added %d, skipped %d, new tags %d\n", path, n, added, skipped, made);
         } else if (strcmp(argv[i], "--add") == 0 && i + 2 < argc) {
-            printf("add %s: %d\n", argv[i + 1], store_add_source(argv[i + 1], argv[i + 2], NULL));
+            printf("add %s: %d\n", argv[i + 1], store_add_source(argv[i + 1], argv[i + 2]));
             i += 2;
         } else if (strcmp(argv[i], "--cancel-after") == 0 && i + 1 < argc) {
             cancel_after = atoi(argv[++i]);

@@ -16,6 +16,7 @@
 #include "stats.h"
 #include "notes.h"
 #include "cJSON.h"
+#include "srcfile.h"
 #include "store.h"
 #include "tags.h"
 #include "sync.h"
@@ -333,7 +334,7 @@ static void overlay_shots(void)
     const int nextra = (int)(sizeof(extra_en) / sizeof(extra_en[0]));
     int before = store_source_count();
     for (int i = 0; i < nextra; i++)
-        store_add_source(extra[i][0], extra[i][1], 0);
+        store_add_source(extra[i][0], extra[i][1]);
     sync_status_t *st = sync_status_new();
     const int r = 0;
     sync_status_set(st, r + 0, SS_DONE, 10, 10, 10, SE_NONE);
@@ -1061,34 +1062,23 @@ static void run(lang_t lang)
         }
     }
 
-    /* Add sources: two sources files (one synced), then a local file. */
-    ui_goto(SCR_ADD_SOURCES);
-    shot("add_sources_empty");
-    input_queue[0] = "https://example.com/my-feeds.json";
-    input_queue[1] = "file:///mnt/ext1/news-sources.json";
-    input_queue[2] = "https://EXAMPLE.com/my-feeds.json";
-    input_n = 3;
-    input_pos = 0;
-    screen_add_sources.action(ACT_IMPORT_URL, 0);
-    screen_add_sources.action(ACT_IMPORT_URL, 0);
-    screen_add_sources.action(ACT_IMPORT_URL, 0); /* duplicate: message */
-    shot("add_sources_dup");
-    ui_key(UIK_BACK);
+    /* Add sources: type one, or add once from a file on the reader. Two
+     * sources came earlier from a file (the sources list and Check feeds show them). */
     {
         const char *j = lang == LANG_AR
                             ? "{\"sources\":[{\"name\":\"المد والجزر\",\"url\":\"https://madd.example/rss.xml\"},"
                               "{\"name\":\"على خط التماس\",\"url\":\"https://tamas.example/rss.xml\"}]}"
                             : "{\"sources\":[{\"name\":\"Tide Tables\",\"url\":\"https://tide-tables.example/rss.xml\"},"
                               "{\"name\":\"Pitchside\",\"url\":\"https://pitchside.example/rss.xml\"}]}";
-        store_sync_imported("file:///mnt/ext1/news-sources.json", j, strlen(j), NULL, NULL);
+        srcfile_t f;
+        if (srcfile_read_json(j, strlen(j), &f) >= 0) {
+            store_import_sources(&f, 1, NULL, NULL);
+            srcfile_free(&f);
+        }
         store_save_sources();
-        store_save_settings();
     }
-    ui_refresh_screen(1);
+    ui_goto(SCR_ADD_SOURCES);
     shot("add_sources");
-    screen_add_sources.action(ACT_REMOVE_FILE, 0);
-    shot("remove_link");
-    ui_key(UIK_BACK);
     {
         /* A sources file in the reader's main folder: the newest file, so first. */
         char sp[1100];
@@ -1700,7 +1690,7 @@ int main(int argc, char **argv)
         if (guide_active())
             fprintf(stderr, "guide-check: FAIL guide shown twice\n");
         /* Delete a source but keep its article: back on the normal page. */
-        store_add_source("Test", "https://t.example/rss", NULL);
+        store_add_source("Test", "https://t.example/rss");
         article_t ta;
         memset(&ta, 0, sizeof(ta));
         hash_hex(l ? "kept-ar" : "kept-en", ta.id);

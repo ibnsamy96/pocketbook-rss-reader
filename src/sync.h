@@ -1,4 +1,4 @@
-/* sync: Check feeds, and syncing a sources file.
+/* sync: Check feeds.
  *
  * Check feeds works in two steps. sync_check downloads every turned-on feed
  * (one failing feed never stops the others) and collects the headlines that
@@ -43,7 +43,6 @@ typedef enum {
     SE_TIMEOUT,
     SE_NOT_FOUND,
     SE_INVALID_FEED,    /* not RSS or Atom */
-    SE_INVALID_SOURCES, /* the sources file is not a valid sources JSON */
     SE_SERVER,
     SE_UNKNOWN,
 } sync_error_t;
@@ -72,12 +71,6 @@ void sync_status_cancel(sync_status_t *st);
 void sync_status_set(sync_status_t *st, int row, sync_state_t state, int done, int ok, int total,
                      sync_error_t error);
 void sync_status_finish(sync_status_t *st, const sync_result_t *res);
-
-/* Reads the sources file url (http(s), file:// or a path) and replaces the
- * sources that came from it. Returns the number of sources in the file, or
- * -1 (*err says why). err, added and removed may be NULL. */
-int sync_import(const char *url);
-int sync_import_ex(const char *url, sync_error_t *err, int *added, int *removed);
 
 /* Both steps, downloading every headline (command-line tools): progress
  * of the check in st. Returns 0, or -1 if nothing could be downloaded. */

@@ -192,9 +192,9 @@ int main(int argc, char **argv)
     snprintf(a, sizeof(a), "%s/check.xml", argv[1]);
     snprintf(bad, sizeof(bad), "%s/no-such-feed.xml", argv[1]);
     snprintf(off, sizeof(off), "%s/rss_ar.xml", argv[1]);
-    CHECK(store_add_source("A", a, NULL) == SRC_ADDED);
-    CHECK(store_add_source("Missing", bad, NULL) == SRC_ADDED);
-    CHECK(store_add_source("Off", off, NULL) == SRC_ADDED);
+    CHECK(store_add_source("A", a) == SRC_ADDED);
+    CHECK(store_add_source("Missing", bad) == SRC_ADDED);
+    CHECK(store_add_source("Off", off) == SRC_ADDED);
     store_set_source_disabled(2, 1);
     store_add_keyword("solar");
     store_set_suggest_mode(SUGGEST_TICK);

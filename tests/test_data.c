@@ -34,7 +34,7 @@ static void test_articles(const char *dir)
 {
     CHECK(store_init(dir) == 0);
     const char *src = "https://a.example/rss";
-    CHECK(store_add_source("A", src, NULL) == SRC_ADDED);
+    CHECK(store_add_source("A", src) == SRC_ADDED);
     for (int i = 0; i < 6; i++) {
         char seed[16];
         snprintf(seed, sizeof(seed), "art%d", i);
@@ -149,7 +149,7 @@ static void test_notes(const char *dir)
 {
     CHECK(store_init(dir) == 0);
     const char *src = "https://n.example/rss";
-    store_add_source("N", src, NULL);
+    store_add_source("N", src);
     article_t a = mk("noted", src, 2000);
     a.title = "A noted article";
     CHECK(store_add_article(&a, "Hello wonderful world") == 0);
@@ -303,8 +303,8 @@ static void test_tags(const char *dir)
 
     /* Articles and sources. */
     const char *src = "https://t.example/rss", *src2 = "https://u.example/rss";
-    store_add_source("T", src, NULL);
-    store_add_source("U", src2, NULL);
+    store_add_source("T", src);
+    store_add_source("U", src2);
     article_t a = mk("tagged-1", src, 1000), b = mk("tagged-2", src, 2000), c = mk("other", src2, 3000);
     CHECK(store_add_article(&a, "x") == 0 && store_add_article(&b, "y") == 0);
     int ia = store_find_article(a.id);
@@ -364,7 +364,7 @@ static void test_max_articles(const char *dir)
 {
     CHECK(store_init(dir) == 0);
     const char *src = "https://m.example/rss";
-    CHECK(store_add_source("M", src, NULL) == SRC_ADDED);
+    CHECK(store_add_source("M", src) == SRC_ADDED);
     int hand = 0, auto_tag = 0;
     CHECK(tags_add("Keep", TAG_RED, &hand) == TAG_OK);
     CHECK(tags_add("Feed", TAG_BLUE, &auto_tag) == TAG_OK);

@@ -34,8 +34,8 @@ and PC tools that render the same screens to PNG.
 | `src/datafiles.h` | the one list of the user's data files and folders, used by the updater's cleanup (never removes them) and the file picker (never lists them) |
 | `src/net.c` | libcurl downloads (one reused handle, retry on timeout), failure reasons, abort flag, Wi-Fi connect |
 | `src/img.c` | picture decoding (stb_image), list thumbnails, article picture and pictures in the text |
-| `src/store.c` | settings (with suggested words), sources (with the on/off flag), seen headlines, sources files, article index and read marks, deleted-article tombstones, per-source maximum (`store_prune`), hand and automatic tags, `.bak` fallback and the damaged-data guard, sources import and export through `srcfile.c` (`store_import_sources`: folders as tags when asked) |
-| `src/sync.c` | Check feeds: step 1 `sync_check` (feeds → headlines), step 2 `sync_download` (full text, pictures of the picked ones); `sync_download_one` (one deleted article again, from a note); sources-file sync (http or file, on demand); status table shared with the overlay |
+| `src/store.c` | settings (with suggested words), sources (with the on/off flag), seen headlines, article index and read marks, deleted-article tombstones, per-source maximum (`store_prune`), hand and automatic tags, `.bak` fallback and the damaged-data guard, sources import and export through `srcfile.c` (`store_import_sources`: folders as tags when asked) |
+| `src/sync.c` | Check feeds: step 1 `sync_check` (feeds → headlines), step 2 `sync_download` (full text, pictures of the picked ones); `sync_download_one` (one deleted article again, from a note); status table shared with the overlay |
 | `src/i18n.c` | English and Arabic string tables |
 | `src/ui.c` | screen stack, Menu key (home), hit testing, dialogs, progress, header with icon buttons, shared article row, RTL mirroring helpers |
 | `src/ui_list.c`, `ui_article.c` | news list with select mode; paginated article with pictures, read and star toggles, zen, the saved position, highlights, hold-and-drag selection and its bar |
@@ -71,11 +71,11 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 
 | Path | Contents |
 | --- | --- |
-| `settings.json` | language, `library_visible` (0/1), `last_version`, font (`{"family","regular","bold"}` file paths, absent = Automatic), `sync_files` (`[{"url","last_sync","count"}]`), `pdf` (`{"template","theme","font"}`, font absent = the app's font), deleted synced sources ("ignored"), `filter` (`{"read":0 all/1 unread/2 read,"star","sources":[urls],"tags":[tag ids],"untagged":true}`, absent = no filters; an article passes the tag part if it has any of the tags, or no tag with `untagged`), `keywords` (`[words]`, at most 50), `suggest` (`"highlight"` or `"tick"`), `excluded` (`[words]`), `theme` (`{"mode":"device|light|dark|custom","bg","fg","invert_pictures"}`), `reading` (sizes, spacing, margin, align; the mode is worked out from the values), `zen`, `tips` (bits of one-time tips shown), `notes_view` (`"article"`/`"all"`), `notes_export` (`{"format","group","newest","include"}`) |
+| `settings.json` | language, `library_visible` (0/1), `last_version`, font (`{"family","regular","bold"}` file paths, absent = Automatic), `pdf` (`{"template","theme","font"}`, font absent = the app's font), `filter` (`{"read":0 all/1 unread/2 read,"star","sources":[urls],"tags":[tag ids],"untagged":true}`, absent = no filters; an article passes the tag part if it has any of the tags, or no tag with `untagged`), `keywords` (`[words]`, at most 50), `suggest` (`"highlight"` or `"tick"`), `excluded` (`[words]`), `theme` (`{"mode":"device|light|dark|custom","bg","fg","invert_pictures"}`), `reading` (sizes, spacing, margin, align; the mode is worked out from the values), `zen`, `tips` (bits of one-time tips shown), `notes_view` (`"article"`/`"all"`), `notes_export` (`{"format","group","newest","include"}`) |
 | `notes.json` | `{"notes":[{"id","article_id","article_title","source_name","link","quote","note","start","end","created","edited"}]}`; `start`/`end` are character offsets in the article text (all text blocks in order). The title and quote are copies, so a note outlives its article. After a Download again, `notes_reanchor` moves each highlight whose quote is no longer at `start`/`end` to where the quote is found |
 | `tags.json` | `{"next":7,"tags":[{"id":3,"name":"Sport","color":"green"}]}`, at most 50; names are unique after `search_normalize`; `next` keeps ids from being reused. Colors: red, orange, yellow, green, teal, blue, purple, pink, brown, gray |
 | `reading.json` | reading statistics: per day (seconds, pages, opened, finished, words), per article, per hour and weekday. One page view counts at most 5 minutes |
-| `sources.json` | `{"sources":[{"name","url","sync","disabled","tag","max"}]}`, `sync` = the sources file a source came from, `"disabled":true` = turned off (not checked, articles kept), `tag` = the tag id its new articles get (`store_add_article` adds it), `max` = most articles kept (absent = no limit, at most 9999). Exported sources files don't carry tags |
+| `sources.json` | `{"sources":[{"name","url","disabled","tag","max"}]}`, `"disabled":true` = turned off (not checked, articles kept), `tag` = the tag id its new articles get (`store_add_article` adds it), `max` = most articles kept (absent = no limit, at most 9999). An exported JSON names the tag instead (`srcfile.c`) |
 | `seen.json` | headlines already shown on the headlines page `{"seen":[{"id","src"}]}`; the others are marked New. Ids a feed no longer has are dropped when that feed was read without error |
 | `deleted.json` | tombstones of deleted articles `[{"id","source_url","time"}]`, kept 90 days or until the source is removed |
 | `articles/index.json` | article metadata (with `"read":true`; `"kept":true` for articles kept when their source was deleted, never pruned; `"words"`, counted when saved or the first time shown; `"starred"`, never pruned; `"pos"`, the character offset of the page left, and `"progress"`, 0–100; `"tags"`, up to 8 tag ids; `"auto_tags"`, those of them that came from the source (`store_add_article`, "Tag them too"), which don't protect the article; adding one by hand drops it from the list. Data from before 1.6.0 has no `auto_tags`: the source's own tag counts as automatic), newest first. Ids of tags that no longer exist are dropped when loading |
@@ -113,18 +113,14 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 
 ## Sources
 
-- **Manual** sources are added by the user (Add source, or Choose file, which merges once).
-- **Synced** sources come from one of the sources files (`https://…`, `file:///…` or a
-  plain absolute path); `source_t.sync_url` names it. A file is read only when its
-  Sync button is tapped (`sync_import_ex`); `store_sync_imported` then replaces only
-  that file's sources, skipping URLs another source already has.
-  - Synced sources the user deleted are remembered as ignored (by URL, for all files).
-  - Editing a synced source makes it manual. If its URL changed, the old URL is ignored.
-  - Removing a file's link turns its sources into manual ones.
-  - Migration: an old single `import_url` becomes the first sources file, and
-    `"imported":true` sources get its URL.
-- Export writes all sources (no `sync` field) to
-  `/mnt/ext1/rssreader-sources-<date>.json`.
+- Every source is the user's own: typed with Add source, or added once from a file
+  (Choose file: `srcfile_read_json`, then `store_import_sources`, which skips links
+  already there).
+- Export writes every source to `/mnt/ext1/Al-Saheefa-sources-<date>.json`.
+- Up to 2.0.0 sources files could also be synced: `sync_files` and `ignored` in
+  `settings.json` (`import_url` before that), `sync` (or `"imported":true`) on the
+  sources. They are no longer read: when a file still has them, `store_init` saves both
+  files again without them (`s_old_sync`), and those sources stay as the user's own.
 
 ## Read marks and deleting articles
 

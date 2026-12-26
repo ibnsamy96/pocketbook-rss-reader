@@ -68,7 +68,6 @@ typedef enum {
     ACT_DELETE_SELECTED,
     ACT_EXPORT,
     ACT_OPEN_SOURCE,     /* param: source index */
-    ACT_IMPORT_URL,
     ACT_CHOOSE_FILE,
     ACT_PICK_FILE,       /* param: file index */
     ACT_FONTS,
@@ -161,8 +160,6 @@ typedef enum {
     ACT_REFRESH_CANCEL,
     ACT_UPDATE_CANCEL, /* the update progress box */
     ACT_REFRESH_CLOSE,
-    ACT_SYNC_FILE,       /* param: sources file index */
-    ACT_REMOVE_FILE,     /* param: sources file index */
     ACT_SELECT_MODE,
     ACT_SELECT_DONE,
     ACT_MARK_READ,
@@ -317,7 +314,6 @@ void ui_progress_box(const char *title, const char *line, const char *note, int 
 /* ---- actions shared between screens */
 void ui_do_refresh(void);
 /* Downloads and applies an import URL; shows the outcome. */
-void ui_sync_file(int i);
 /* Saves all sources to a JSON file in the reader's main folder; shows where. */
 void ui_do_export(void);
 

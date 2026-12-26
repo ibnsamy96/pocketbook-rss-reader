@@ -96,7 +96,7 @@ Checking and downloading run in a thread on the device. To check the cancel path
 
 To test every failure reason, serve feeds that return 404, 500, an HTML page, a reply
 slower than the timeout, plus a refused port and an unknown host, and run `refresh_cli`
-with a sources file that lists them.
+with `--import` and a sources file (JSON or OPML) that lists them.
 
 ## Screenshots
 

@@ -1,8 +1,10 @@
 /* store: settings, sources and downloaded articles, kept in the app folder.
  *
  * Layout inside the data directory:
- *   settings.json          language, font, sources files, ignored synced sources
- *   sources.json           {"sources":[{"name","url","sync"}]}
+ *   settings.json          language, fonts, filters, words, PDF and reading choices
+ *   sources.json           {"sources":[{"name","url","disabled","tag","max"}]}
+ *                          (tag: a tag id; files from versions before 2.1.0 may also
+ *                          have "sync", the sources file a source came from: ignored)
  *   articles/index.json    article metadata, newest first
  *   articles/<id>.rsa      article body as plain text ('\n' between paragraphs)
  *   images/<id>.rsp        downloaded picture (JPEG), <id>_<k>.rsp pictures in the
@@ -26,19 +28,11 @@
 typedef struct {
     char *name;
     char *url;
-    char *sync_url; /* the sources file it came from, NULL if added by the user */
     int disabled;   /* not checked by Check feeds; its articles stay */
     int tag;        /* tag id given to its new articles, 0: none */
     int max_articles; /* most articles kept (starred and hand-tagged ones not
                        * counted), the oldest deleted first; 0: no limit */
 } source_t;
-
-/* A sources file the user syncs with (only when they tap its Sync). */
-typedef struct {
-    char *url;         /* http(s)://, file:// or an absolute path */
-    int64_t last_sync; /* 0: never synced */
-    int count;         /* sources in the file at the last sync */
-} sync_file_t;
 
 #define ARTICLE_TAGS_MAX 8
 
@@ -78,14 +72,6 @@ const char *store_dir(void);
 /* ---- settings */
 lang_t store_lang(void);
 void store_set_lang(lang_t lang);
-/* ---- sources files */
-int store_sync_file_count(void);
-const sync_file_t *store_sync_file(int i);
-int store_find_sync_file(const char *url); /* index or -1 */
-/* Adds a sources file link. Returns 0, 1 if already listed, -1 if invalid. */
-int store_add_sync_file(const char *url);
-/* Removes a sources file link; its sources become the user's own. */
-void store_remove_sync_file(int i);
 /* Chosen font: NULL family/regular means Automatic. bold may be
  * NULL (the regular file is then drawn bolder). */
 const char *store_font_family(void);
@@ -159,9 +145,8 @@ void store_set_source_disabled(int i, int disabled);
 int store_enabled_source_count(void);
 /* 1 if url is a source that is turned off. */
 int store_source_url_disabled(const char *url);
-src_result store_add_source(const char *name, const char *url, const char *sync_url);
-/* Removes a source and its articles. A synced source is remembered as
- * ignored, so the next sync does not bring it back. */
+/* Adds a source (name empty: the link's host). */
+src_result store_add_source(const char *name, const char *url);
 /* Removes source i. keep_articles keeps its downloaded articles (marked
  * kept, never pruned) instead of deleting them. */
 void store_remove_source(int i, int keep_articles);
@@ -194,9 +179,8 @@ int store_article_matches(int i);
 int store_article_words(int i);
 int store_save_sources(void);
 /* Changes a source's name and URL. Changing the URL deletes the articles of
- * the old one. An edited imported source becomes a manual one (and its old
- * URL is ignored by later syncs if it changed). Returns SRC_ADDED on
- * success, SRC_DUPLICATE if another source has the URL, SRC_INVALID. */
+ * the old one. Returns SRC_ADDED on success, SRC_DUPLICATE if another source
+ * has the URL, SRC_INVALID. */
 src_result store_update_source(int i, const char *name, const char *url);
 /* Number of stored articles of a source; *newest gets the latest date. */
 int store_source_articles(const char *url, int64_t *newest);
@@ -216,20 +200,6 @@ int store_export_sources(const char *path, sources_format_t format);
 /* First run only (no sources.json yet): adds the default feeds and saves
  * them. Returns how many were added. Deleted defaults never come back. */
 int store_add_defaults_if_new(void);
-
-/* Parses a sources JSON document ({"sources":[{"name","url"}]}).
- * Invalid entries and duplicates are skipped. Returns the number of valid
- * sources, or -1 if the document is not valid JSON with a "sources" array.
- * names/urls receive malloc'd arrays of malloc'd strings (may be NULL). */
-int sources_parse_json(const char *json, size_t len, char ***names, char ***urls);
-void sources_free(char **names, char **urls, int n);
-
-/* Replaces the sources that came from sources file file_url with the ones in
- * the JSON document. Other sources are kept; a URL already used by another
- * source is skipped. Records the sync time and count if the file is listed.
- * Returns the number of sources in the document, or -1 (nothing changes).
- * added/removed (may be NULL) receive how many sources were added/removed. */
-int store_sync_imported(const char *file_url, const char *json, size_t len, int *added, int *removed);
 
 /* ---- articles (sorted newest first) */
 int store_article_count(void);

@@ -18,7 +18,6 @@
 #define FEED_MAX_BYTES (8u << 20)
 #define PAGE_MAX_BYTES (6u << 20)
 #define IMAGE_MAX_BYTES (6u << 20)
-#define JSON_MAX_BYTES (1u << 20)
 /* Feed content shorter than this is treated as a teaser: fetch the page. */
 #define FULL_CONTENT_MIN_CHARS 600
 #define MAX_INLINE_IMAGES 12
@@ -43,40 +42,6 @@ static sync_error_t map_net_error(net_error_t e)
     }
 }
 
-int sync_import_ex(const char *url, sync_error_t *err, int *added, int *removed)
-{
-    sync_error_t e = SE_NONE;
-    int n = -1;
-    const char *path = url_file_path(url);
-    if (path) { /* a file on the reader: read it directly, no network */
-        size_t len;
-        char *txt = file_read(path, &len);
-        if (!txt)
-            e = SE_NOT_FOUND;
-        else if (len > JSON_MAX_BYTES || (n = store_sync_imported(url, txt, len, added, removed)) < 0)
-            e = SE_INVALID_SOURCES;
-        free(txt);
-    } else {
-        http_resp_t r;
-        if (net_get(url, JSON_MAX_BYTES, 30, 0, &r)) {
-            e = map_net_error(r.error);
-        } else {
-            n = store_sync_imported(url, r.data, r.len, added, removed);
-            if (n < 0)
-                e = SE_INVALID_SOURCES;
-            http_resp_free(&r);
-        }
-    }
-    if (n >= 0) {
-        store_save_sources();
-        store_save_settings(); /* sync time and count */
-    }
-    if (err)
-        *err = e;
-    return n;
-}
-
-int sync_import(const char *url) { return sync_import_ex(url, NULL, NULL, NULL); }
 
 /* Converts a downloaded HTML page to UTF-8, honouring header or <meta> charset. */
 static char *page_to_utf8(const http_resp_t *r, size_t *out_len)

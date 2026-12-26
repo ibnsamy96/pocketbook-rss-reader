@@ -58,7 +58,6 @@ static const char *error_text(sync_error_t e)
     case SE_TIMEOUT: return tr(S_ERR_TIMEOUT);
     case SE_NOT_FOUND: return tr(S_ERR_NOT_FOUND);
     case SE_INVALID_FEED: return tr(S_ERR_INVALID_FEED);
-    case SE_INVALID_SOURCES: return tr(S_ERR_INVALID_SOURCES);
     case SE_SERVER: return tr(S_ERR_SERVER);
     default: return tr(S_ERR_UNKNOWN);
     }

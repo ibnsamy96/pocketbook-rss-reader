@@ -39,12 +39,6 @@ void hash_hex(const char *s, char out[17]);
 
 /* 1 for an http:// or https:// URL with a host. */
 int url_is_valid(const char *url);
-/* Local file references: "file:///path" or a plain absolute "/path". */
-int url_is_file(const char *url);
-/* The file path of a local reference (points into url), or NULL. */
-const char *url_file_path(const char *url);
-/* Valid sources-file location: http(s) link or local file. */
-int import_url_is_valid(const char *url);
 /* Normalized form used for duplicate detection (lowercase scheme/host, no trailing slash). */
 char *url_normalize(const char *url);
 /* The host of a URL without "www." (a source's name when it has none). malloc'd. */

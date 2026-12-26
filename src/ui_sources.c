@@ -159,9 +159,6 @@ static void draw(void)
         int k2 = 0;
         if (s->disabled)
             k2 = snprintf(info, sizeof(info), "%s  \xC2\xB7  ", tr(S_SOURCE_OFF));
-        k2 += snprintf(info + k2, sizeof(info) - k2, "%s", s->sync_url ? tr(S_IMPORTED_TAG) : tr(S_TYPE_MANUAL));
-        snprintf(info + k2, sizeof(info) - k2, "  \xC2\xB7  ");
-        k2 = (int)strlen(info);
         k2 += snprintf(info + k2, sizeof(info) - k2, tr(S_SAVED_ARTICLES), na);
         if (s->max_articles && k2 < (int)sizeof(info)) {
             k2 += snprintf(info + k2, sizeof(info) - k2, "  \xC2\xB7  ");
@@ -207,7 +204,7 @@ static void on_delete(int yes, void *ud)
     sel_clear();
     deleting = 0; /* back to the normal page */
     store_save_sources();
-    store_save_settings(); /* remembers deleted imported sources */
+    store_save_settings();
     store_prune();
     store_save_index();
     list_reset();

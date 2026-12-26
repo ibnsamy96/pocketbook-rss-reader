@@ -450,9 +450,8 @@ Open it from **Settings → Manage sources**.
 - **The switch** on each source turns it on or off. A source that is off is not
   checked, but it stays in the list with its articles. Its name is gray and marked
   "Off".
-- **Tap a source** to see its details: the full link, whether you added it yourself
-  or it came from a sources file, how many articles are saved, and the date of the
-  latest one. There you can change its name or link, give it a tag (see Tags), set its
+- **Tap a source** to see its details: the full link, how many articles are saved, and
+  the date of the latest one. There you can change its name or link, give it a tag (see Tags), set its
   maximum, or delete it.
 - **Maximum articles** (on the details page, and when adding a source): the most
   articles the source keeps. **No limit** is the default. Type a number from 1 to 9999,
@@ -464,11 +463,10 @@ Open it from **Settings → Manage sources**.
   headlines from the source. Lowering the maximum below what the source has asks
   whether to delete the extra ones now (**Delete now**) or after the next download
   (**Later**). Manage sources shows "Max N" on sources that have one.
-- **Add** opens the **Add sources** page, which has the three ways to add sources:
+- **Add** opens the **Add sources** page, which has the ways to add sources:
   - **Add source**: type a name and a feed link (RSS or Atom). If you leave the name
     empty, the site's address is used.
   - **Add from a file on this reader**: see Sources files below.
-  - **Sync with sources files**: see Sources files below.
 - **Delete**: shows a box on each source, and **Select all**. Tick the ones to delete,
   then choose at the bottom:
   - **Delete with articles**: their downloaded articles are deleted too.
@@ -499,28 +497,15 @@ A sources file lists feeds in this format:
 - `name` is optional. The site's address is used if it is missing.
 - A ready-made example comes with the app: `applications/rssreader/sources-sample.json`.
 
-The **Add sources** page offers two ways to use a sources file:
+On the **Add sources** page, **Add from a file on this reader** adds the sources of a
+file once. Tap **Choose file** and pick a `.json` file. The app looks in the main
+folder, the `Download` folder, `applications/rssreader` and the SD card. The sources
+are added exactly as if you had typed them, and duplicates are skipped. Use this to
+restore an Export backup, or to try `sources-sample.json`.
 
-1. **Add from a file on this reader (one time).** Tap **Choose file** and pick a
-   `.json` file. The app looks in the main folder, the `Download` folder,
-   `applications/rssreader` and the SD card. The sources are added once, exactly as if
-   you had typed them, and duplicates are skipped. Use this to restore an Export
-   backup, or to try `sources-sample.json`.
-2. **Sync with sources files (kept up to date).** Tap **Add link** and enter:
-   - an online link (`https://…`), for example the "raw" link of a GitHub gist, or
-   - a file on the reader, for example `file:///mnt/ext1/my-sources.json`
-     (`/mnt/ext1` is the reader's main folder).
-
-   You can add several links. Each one shows how many sources it had and when it was
-   last synced. A file is read only when you tap its **Sync** button, never by Check feeds.
-   Sources added to the file appear on the reader, and sources removed from it are
-   removed along with their articles. A sync only changes the sources that came from
-   that file: your own sources and other files' sources stay as they are, and a feed
-   that is already on the reader is not added twice. If the file can't be read, your
-   current sources stay as they are.
-   - Deleting a synced source on the reader is permanent, even if it's still in the file.
-   - Editing a synced source turns it into one of your own sources.
-   - The **X** next to a link removes it. Its sources stay, as your own.
+Up to version 2.0.0 the app could also keep sources in sync with a file. Since 2.1.0
+every source is your own: the sources that came from a synced file stay, and the files
+are no longer read.
 
 ## Settings
 

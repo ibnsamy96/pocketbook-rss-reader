@@ -6,7 +6,6 @@
 #include "platform.h"
 #include "prefs.h"
 #include "store.h"
-#include "sync.h"
 #include "tags.h"
 #include "ui_internal.h"
 #include "util.h"
@@ -1140,50 +1139,4 @@ void ui_do_export(void)
     else
         snprintf(msg, sizeof(msg), "%s", tr(S_EXPORT_FAILED));
     ui_message(msg);
-}
-
-static const char *sync_error_text(sync_error_t e)
-{
-    switch (e) {
-    case SE_NO_INTERNET: return tr(S_ERR_NO_INTERNET);
-    case SE_TIMEOUT: return tr(S_ERR_TIMEOUT);
-    case SE_NOT_FOUND: return tr(S_ERR_FILE_NOT_FOUND);
-    case SE_INVALID_SOURCES: return tr(S_ERR_INVALID_SOURCES);
-    case SE_SERVER: return tr(S_ERR_SERVER);
-    default: return tr(S_ERR_UNKNOWN);
-    }
-}
-
-void ui_sync_file(int i)
-{
-    const sync_file_t *f = store_sync_file(i);
-    if (!f)
-        return;
-    char *u = xstrdup(f->url);
-    ui_progress(tr(S_SYNC), tr(S_CONNECTING), 0, 0);
-    if (!url_is_file(u) && platform_connect()) {
-        ui_message(tr(S_NO_CONNECTION));
-        free(u);
-        return;
-    }
-    ui_progress(tr(S_SYNC), tr(S_IMPORTING), 0, 0);
-    sync_error_t err = SE_NONE;
-    int added = 0, removed = 0;
-    int n = sync_import_ex(u, &err, &added, &removed);
-    char msg[512];
-    if (n < 0) {
-        snprintf(msg, sizeof(msg), "%s\n%s", tr(S_IMPORT_FAILED), sync_error_text(err));
-    } else {
-        store_prune(); /* articles of removed sources */
-        store_save_index();
-        list_reset();
-        snprintf(msg, sizeof(msg), tr(S_SYNC_RESULT), n, added, removed);
-        if (added) {
-            size_t k = strlen(msg);
-            snprintf(msg + k, sizeof(msg) - k, "\n%s", tr(S_TAP_REFRESH));
-        }
-    }
-    ui_refresh_screen(1);
-    ui_message(msg);
-    free(u);
 }

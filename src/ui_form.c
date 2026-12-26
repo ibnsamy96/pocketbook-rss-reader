@@ -1,5 +1,5 @@
 /* Form screens: source details (add / view / edit / delete) and Add sources
- * (type one, add once from a file on the reader, or sync with sources files). */
+ * (type one, or add once from a file on the reader). */
 #include "icons.h"
 #include "platform.h"
 #include "store.h"
@@ -18,8 +18,6 @@ static char ed_name[FIELD_MAX], ed_url[FIELD_MAX];
 static int ed_index = -1; /* -1: new source */
 static int ed_tag;          /* the source's tag (a new source gets it when added) */
 static int ed_max;          /* its maximum articles, 0: no limit (likewise) */
-static char new_link[FIELD_MAX];
-static int links_page, links_per_page = 1;
 
 /* Draws a labelled input field; tapping it opens the keyboard. URL fields
  * grow to show up to three lines, so the whole link is visible. */
@@ -144,21 +142,13 @@ static void ed_draw(void)
         char line[256], date[64];
         int64_t newest = 0;
         int n = store_source_articles(s->url, &newest);
-        y = draw_paragraph(s->sync_url ? tr(S_IMPORTED_TAG) : tr(S_TYPE_MANUAL), y, FS.summary, GFX_DARK) + px(10);
-        if (s->sync_url) { /* which file: links are left-to-right */
-            const int m = px(48), w = ui_W - 2 * m;
-            y += text_draw_dir(s->sync_url, FS.small, TFONT_REGULAR, mx(m, w), y, w, 2, align_start(), GFX_DARK,
-                               TDIR_LTR) + px(10);
-        }
         snprintf(line, sizeof(line), tr(S_SAVED_ARTICLES), n);
         y = draw_paragraph(line, y, FS.summary, GFX_DARK) + px(10);
         if (newest) {
             format_date(newest, date, sizeof(date));
             snprintf(line, sizeof(line), tr(S_LATEST), date);
-            y = draw_paragraph(line, y, FS.summary, GFX_DARK) + px(10);
+            draw_paragraph(line, y, FS.summary, GFX_DARK);
         }
-        if (s->sync_url)
-            draw_paragraph(tr(S_DETACH_NOTE), y + px(20), FS.small, GFX_DARK);
         draw_form_buttons(tr(S_DELETE), ACT_DELETE_SOURCE, tr(S_SAVE));
     } else {
         draw_form_buttons(tr(S_CANCEL), ACT_BACK, tr(S_ADD));
@@ -191,7 +181,7 @@ static void ed_save(void)
         ui_go_back(); /* nothing changed */
         return;
     }
-    src_result r = s ? store_update_source(ed_index, ed_name, ed_url) : store_add_source(ed_name, ed_url, 0);
+    src_result r = s ? store_update_source(ed_index, ed_name, ed_url) : store_add_source(ed_name, ed_url);
     if (!s && r == SRC_ADDED) {
         if (ed_tag)
             store_set_source_tag(store_source_count() - 1, ed_tag);
@@ -337,18 +327,6 @@ static int draw_section_head(int y, const char *title, const char *btn, btn_styl
     return y + bh;
 }
 
-static int links_pages(void)
-{
-    int n = store_sync_file_count();
-    return n ? (n + links_per_page - 1) / links_per_page : 1;
-}
-
-static void add_enter(void)
-{
-    if (links_page >= links_pages())
-        links_page = links_pages() - 1;
-}
-
 static void add_draw(void)
 {
     draw_header(tr(S_ADD_SOURCES), 1, NULL);
@@ -363,102 +341,12 @@ static void add_draw(void)
 
     /* 2. Add once from a file on the reader. */
     y = draw_section_head(y, tr(S_FROM_FILE_TITLE), tr(S_CHOOSE_FILE), BTN_OUTLINE, ACT_CHOOSE_FILE);
-    y = draw_paragraph(tr(S_FROM_FILE_HINT), y + px(12), FS.small + px(1), GFX_DARK) + px(32);
-    gfx_hline(m, y, w, px(2), GFX_GRAY);
-    y += px(32);
-
-    /* 3. Sources files, each synced only when its Sync is tapped. */
-    y = draw_section_head(y, tr(S_SYNC_TITLE), tr(S_ADD_LINK), BTN_OUTLINE, ACT_IMPORT_URL);
-    y = draw_paragraph(tr(S_IMPORT_HINT), y + px(12), FS.small + px(1), GFX_DARK) + px(20);
-
-    int n = store_sync_file_count();
-    const int row_h = px(150), pager_h = px(84);
-    int bottom = ui_H - px(16);
-    links_per_page = (bottom - y) / row_h;
-    if (n > links_per_page) /* room for the pager */
-        links_per_page = (bottom - pager_h - y) / row_h;
-    if (links_per_page < 1)
-        links_per_page = 1;
-    if (links_page >= links_pages())
-        links_page = links_pages() - 1;
-    if (n == 0) {
-        text_draw_simple(tr(S_NO_SYNC_FILES), FS.summary, TFONT_REGULAR, mx(m, w), y + px(20), w, 1, align_start(),
-                         GFX_DARK);
-        return;
-    }
-    const int sync_w = px(170), btn_h = px(84), x_w = px(84), gap = px(18);
-    for (int k = 0; k < links_per_page; k++) {
-        int i = links_page * links_per_page + k;
-        const sync_file_t *f = store_sync_file(i);
-        if (!f)
-            break;
-        int ry = y + k * row_h;
-        gfx_hline(m, ry, w, px(2), GFX_LIGHT);
-        int tw = w - sync_w - x_w - 2 * gap;
-        int ty = ry + px(26);
-        text_draw_dir(f->url, FS.summary, TFONT_BOLD, mx(m, tw), ty, tw, 1, align_start(), GFX_BLACK, TDIR_LTR);
-        char info[160], date[64];
-        if (f->last_sync) {
-            format_date(f->last_sync, date, sizeof(date));
-            snprintf(info, sizeof(info), tr(S_FILE_INFO), f->count, date);
-        } else {
-            snprintf(info, sizeof(info), "%s", tr(S_NEVER_SYNCED));
-        }
-        text_draw_dir(info, FS.small, TFONT_REGULAR, mx(m, tw), ty + text_line_height(FS.summary) + px(8), tw, 1,
-                      align_start(), GFX_DARK, i18n_rtl() ? TDIR_RTL : TDIR_LTR);
-        int by = ry + (row_h - btn_h) / 2;
-        draw_button(m + w - x_w - gap - sync_w, by, sync_w, btn_h, tr(S_SYNC), BTN_FILLED, ACT_SYNC_FILE, i);
-        /* Remove: a framed X. */
-        int xx = mx(m + w - x_w, x_w);
-        gfx_frame(xx, by, x_w, btn_h, px(3), GFX_BLACK);
-        int is = px(40);
-        icon_draw(ICON_CROSS, xx + (x_w - is) / 2, by + (btn_h - is) / 2, is, GFX_BLACK);
-        hit_add(xx, by, x_w, btn_h, ACT_REMOVE_FILE, i);
-    }
-    if (n > links_per_page)
-        draw_pager(bottom - pager_h, pager_h, links_page, links_pages());
-}
-
-static void on_new_link(const char *text, void *ud)
-{
-    (void)ud;
-    if (!text) {
-        ui_refresh_screen(1);
-        return;
-    }
-    snprintf(new_link, sizeof(new_link), "%s", text);
-    str_trim(new_link);
-    int rc = store_add_sync_file(new_link);
-    if (rc < 0) {
-        ui_refresh_screen(1);
-        ui_message(tr(S_INVALID_IMPORT_URL));
-        return;
-    }
-    if (rc > 0) {
-        ui_refresh_screen(1);
-        ui_message(tr(S_LINK_EXISTS));
-        return;
-    }
-    new_link[0] = 0;
-    store_save_settings();
-    links_page = links_pages() - 1; /* show the new link */
-    ui_refresh_screen(1);
-}
-
-static void on_remove_file(int yes, void *ud)
-{
-    int i = (int)(intptr_t)ud;
-    if (!yes || !store_sync_file(i))
-        return;
-    store_remove_sync_file(i);
-    store_save_settings();
-    store_save_sources();
-    if (links_page >= links_pages())
-        links_page = links_pages() - 1;
+    draw_paragraph(tr(S_FROM_FILE_HINT), y + px(12), FS.small + px(1), GFX_DARK);
 }
 
 static void add_action(action_t a, int param)
 {
+    (void)param;
     switch (a) {
     case ACT_ADD_SOURCE:
         source_edit_open(-1);
@@ -466,33 +354,9 @@ static void add_action(action_t a, int param)
     case ACT_CHOOSE_FILE:
         ui_goto(SCR_FILES);
         break;
-    case ACT_IMPORT_URL:
-        platform_text_input(tr(S_JSON_URL), new_link[0] ? new_link : "https://", FIELD_MAX - 1, 1, on_new_link, NULL);
-        break;
-    case ACT_SYNC_FILE:
-        ui_sync_file(param);
-        break;
-    case ACT_REMOVE_FILE: {
-        const sync_file_t *f = store_sync_file(param);
-        if (f) {
-            char msg[1200];
-            snprintf(msg, sizeof(msg), "%s\n\xE2\x80\xAA%s\xE2\x80\xAC", tr(S_REMOVE_LINK_Q), f->url);
-            ui_confirm(msg, tr(S_DELETE), on_remove_file, (void *)(intptr_t)param);
-        }
-        break;
-    }
     default:
         break;
     }
 }
 
-static void add_page(int delta)
-{
-    int p = links_page + delta;
-    if (p < 0 || p >= links_pages())
-        return;
-    links_page = p;
-    ui_refresh_screen(0);
-}
-
-const screen_t screen_add_sources = {add_enter, add_draw, add_action, add_page};
+const screen_t screen_add_sources = {NULL, add_draw, add_action, NULL};
