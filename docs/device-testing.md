@@ -182,6 +182,15 @@
     footer on every page; the highlights marked; the note's number in the margin, at the
     end of its highlight's last line; the notes listed after the article. Do the same
     with an Arabic article: the header and footer mirror and the numbers are on the left.
+52. **Books**: in select mode, tap **Book** with nothing ticked (it asks you to select
+    articles first). Tick three articles, one Arabic, and tap **Book**: the covers show
+    the book's name and articles, the suggestions fill the name, and the pen opens the
+    keyboard. Choose each cover in turn (Picture with articles that have no picture says
+    so). **Article pages** opens the export choices with **Done**. **Make book**: the
+    progress counts the articles in the app's font; open the book: the cover, then
+    Contents on page 2, whose titles open their articles; the footer's page numbers match
+    the reader's; the reader's Contents lists Contents and the three articles. The book is
+    in the Library after a few seconds, under its name.
 
 ## Debugging
 

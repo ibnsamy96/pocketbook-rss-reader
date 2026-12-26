@@ -64,7 +64,7 @@ You need the -dev packages of freetype, harfbuzz, fribidi, libpng, expat and lib
 
 ```sh
 cmake -S . -B build-host && cmake --build build-host -j
-(cd build-host && ctest)                 # store, feed (parser), text (with the EN/AR strings check), data (stars, notes, tags, maximum), sync (two-step check and downloading again, against tests/data served by a local python3 http.server), applabel (the name on the Applications screen), srcfile (JSON and OPML sources files), export (article PDFs with a header, footer, highlights and notes; their text is checked with pdftotext and pdfinfo from poppler-utils when installed)
+(cd build-host && ctest)                 # store, feed (parser), text (with the EN/AR strings check), data (stars, notes, tags, maximum), sync (two-step check and downloading again, against tests/data served by a local python3 http.server), applabel (the name on the Applications screen), srcfile (JSON and OPML sources files), export (article PDFs with a header, footer, highlights and notes, and books with every cover, in English and Arabic; their text is checked with pdftotext and pdfinfo from poppler-utils when installed, and the books' structure, bookmarks and contents links with qpdf when installed)
 ```
 
 Tools:
@@ -73,7 +73,7 @@ Tools:
 | --- | --- |
 | `refresh_cli <data_dir> [--import FILE] [--add NAME URL] [--cancel-after S]` | runs a real check and download of everything on the PC and prints every overlay line (state, counts, reason); `--import` first adds the sources of a JSON or OPML file (folders become tags); `--cancel-after` presses Cancel from another thread |
 | `update_cli <releases-url> <apps_dir> [version]` | runs the in-app update against a release server (see releasing.md) |
-| `ui_shots <fonts_dir> <data_dir> <out_dir> [live_dir]` | renders every screen in EN and AR to PNG, including the font list (using `/usr/share/fonts/truetype/dejavu` as the reader's fonts), search, share, select mode, an article with pictures, the Add sources page, the PDF export screen the Check feeds overlay in every state, and the headlines page. It also writes sample PDFs (every template, every theme) into `<data_dir>/Articles`. Pass a copy of the data dir, because it is modified. With `live_dir`, it also taps Check feeds for real on that data dir and saves the overlay |
+| `ui_shots <fonts_dir> <data_dir> <out_dir> [live_dir]` | renders every screen in EN and AR to PNG, including the font list (using `/usr/share/fonts/truetype/dejavu` as the reader's fonts), search, share, select mode, an article with pictures, the Add sources page, the PDF export screen, Make a book (it saves a book into `<data_dir>/Articles`), the Check feeds overlay in every state, and the headlines page. It also writes sample PDFs (every template, every theme) into `<data_dir>/Articles`. Pass a copy of the data dir, because it is modified. With `live_dir`, it also taps Check feeds for real on that data dir and saves the overlay |
 | `feed_dump <file>` / `page_dump <file>` | shows what the feed parser / page extractor sees |
 | `render_text <fonts_dir> <out.png> [font.ttf [bold.ttf]]` | Arabic/bidi text rendering test page; `fonts_dir` stands in for the reader's font folder (Automatic is picked from it); with a font file, shows fallback to Automatic |
 

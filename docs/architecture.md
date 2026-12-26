@@ -10,8 +10,9 @@ and PC tools that render the same screens to PNG.
 | `src/text.c` | text engine: FriBidi (bidi levels) + own L2 reordering + HarfBuzz shaping + FreeType rendering, line breaking, ellipsis, font fallback; a sink that receives positioned glyphs instead (PDF) |
 | `src/brand.c` | the app's name (Al-Saheefa, الصحيفة) drawn in its own fonts: Literata for the English name, Rakkas for the Arabic name (see The name below) |
 | `src/applabel.c` | the name on the reader's Applications screen: adds the app's lines to `system/language/<lang>.txt` (see The name below) |
-| `src/pdf.c` | small PDF writer: embedded Type0 fonts, ToUnicode, ActualText, JPEG pictures, Flate (zlib) |
-| `src/export.c` | PDF page templates and colour themes, page layout drawn to a PDF or to the screen (preview of any page); header (from page 2) and footer; the article's highlights as bands under the text, their notes numbered in the margin and listed after the article; notes export (PDF, text, Markdown) |
+| `src/pdf.c` | small PDF writer: embedded Type0 fonts, ToUnicode, ActualText, JPEG pictures, Flate (zlib); each page compressed as it ends; links, bookmarks (outlines), moving pages, lines, shapes and clipping |
+| `src/export.c` | PDF page templates and colour themes, page layout drawn to a PDF or to the screen (preview of any page); header (from page 2) and footer; the article's highlights as bands under the text, their notes numbered in the margin and listed after the article; notes export (PDF, text, Markdown); books: the contents (with links), bookmarks and page numbers across the book, and the cover previews |
+| `src/export_cover.c` | the six book covers (Front page, Frame, Block, Minimal, Pattern, Picture), drawn to a PDF or to the screen with the drawing functions `export.c` shares through `export_internal.h` |
 | `src/prefs.c` | display and reading choices: theme and colors, reading mode and values, zen, one-time tips, notes view and export choices (saved in `settings.json`) |
 | `src/notes.c` | highlights and notes (`notes.json`), kept when their article is deleted |
 | `src/tags.c` | the user's tags (`tags.json`): names, colors, ids never reused; the 10-color palette with each color's gray tone and pattern |
@@ -47,7 +48,8 @@ and PC tools that render the same screens to PNG.
 | `src/ui_display.c`, `ui_reading.c` | Appearance (theme, custom colors, reading mode) and Reading (font, sizes, spacing, preview) |
 | `src/ui_search.c` | search results |
 | `src/ui_share.c` | share panel: QR code (`third_party/qrcodegen`), link, Export PDF |
-| `src/ui_export.c` | PDF export screen: templates, themes, font, preview |
+| `src/ui_export.c` | PDF export screen: templates, themes, font, preview; also a book's article pages (Done instead of Export) |
+| `src/ui_book.c` | Make a book: the name (typed or suggested), the cover cards, the article pages, Make book with progress |
 | `src/ui_refresh.c` | Check feeds overlay (checking or downloading): worker thread, timer, per-line partial updates, cancel; owns the headlines of the last check |
 | `src/ui_headlines.c` | headlines page: groups per source, ticks, search, Download selected/all; the shared headline row (also drawn as examples on the suggested-words page) |
 | `src/ui_keywords.c` | suggested words: word chips, Add word, the two modes with example headlines |
@@ -71,7 +73,7 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 
 | Path | Contents |
 | --- | --- |
-| `settings.json` | language, `library_visible` (0/1), `last_version`, font (`{"family","regular","bold"}` file paths, absent = Automatic), `pdf` (`{"template","theme","font","header","footer","highlights"}`, font absent = the app's font; header = bits title 1, source 2, date 4, absent = 3; footer = bits page number 1, app name 2, site 4, export date 8, absent = 3; highlights 0 off, 1 shown, 2 shown with the notes), `filter` (`{"read":0 all/1 unread/2 read,"star","sources":[urls],"tags":[tag ids],"untagged":true}`, absent = no filters; an article passes the tag part if it has any of the tags, or no tag with `untagged`), `keywords` (`[words]`, at most 50), `suggest` (`"highlight"` or `"tick"`), `excluded` (`[words]`), `theme` (`{"mode":"device|light|dark|custom","bg","fg","invert_pictures"}`), `reading` (sizes, spacing, margin, align; the mode is worked out from the values), `zen`, `tips` (bits of one-time tips shown), `notes_view` (`"article"`/`"all"`), `notes_export` (`{"format","group","newest","include"}`) |
+| `settings.json` | language, `library_visible` (0/1), `last_version`, font (`{"family","regular","bold"}` file paths, absent = Automatic), `pdf` (`{"template","theme","font","header","footer","highlights","cover"}`, font absent = the app's font; header = bits title 1, source 2, date 4, absent = 3; footer = bits page number 1, app name 2, site 4, export date 8, absent = 3; highlights 0 off, 1 shown, 2 shown with the notes; cover = the book cover, 0 Front page, 1 Frame, 2 Block, 3 Minimal, 4 Pattern, 5 Picture), `filter` (`{"read":0 all/1 unread/2 read,"star","sources":[urls],"tags":[tag ids],"untagged":true}`, absent = no filters; an article passes the tag part if it has any of the tags, or no tag with `untagged`), `keywords` (`[words]`, at most 50), `suggest` (`"highlight"` or `"tick"`), `excluded` (`[words]`), `theme` (`{"mode":"device|light|dark|custom","bg","fg","invert_pictures"}`), `reading` (sizes, spacing, margin, align; the mode is worked out from the values), `zen`, `tips` (bits of one-time tips shown), `notes_view` (`"article"`/`"all"`), `notes_export` (`{"format","group","newest","include"}`) |
 | `notes.json` | `{"notes":[{"id","article_id","article_title","source_name","link","quote","note","start","end","created","edited"}]}`; `start`/`end` are character offsets in the article text (all text blocks in order). The title and quote are copies, so a note outlives its article. After a Download again, `notes_reanchor` moves each highlight whose quote is no longer at `start`/`end` to where the quote is found |
 | `tags.json` | `{"next":7,"tags":[{"id":3,"name":"Sport","color":"green"}]}`, at most 50; names are unique after `search_normalize`; `next` keeps ids from being reused. Colors: red, orange, yellow, green, teal, blue, purple, pink, brown, gray |
 | `reading.json` | reading statistics: per day (seconds, pages, opened, finished, words), per article, per hour and weekday. One page view counts at most 5 minutes |
@@ -336,6 +338,30 @@ text file only when those don't match. It is a substring match.
   space comes from the file's SOF marker. Page streams are Flate-compressed.
 - Output: `<storage root>/Articles/<YYYY-MM-DD> <title>.pdf` (`/\:*?"<>|` and control
   characters replaced, title cut to 80 bytes, ` (2)` etc. instead of overwriting).
+
+### Books
+
+- `export_book` writes one PDF: the cover (`export_cover.c`) on page 1, then each
+  article from a new page with the article export's options, in a document with
+  `book = 1` and `page_base` set, so the footer shows the page number counted from the
+  cover (alone, without the total).
+- The contents is laid out first (`toc_build`), only to know how many pages it takes:
+  the articles' page numbers depend on it. It is drawn after the articles, when their
+  pages are known, and `pdf_move_pages` moves its pages to just after the cover. Each
+  entry is one `/Link` (`/Dest [page /Fit]`); bookmarks are one level: Contents, then
+  every article. Links and bookmarks name pages by their final position.
+- Each page's content stream is compressed as the page ends, so a book of 100 articles
+  holds one uncompressed page at a time.
+- Between articles the progress callback draws on the screen: the PDF sink is unset
+  and the temporary font paused (`text_temp_font_pause`), so the dialog uses the app's
+  font and none of it reaches the PDF.
+- The covers use vector shapes (`pdf_line`, `pdf_polygon`, `pdf_frame`) and, for the
+  Picture cover, the first article picture cropped to fill its box (`pdf_clip_begin`);
+  without any picture the Block cover is drawn. The book's name is set in the name's
+  fonts (Literata, with Rakkas for Arabic). The six previews on Make a book are drawn in
+  one font session (`export_cover_previews`).
+- Output: `<storage root>/Articles/<book name>.pdf` (same character rules, ` (2)`
+  etc. instead of overwriting), with the name as the PDF's title.
 
 ## Share
 

@@ -129,6 +129,10 @@ Settings → About & help → **What is Al-Saheefa?**
 | --- | --- | --- | --- |
 | <img src="screenshots/pdf-page-en.png" width="200"> | <img src="screenshots/pdf-page-ar.png" width="200"> | <img src="screenshots/export-page2-en.png" width="200"> | <img src="screenshots/export-page2-ar.png" width="200"> |
 
+| Book, in select mode | Make a book | إنشاء كتاب | صفحات المقالات |
+| --- | --- | --- | --- |
+| <img src="screenshots/select-book-en.png" width="200"> | <img src="screenshots/book-en.png" width="200"> | <img src="screenshots/book-ar.png" width="200"> | <img src="screenshots/book-pages-ar.png" width="200"> |
+
 | Update available | تحديث متاح | Guide | الدليل |
 | --- | --- | --- | --- |
 | <img src="screenshots/update-en.png" width="200"> | <img src="screenshots/update-ar.png" width="200"> | <img src="screenshots/guide-en.png" width="200"> | <img src="screenshots/guide-ar.png" width="200"> |
@@ -238,6 +242,7 @@ filters on, only the articles that pass them).
 - **Delete** asks first, then deletes the ticked articles with their pictures.
   A deleted article is not offered again by the next check, even if it is still
   in the feed.
+- **Book**, at the top, makes one PDF of the ticked articles (see Books, below).
 - **Done** (or the Back or Menu key) leaves select mode.
 
 ### Tags
@@ -461,6 +466,37 @@ to a computer over USB.
 
 The text in the PDF can be selected, copied and searched, Arabic included. Your
 choices are remembered for the next export.
+
+### Books
+
+Tick articles in select mode (up to 100) and tap **Book** at the top. **Make a book**
+opens:
+
+- **Book name**: tap it to type a name, or tap one of the suggestions under it: a tag
+  all the ticked articles have, their source when they all come from the same one,
+  **Reading, \<month\> \<year\>** and **Selected articles**. It starts as the first
+  suggestion.
+- **Cover**, six designs, each shown with your book's name and articles:
+  - **Front page**: the name as a newspaper's masthead, the date, the number of
+    articles and the first headlines in columns;
+  - **Frame**: the name in a double frame;
+  - **Block**: the name on a solid band of the colors' accent, with the first titles
+    under it;
+  - **Minimal**: the name under a short rule;
+  - **Pattern**: the name on a panel over a pattern of stars;
+  - **Picture**: the picture of the first article that has one, with the name under
+    it. If none of the articles has a picture, the book gets the Block cover.
+- **Article pages**: the same choices as Export PDF (template, colors, font, header,
+  footer and highlights). They are the same settings, so a change here also applies to
+  the next article you export.
+- **Make book** shows how far it has got, then saves `<book name>.pdf` in the
+  `Articles` folder (an existing file is never overwritten) and offers **Open**.
+
+The book starts with its cover, then **Contents**: each article's title, source, date
+and page number, and tapping a title opens that page. Each article starts on a new
+page. The page numbers count from the cover, so they match the page the reader shows.
+The reader's own Contents list (bookmarks) has Contents and every article. The cover
+you chose is remembered.
 
 ### Manage sources
 

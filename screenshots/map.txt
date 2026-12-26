@@ -50,6 +50,12 @@ opml-folders-ar ar_opml_folders
 opml-folders-en en_opml_folders
 pdf-page-ar ar_pdf_page_notes
 pdf-page-en en_pdf_page_notes
+book-ar ar_book_named
+book-en en_book_named
+book-pages-ar ar_book_pages
+book-pages-en en_book_pages
+select-book-ar ar_select_book
+select-book-en en_select_book
 refresh-ar ar_check_running
 refresh-en en_check_running
 refresh-finished-en en_refresh_finished
