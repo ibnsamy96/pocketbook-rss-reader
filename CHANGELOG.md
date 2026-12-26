@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0 - 2026-12-26
+
+• Add sources: type a source, import a JSON file, or import an OPML file from another feed reader (its folders can become tags).
+• Export asks for the format: OPML for other feed readers, or JSON, a full backup with tags and maximums.
+• Syncing with sources files is gone for now. Synced sources stay, as your own.
+• The file list names each file's folder (Main folder, Download, the app's folder, SD card).
+
 ## 2.0.0 - 2026-12-26
 
 - RSS Reader is now Al-Saheefa (الصحيفة), Arabic for "the newspaper". Its name heads the home page, in its own fonts.
