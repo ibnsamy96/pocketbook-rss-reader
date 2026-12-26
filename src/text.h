@@ -55,6 +55,20 @@ void text_preview_end(void);
 /* 1 once a fallback font is loaded. */
 int text_ready(void);
 
+/* The app's name has its own fonts: Literata for Latin letters, Rakkas for
+ * Arabic (regular faces; files that are always kept loaded). Returns -1 if
+ * either cannot be loaded (then neither is used). */
+int text_set_brand(const char *latin, const char *arabic);
+typedef enum {
+    TBRAND_LATIN = 0, /* Literata alone (its line metrics) */
+    TBRAND_ARABIC,    /* Rakkas alone */
+    TBRAND_BOTH,      /* Literata, with Rakkas for what it lacks */
+} text_brand_t;
+/* Until text_brand_end(), new layouts use the name's fonts. Returns -1 (and
+ * changes nothing, so nothing to end) when they aren't loaded. Doesn't nest. */
+int text_brand_begin(text_brand_t which);
+void text_brand_end(void);
+
 /* 1 if the first strong character of s is right-to-left. */
 int text_is_rtl(const char *utf8);
 
@@ -128,6 +142,8 @@ int text_draw_dir(const char *utf8, int size, font_style_t style, int x, int y, 
  * each line, and glyph() for each glyph. Positions are 26.6 fixed point in
  * layout units, y growing downwards, at the glyph's baseline. chars are the
  * characters the glyph stands for (NULL for a mark or second glyph). */
+/* Face ids seen by a sink are below this. */
+#define TEXT_MAX_FACES 16
 typedef struct {
     void *ud;
     void (*line)(void *ud, const uint32_t *text, int n, int rtl, int begin);

@@ -385,7 +385,7 @@ static void sink_line(void *ud, const uint32_t *text, int n, int rtl, int begin)
 static void sink_glyph(void *ud, int face, uint32_t gid, int x, int y, int size, const uint32_t *chars, int nchars)
 {
     doc_t *d = ud;
-    if (face < 0 || face >= 8)
+    if (face < 0 || face >= TEXT_MAX_FACES)
         return;
     if (!(d->faces_done & (1u << face))) {
         d->faces_done |= 1u << face;

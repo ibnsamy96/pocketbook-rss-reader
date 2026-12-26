@@ -14,14 +14,18 @@
 
 /* ------------------------------------------------------------------ fonts */
 
-/* Three font roles, each with a regular and a bold face:
+/* Font roles, each with a regular and a bold face:
  *   MAIN      the font the user chose (empty when the default is used)
  *   FALLBACK  Automatic's font (fonts_apply): always loaded, draws whatever
  *             the main font has no glyphs for
  *   PREVIEW   a font shown in the font list, loaded only while drawing it
+ *   BRAND     the app's name in Latin letters (Literata), and
+ *   BRAND_AR  in Arabic (Rakkas): used only inside text_brand_begin/end
  * A face id ("fid") is role * TFONT_COUNT + style. */
-enum { ROLE_MAIN = 0, ROLE_FALLBACK = 1, ROLE_PREVIEW = 2, ROLE_COUNT };
+enum { ROLE_MAIN = 0, ROLE_FALLBACK = 1, ROLE_PREVIEW = 2, ROLE_BRAND = 3, ROLE_BRAND_AR = 4, ROLE_COUNT };
 #define NFID (ROLE_COUNT * TFONT_COUNT)
+/* Text sinks (the PDF) keep one slot per face id. */
+typedef char nfid_fits_sinks[NFID <= TEXT_MAX_FACES ? 1 : -1];
 
 typedef struct {
     FT_Face ft;
@@ -42,6 +46,9 @@ static hb_buffer_t *hbbuf;
 /* Role used as the primary font: MAIN, FALLBACK (no font chosen) or PREVIEW. */
 static int primary_role = ROLE_FALLBACK;
 static int saved_primary_role = ROLE_FALLBACK;
+/* Role that draws what the primary role lacks: FALLBACK, except for the
+ * app's name (text_brand_begin). */
+static int fallback_role = ROLE_FALLBACK;
 
 static int fid_of(int role, int style) { return role * TFONT_COUNT + style; }
 
@@ -380,6 +387,52 @@ void text_preview_end(void)
     role_free(ROLE_PREVIEW);
 }
 
+static char *brand_latin, *brand_arabic;
+static int brand_open, brand_saved_primary, brand_saved_fallback;
+
+int text_set_brand(const char *latin, const char *arabic)
+{
+    if (!latin || !arabic)
+        return -1;
+    if (same_path(latin, brand_latin) && same_path(arabic, brand_arabic) &&
+        fonts[fid_of(ROLE_BRAND, TFONT_REGULAR)].ft && fonts[fid_of(ROLE_BRAND_AR, TFONT_REGULAR)].ft)
+        return 0;
+    free(brand_latin);
+    free(brand_arabic);
+    brand_latin = brand_arabic = NULL;
+    if (role_load(ROLE_BRAND, latin, NULL) || role_load(ROLE_BRAND_AR, arabic, NULL)) {
+        fprintf(stderr, "text: cannot load the name's fonts %s, %s\n", latin, arabic);
+        role_free(ROLE_BRAND);
+        role_free(ROLE_BRAND_AR);
+        return -1;
+    }
+    brand_latin = strdup(latin);
+    brand_arabic = strdup(arabic);
+    return 0;
+}
+
+int text_brand_begin(text_brand_t which)
+{
+    if (brand_open || !fonts[fid_of(ROLE_BRAND, TFONT_REGULAR)].ft || !fonts[fid_of(ROLE_BRAND_AR, TFONT_REGULAR)].ft)
+        return -1;
+    brand_open = 1;
+    brand_saved_primary = primary_role;
+    brand_saved_fallback = fallback_role;
+    /* One font alone keeps the line metrics to that font's. */
+    primary_role = which == TBRAND_ARABIC ? ROLE_BRAND_AR : ROLE_BRAND;
+    fallback_role = which == TBRAND_LATIN ? ROLE_BRAND : ROLE_BRAND_AR;
+    return 0;
+}
+
+void text_brand_end(void)
+{
+    if (!brand_open)
+        return;
+    brand_open = 0;
+    primary_role = brand_saved_primary;
+    fallback_role = brand_saved_fallback;
+}
+
 const unsigned char *text_face_data(int face, size_t *len, int *synth_bold)
 {
     if (face < 0 || face >= NFID || !fonts[face].blob)
@@ -426,10 +479,15 @@ void text_shutdown(void)
     for (int i = 0; i < NFID; i++)
         font_free(&fonts[i]);
     primary_role = saved_primary_role = ROLE_FALLBACK;
+    fallback_role = ROLE_FALLBACK;
+    brand_open = 0;
     text_set_auto_main(NULL, NULL);
     free(fallback_regular);
     free(fallback_bold);
     fallback_regular = fallback_bold = NULL;
+    free(brand_latin);
+    free(brand_arabic);
+    brand_latin = brand_arabic = NULL;
     if (hbbuf)
         hb_buffer_destroy(hbbuf);
     hbbuf = NULL;
@@ -442,7 +500,7 @@ int text_ascent(int size)
 {
     int best = 0;
     for (int r = 0; r < 2; r++) {
-        FT_Face f = fonts[fid_of(r ? ROLE_FALLBACK : primary_role, TFONT_REGULAR)].ft;
+        FT_Face f = fonts[fid_of(r ? fallback_role : primary_role, TFONT_REGULAR)].ft;
         int v = (int)ceil((double)f->ascender * size / f->units_per_EM);
         if (v > best)
             best = v;
@@ -454,7 +512,7 @@ static int descent(int size)
 {
     int best = 0;
     for (int r = 0; r < 2; r++) {
-        FT_Face f = fonts[fid_of(r ? ROLE_FALLBACK : primary_role, TFONT_REGULAR)].ft;
+        FT_Face f = fonts[fid_of(r ? fallback_role : primary_role, TFONT_REGULAR)].ft;
         int v = (int)ceil((double)-f->descender * size / f->units_per_EM);
         if (v > best)
             best = v;
@@ -664,8 +722,8 @@ static int weak_script(hb_script_t sc)
  * one font and its letters keep joining. */
 static void assign_fonts(const uint32_t *cp, int n, int style, uint8_t *role)
 {
-    if (primary_role == ROLE_FALLBACK) {
-        memset(role, ROLE_FALLBACK, (size_t)n);
+    if (primary_role == fallback_role) {
+        memset(role, (uint8_t)fallback_role, (size_t)n);
         return;
     }
     FT_Face pf = fonts[fid_of(primary_role, style)].ft;
@@ -703,7 +761,7 @@ static void assign_fonts(const uint32_t *cp, int n, int style, uint8_t *role)
         for (int i = a; i < b && covered; i++)
             if (!is_ignorable(cp[i]) && FT_Get_Char_Index(pf, cp[i]) == 0)
                 covered = 0;
-        memset(role + a, covered ? primary_role : ROLE_FALLBACK, (size_t)(b - a));
+        memset(role + a, covered ? primary_role : fallback_role, (size_t)(b - a));
         a = b;
     }
     free(sc);

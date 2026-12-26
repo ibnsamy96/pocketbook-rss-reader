@@ -28,7 +28,7 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 # Platform-independent modules (shared by device and host builds).
-set(CORE_SOURCES src/gfx.c src/text.c src/fonts.c src/i18n.c src/util.c src/store.c src/prefs.c src/notes.c src/stats.c src/tags.c src/charset.c src/charset_tables.c
+set(CORE_SOURCES src/gfx.c src/text.c src/brand.c src/fonts.c src/i18n.c src/util.c src/store.c src/prefs.c src/notes.c src/stats.c src/tags.c src/charset.c src/charset_tables.c
                  src/html.c src/feed.c src/img.c src/net.c src/sync.c src/search.c src/pdf.c src/export.c src/sha256.c src/update.c src/whatsnew.c third_party/cjson/cJSON.c
                  third_party/qrcodegen/qrcodegen.c)
 set(UI_SOURCES src/icons.c src/ui.c src/ui_list.c src/ui_article.c src/ui_sources.c src/ui_settings.c src/ui_display.c src/ui_reading.c src/ui_stats.c src/ui_qr.c src/ui_note.c src/ui_notes.c src/ui_notes_export.c src/ui_tags.c src/ui_form.c src/ui_files.c src/ui_fonts.c src/ui_search.c src/ui_share.c src/ui_refresh.c src/ui_export.c src/ui_guide.c
