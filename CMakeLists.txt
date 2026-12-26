@@ -88,7 +88,7 @@ if(PB_DEVICE)
 
   # ARM build of the refresh tool: checks HTTPS with the SDK's libcurl/OpenSSL.
   set(CLI_SOURCES ${CORE_SOURCES})
-  list(REMOVE_ITEM CLI_SOURCES src/gfx.c src/text.c src/fonts.c src/pdf.c src/export.c)
+  list(REMOVE_ITEM CLI_SOURCES src/gfx.c src/text.c src/brand.c src/fonts.c src/pdf.c src/export.c)
   add_executable(refresh_cli_arm tests/refresh_cli.c ${CLI_SOURCES})
   target_include_directories(refresh_cli_arm PRIVATE src third_party/cjson third_party/stb third_party/qrcodegen
                              "${PB_SYSROOT}/usr/include/freetype2" "${PB_SYSROOT}/usr/include/fribidi")
