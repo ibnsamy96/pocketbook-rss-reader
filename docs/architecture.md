@@ -27,6 +27,7 @@ and PC tools that render the same screens to PNG.
 | `src/icons.c` | icons drawn with gfx shapes (status icons, search, share, tag) |
 | `src/feed.c` | RSS 2.0 / RDF / Atom parser (expat), dates, images (media:*, enclosure) |
 | `src/xml.c` | what feeds and OPML files share before expat reads them: a BOM and spaces skipped, HTML entities and bare `&` rewritten, single-byte charsets (`charset.c`) |
+| `src/srcfile.c` | sources files, read and written: the app's JSON (with each source's tag name, maximum and on/off) and OPML (feeds at any depth, folders from the outlines around them; written with one folder per tag). Pure functions: the store imports and exports through them |
 | `src/html.c` | HTML to text, main-article extraction, og:image discovery, picture markers and their URLs |
 | `src/charset.c`, `charset_tables.c` | windows-1256, ISO-8859-6, windows-1252 to UTF-8 (the code-page tables are in `charset_tables.c`) |
 | `src/util.c` | strings, URLs, hashing, dates; file helpers: `file_write` (temp file and rename, for bodies and pictures) and `file_write_safe` (also fsync and a `.bak` of the previous version, for the JSON data files) |

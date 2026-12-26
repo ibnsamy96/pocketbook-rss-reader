@@ -254,6 +254,18 @@ int url_is_valid(const char *url)
     return 1;
 }
 
+char *url_host(const char *url)
+{
+    const char *p = strstr(url, "://");
+    p = p ? p + 3 : url;
+    const char *e = p;
+    while (*e && *e != '/' && *e != ':' && *e != '?')
+        e++;
+    if (e - p > 4 && strncmp(p, "www.", 4) == 0)
+        p += 4;
+    return xstrndup(p, (size_t)(e - p));
+}
+
 char *url_normalize(const char *url)
 {
     char *u = xstrdup(url ? url : "");

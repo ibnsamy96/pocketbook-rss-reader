@@ -47,6 +47,8 @@ const char *url_file_path(const char *url);
 int import_url_is_valid(const char *url);
 /* Normalized form used for duplicate detection (lowercase scheme/host, no trailing slash). */
 char *url_normalize(const char *url);
+/* The host of a URL without "www." (a source's name when it has none). malloc'd. */
+char *url_host(const char *url);
 /* Resolves a possibly relative URL against base. Returns malloc'd string. */
 char *url_resolve(const char *base, const char *ref);
 

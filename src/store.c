@@ -215,19 +215,6 @@ static cJSON *load_json(const char *rel)
 struct cJSON *store_json_load(const char *rel) { return load_json(rel); }
 int store_json_save(const char *rel, struct cJSON *root) { return save_json(rel, root); }
 
-/* Host part of a URL, used as a fallback source name. */
-static char *url_host(const char *url)
-{
-    const char *p = strstr(url, "://");
-    p = p ? p + 3 : url;
-    const char *e = p;
-    while (*e && *e != '/' && *e != ':' && *e != '?')
-        e++;
-    if (e - p > 4 && strncmp(p, "www.", 4) == 0)
-        p += 4;
-    return xstrndup(p, (size_t)(e - p));
-}
-
 /* ------------------------------------------------------------ settings */
 
 static int is_ignored(const char *url)
