@@ -69,6 +69,7 @@ typedef enum {
     ACT_EXPORT,
     ACT_OPEN_SOURCE,     /* param: source index */
     ACT_CHOOSE_FILE,
+    ACT_CHOOSE_OPML,
     ACT_PICK_FILE,       /* param: file index */
     ACT_FONTS,
     ACT_CHECK_UPDATES,
@@ -402,6 +403,8 @@ void filters_clear(void);
 void list_reset(void);
 /* Opens the source details screen; index -1 adds a new source. */
 void source_edit_open(int index);
+/* Opens the file picker for .json sources files (0) or OPML files (1). */
+void files_open(int opml);
 /* A headline row (headlines page, and the examples of the suggested-words
  * page) in the logical area lx..lx+w: checkbox, title (2 lines), "New" tag
  * and meta. A suggested one has a bar at the start edge, a star and a bold

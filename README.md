@@ -463,10 +463,10 @@ Open it from **Settings → Manage sources**.
   headlines from the source. Lowering the maximum below what the source has asks
   whether to delete the extra ones now (**Delete now**) or after the next download
   (**Later**). Manage sources shows "Max N" on sources that have one.
-- **Add** opens the **Add sources** page, which has the ways to add sources:
+- **Add** opens the **Add sources** page, which has the three ways to add sources:
   - **Add source**: type a name and a feed link (RSS or Atom). If you leave the name
     empty, the site's address is used.
-  - **Add from a file on this reader**: see Sources files below.
+  - **Import a JSON file** and **Import an OPML file**: see Sources files below.
 - **Delete**: shows a box on each source, and **Select all**. Tick the ones to delete,
   then choose at the bottom:
   - **Delete with articles**: their downloaded articles are deleted too.
@@ -481,13 +481,16 @@ Open it from **Settings → Manage sources**.
 
 ## Sources files
 
-A sources file lists feeds in this format:
+The app reads two kinds of sources files: its own JSON and OPML.
+
+**The app's JSON** lists sources in this format:
 
 ```json
 {
   "sources": [
     { "name": "الجزيرة نت", "url": "https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/73d0e1b4-532f-45ef-b135-bfdff8b8cab9" },
-    { "name": "BBC News", "url": "https://feeds.bbci.co.uk/news/rss.xml" }
+    { "name": "BBC News", "url": "https://feeds.bbci.co.uk/news/rss.xml", "tag": "News", "max": 100 },
+    { "name": "Old blog", "url": "https://example.com/feed.xml", "disabled": true }
   ]
 }
 ```
@@ -495,13 +498,30 @@ A sources file lists feeds in this format:
 - `url` must start with `http://` or `https://`. Entries without a valid link are
   skipped, and so are duplicates.
 - `name` is optional. The site's address is used if it is missing.
+- `tag`, `max` and `disabled` are optional: the source's tag (its name), its maximum
+  articles, and `true` for a source that is turned off. Export writes them, so an
+  Export file is a full backup of your sources.
 - A ready-made example comes with the app: `applications/rssreader/sources-sample.json`.
 
-On the **Add sources** page, **Add from a file on this reader** adds the sources of a
-file once. Tap **Choose file** and pick a `.json` file. The app looks in the main
-folder, the `Download` folder, `applications/rssreader` and the SD card. The sources
-are added exactly as if you had typed them, and duplicates are skipped. Use this to
-restore an Export backup, or to try `sources-sample.json`.
+**OPML** is the file other feed readers export and import. The app reads every feed in
+it (an `outline` with an `xmlUrl`, at any depth). A feed's name is its `title`, or its
+`text`. Feeds can be in folders (outlines around them), which can become tags.
+
+To add the sources of a file, open **Settings → Manage sources → Add**, tap **Choose
+file** under **Import a JSON file** or **Import an OPML file**, and pick the file. The
+app looks in the main folder, the `Download` folder, `applications/rssreader` and the
+SD card, for `.json` files or for `.opml` and `.xml` files.
+
+- The sources are added once, exactly as if you had typed them. Links that are already
+  on the reader are skipped, and their settings stay as they are. A message says how
+  many were added and skipped.
+- A JSON file's tags are made if they don't exist yet. Use this to restore an Export
+  backup, or to try `sources-sample.json`.
+- If an OPML file has folders, the app asks **Use the folders as tags?** **Yes** gives
+  each feed the tag named after its folder, and makes the tags that don't exist yet.
+  **No** adds the feeds without tags. **Cancel** adds nothing.
+- The reader keeps at most 50 tags. When they are all used, the other sources come
+  without a tag.
 
 Up to version 2.0.0 the app could also keep sources in sync with a file. Since 2.1.0
 every source is your own: the sources that came from a synced file stay, and the files

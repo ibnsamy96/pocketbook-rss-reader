@@ -1110,6 +1110,80 @@ static void run(lang_t lang)
     shot("file_imported");
     ui_key(UIK_BACK);
 
+    /* An OPML file from another feed reader: two folders, and one feed that is
+     * here already. */
+    {
+        char op[1100];
+        snprintf(op, sizeof(op), "%s/my-feeds.opml", storage_root);
+        const char *x =
+            lang == LANG_AR
+                ? "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"2.0\"><head><title>خلاصاتي</title></head>"
+                  "<body><outline text=\"طبخ\">"
+                  "<outline type=\"rss\" text=\"نار هادئة\" xmlUrl=\"https://nar-hadia.example/feed.xml\"/>"
+                  "<outline type=\"rss\" text=\"طريق التوابل\" xmlUrl=\"https://tariq-tawabil.example/rss\"/></outline>"
+                  "<outline text=\"سفر\">"
+                  "<outline type=\"rss\" text=\"شواطئ بعيدة\" xmlUrl=\"https://shawatie.example/atom.xml\"/>"
+                  "<outline type=\"rss\" text=\"قطارات الليل\" xmlUrl=\"https://qitarat.example/feed\"/></outline>"
+                  "<outline type=\"rss\" text=\"نشرة الدوائر\" xmlUrl=\"https://dawaer.example/ar/rss.xml\"/>"
+                  "</body></opml>\n"
+                : "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"2.0\"><head><title>My feeds</title></head>"
+                  "<body><outline text=\"Food\">"
+                  "<outline type=\"rss\" text=\"Slow Simmer\" xmlUrl=\"https://slow-simmer.example/feed.xml\"/>"
+                  "<outline type=\"rss\" text=\"Spice Route\" xmlUrl=\"https://spice-route.example/rss\"/></outline>"
+                  "<outline text=\"Travel\">"
+                  "<outline type=\"rss\" text=\"Far Shores\" xmlUrl=\"https://far-shores.example/atom.xml\"/>"
+                  "<outline type=\"rss\" text=\"Night Trains\" xmlUrl=\"https://night-trains.example/feed\"/></outline>"
+                  "<outline type=\"rss\" text=\"Circuit Notes\" xmlUrl=\"https://circuit-notes.example/en/rss.xml\"/>"
+                  "</body></opml>\n";
+        file_write(op, x, strlen(x));
+        const char *f1 = lang == LANG_AR ? "طبخ" : "Food", *f2 = lang == LANG_AR ? "سفر" : "Travel";
+        int before = store_source_count(), tags_before = tags_count(), ox, oy, ow, oh;
+
+        ui_goto(SCR_ADD_SOURCES);
+        screen_add_sources.action(ACT_CHOOSE_OPML, 0);
+        shot("files_opml");
+        screen_files.action(ACT_PICK_FILE, 0);
+        shot("opml_folders");
+        if (!ui_dialog_active())
+            fprintf(stderr, "opml-check: FAIL no folders question\n");
+        ui_key(UIK_BACK); /* Cancel */
+        if (ui_dialog_active() || ui_current() != SCR_FILES || store_source_count() != before)
+            fprintf(stderr, "opml-check: FAIL Cancel added sources or left the list\n");
+
+        /* No: the feeds come without tags. */
+        screen_files.action(ACT_PICK_FILE, 0);
+        if (hit_rect(ACT_DIALOG_ALT, &ox, &oy, &ow, &oh) == 0)
+            ui_tap(ox + ow / 2, oy + oh / 2);
+        if (store_source_count() != before + 4 || tags_count() != tags_before || ui_current() != SCR_SOURCES)
+            fprintf(stderr, "opml-check: FAIL No (sources %d, tags %d)\n", store_source_count() - before,
+                    tags_count() - tags_before);
+        ui_key(UIK_BACK); /* the message */
+        while (store_source_count() > before)
+            store_remove_source(store_source_count() - 1, 0);
+
+        /* Yes: each folder becomes a tag. */
+        ui_goto(SCR_ADD_SOURCES);
+        screen_add_sources.action(ACT_CHOOSE_OPML, 0);
+        screen_files.action(ACT_PICK_FILE, 0);
+        if (hit_rect(ACT_DIALOG_OK, &ox, &oy, &ow, &oh) == 0)
+            ui_tap(ox + ow / 2, oy + oh / 2);
+        shot("opml_imported");
+        int t1 = tags_find(f1), t2 = tags_find(f2), tagged = 0;
+        for (int i = 0; i < store_source_count(); i++)
+            tagged += t1 && t2 && (store_source(i)->tag == t1 || store_source(i)->tag == t2);
+        if (store_source_count() != before + 4 || tags_count() != tags_before + 2 || tagged != 4)
+            fprintf(stderr, "opml-check: FAIL Yes (sources %d, tags %d, tagged %d)\n", store_source_count() - before,
+                    tags_count() - tags_before, tagged);
+        ui_key(UIK_BACK);
+        /* The later scenes show the demo's sources and tags only. */
+        while (store_source_count() > before)
+            store_remove_source(store_source_count() - 1, 0);
+        tags_delete(t1);
+        tags_delete(t2);
+        tags_save();
+        store_save_sources();
+    }
+
     ui_do_export();
     shot("exported");
     ui_key(UIK_BACK);

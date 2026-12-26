@@ -1,5 +1,5 @@
 /* Form screens: source details (add / view / edit / delete) and Add sources
- * (type one, or add once from a file on the reader). */
+ * (type one, or add once from a JSON or OPML file on the reader). */
 #include "icons.h"
 #include "platform.h"
 #include "store.h"
@@ -339,9 +339,15 @@ static void add_draw(void)
     gfx_hline(m, y, w, px(2), GFX_GRAY);
     y += px(32);
 
-    /* 2. Add once from a file on the reader. */
-    y = draw_section_head(y, tr(S_FROM_FILE_TITLE), tr(S_CHOOSE_FILE), BTN_OUTLINE, ACT_CHOOSE_FILE);
-    draw_paragraph(tr(S_FROM_FILE_HINT), y + px(12), FS.small + px(1), GFX_DARK);
+    /* 2. Add once from a JSON file on the reader (the app's own backup). */
+    y = draw_section_head(y, tr(S_IMPORT_JSON), tr(S_CHOOSE_FILE), BTN_OUTLINE, ACT_CHOOSE_FILE);
+    y = draw_paragraph(tr(S_IMPORT_JSON_HINT), y + px(12), FS.small + px(1), GFX_DARK) + px(32);
+    gfx_hline(m, y, w, px(2), GFX_GRAY);
+    y += px(32);
+
+    /* 3. Add once from an OPML file (from another feed reader). */
+    y = draw_section_head(y, tr(S_IMPORT_OPML), tr(S_CHOOSE_FILE), BTN_OUTLINE, ACT_CHOOSE_OPML);
+    draw_paragraph(tr(S_IMPORT_OPML_HINT), y + px(12), FS.small + px(1), GFX_DARK);
 }
 
 static void add_action(action_t a, int param)
@@ -352,7 +358,8 @@ static void add_action(action_t a, int param)
         source_edit_open(-1);
         break;
     case ACT_CHOOSE_FILE:
-        ui_goto(SCR_FILES);
+    case ACT_CHOOSE_OPML:
+        files_open(a == ACT_CHOOSE_OPML);
         break;
     default:
         break;

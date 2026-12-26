@@ -22,8 +22,10 @@
 9. **Manage sources**: tick two sources, delete them, and check their articles are gone.
    Open a source, rename it, and check the list shows the new name.
 10. **Export**, then check `Al-Saheefa-sources-<date>.json` in the main folder over USB.
-11. **Add → Choose file → sources-sample.json**: new sources are added and duplicates
-    are skipped.
+11. **Add → Import a JSON file → sources-sample.json**: new sources are added and
+    duplicates are skipped. Then **Import an OPML file** with a file exported from
+    another feed reader, with folders: Cancel adds nothing, Yes adds the feeds with
+    their folders as tags (Settings → Tags), and importing it again skips them all.
 12. **Update from 2.0.0 with a synced sources file**: its sources are still there, as
     your own (a source's details no longer say where it came from), and Add sources
     no longer offers Sync with sources files.

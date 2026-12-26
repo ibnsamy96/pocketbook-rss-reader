@@ -56,8 +56,8 @@ and PC tools that render the same screens to PNG.
 | `src/ui_guide.c` | guide overlay: callouts pointing at the screens' real tap areas (`hit_rect`) over a faded screen; the first-start tour (opening with a welcome card that shows the name) and the "What's new" card |
 | `src/ui_fonts.c` | font list with previews (for the app, or for PDFs), "How to add a font" page |
 | `src/ui_sources.c` | manage sources: on/off switches, delete mode, export |
-| `src/ui_form.c` | source details (add/edit/delete), Add sources page (three ways, sources-file links) |
-| `src/ui_files.c` | `.json` file picker |
+| `src/ui_form.c` | source details (add/edit/delete), Add sources page (Add source, Import a JSON file, Import an OPML file) |
+| `src/ui_files.c` | file picker for sources files (`.json`, or `.opml` and `.xml`); picking one imports it once (`store_import_sources`), asking first whether an OPML file's folders become tags |
 | `src/ui_settings.c` | the settings hub and its small sections: Language (with the no-Arabic-font notice), Sources and words, Device Library, About & help (a masthead with both names) |
 | `src/ui_story.c` | About & help → What is Al-Saheefa?: the story of the name and the newspapers, in pages that never split a newspaper's entry |
 | `src/ui_licenses.c` | About & help → Licenses: the list, and one license file reflowed into pages (rules, headings, wrapped lines joined) |

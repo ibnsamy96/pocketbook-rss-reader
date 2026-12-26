@@ -1,5 +1,7 @@
-/* File picker: .json files on the reader (main folder, Download, the app's
- * folder, SD card). Picking one adds its sources once. */
+/* File picker: sources files on the reader (main folder, Download, the app's
+ * folder, SD card), .json files or OPML files (.opml, .xml). Picking one adds
+ * its sources once; an OPML file with folders first asks whether they become
+ * tags. */
 #include "datafiles.h"
 #include "platform.h"
 #include "srcfile.h"
@@ -17,7 +19,7 @@
 #include <sys/stat.h>
 
 #define MAX_FILES 100
-#define MAX_JSON_BYTES (1 << 20)
+#define MAX_FILE_BYTES (2 << 20)
 
 typedef struct {
     char *path;
@@ -28,6 +30,9 @@ typedef struct {
 
 static file_entry_t files[MAX_FILES];
 static int nfiles, page, per_page = 6;
+static int opml_kind;     /* 1: OPML files are listed, 0: .json files */
+static srcfile_t pending; /* an OPML file read, waiting for the folders answer */
+static int has_pending;
 
 static void free_files(void)
 {
@@ -39,10 +44,15 @@ static void free_files(void)
     nfiles = 0;
 }
 
-static int ends_with_json(const char *name)
+static int ends_with(const char *name, const char *ext)
 {
-    size_t n = strlen(name);
-    return n > 5 && strcasecmp(name + n - 5, ".json") == 0;
+    size_t n = strlen(name), e = strlen(ext);
+    return n > e && strcasecmp(name + n - e, ext) == 0;
+}
+
+static int wanted_file(const char *name)
+{
+    return opml_kind ? ends_with(name, ".opml") || ends_with(name, ".xml") : ends_with(name, ".json");
 }
 
 /* The app's own state files are not sources files. */
@@ -61,14 +71,14 @@ static void scan_dir(const char *dir)
         return;
     struct dirent *e;
     while ((e = readdir(d)) && nfiles < MAX_FILES) {
-        if (e->d_name[0] == '.' || !ends_with_json(e->d_name) || is_own_file(dir, e->d_name))
+        if (e->d_name[0] == '.' || !wanted_file(e->d_name) || is_own_file(dir, e->d_name))
             continue;
         char path[PATH_MAX];
         int pl = snprintf(path, sizeof(path), "%s/%s", dir, e->d_name);
         if (pl < 0 || pl >= (int)sizeof(path))
             continue;
         struct stat st;
-        if (stat(path, &st) || !S_ISREG(st.st_mode) || st.st_size > MAX_JSON_BYTES)
+        if (stat(path, &st) || !S_ISREG(st.st_mode) || st.st_size > MAX_FILE_BYTES)
             continue;
         files[nfiles].path = xstrdup(path);
         files[nfiles].name = xstrdup(e->d_name);
@@ -125,7 +135,7 @@ static void draw(void)
     if (page >= pages())
         page = pages() - 1;
     if (!nfiles)
-        draw_centered_text(tr(S_NO_FILES), list_y, list_h, FS.summary + px(4), GFX_DARK);
+        draw_centered_text(tr(opml_kind ? S_NO_OPML_FILES : S_NO_FILES), list_y, list_h, FS.summary + px(4), GFX_DARK);
 
     int tw = ui_W - 2 * m;
     for (int k = 0; k < per_page; k++) {
@@ -150,6 +160,50 @@ static void draw(void)
     draw_pager(pager_y + px(2), pager_h - px(2), page, pages());
 }
 
+static void append_line(char *buf, size_t size, const char *line)
+{
+    size_t k = strlen(buf);
+    if (k < size)
+        snprintf(buf + k, size - k, "\n%s", line);
+}
+
+/* Adds what was read (folders as tags or not), goes back to where Add
+ * sources was opened from, and says what happened. Frees f. */
+static void import_read(srcfile_t *f, int use_folders)
+{
+    int skipped = 0, new_tags = 0;
+    int added = store_import_sources(f, use_folders, &skipped, &new_tags);
+    srcfile_free(f);
+    if (added)
+        store_save_sources();
+    if (new_tags)
+        tags_save();
+    char msg[512], line[128];
+    snprintf(msg, sizeof(msg), tr(S_ADDED_SKIPPED), added, skipped);
+    if (new_tags) {
+        snprintf(line, sizeof(line), tr(S_NEW_TAGS), new_tags);
+        append_line(msg, sizeof(msg), line);
+    }
+    if (added)
+        append_line(msg, sizeof(msg), tr(S_TAP_REFRESH));
+    ui_go_back_n(2); /* back past Add sources to where it was opened from */
+    ui_message(msg);
+}
+
+/* The folders question: 2 Yes (folders become tags), 1 No, 0 Cancel (nothing
+ * is added and the list stays). */
+static void on_folders(int answer, void *ud)
+{
+    (void)ud;
+    if (!has_pending)
+        return;
+    has_pending = 0;
+    if (answer == 0)
+        srcfile_free(&pending);
+    else
+        import_read(&pending, answer == 2);
+}
+
 static void pick(int i)
 {
     if (i < 0 || i >= nfiles)
@@ -157,25 +211,31 @@ static void pick(int i)
     size_t len;
     char *txt = file_read(files[i].path, &len);
     srcfile_t f;
-    int n = txt ? srcfile_read_json(txt, len, &f) : -1;
+    int n = -1;
+    if (txt)
+        n = opml_kind ? srcfile_read_opml(txt, len, &f) : srcfile_read_json(txt, len, &f);
     free(txt);
     if (n < 0) {
-        ui_message(tr(S_FILE_INVALID));
+        ui_message(tr(opml_kind ? S_OPML_INVALID : S_FILE_INVALID));
         return;
     }
-    int skipped = 0, new_tags = 0;
-    int added = store_import_sources(&f, 1, &skipped, &new_tags);
-    srcfile_free(&f);
-    if (added)
-        store_save_sources();
-    if (new_tags)
-        tags_save();
-    char msg[512];
-    int k = snprintf(msg, sizeof(msg), tr(S_ADDED_SKIPPED), added, skipped);
-    if (added)
-        snprintf(msg + k, sizeof(msg) - k, "\n%s", tr(S_TAP_REFRESH));
-    ui_go_back_n(2); /* back past Import to where it was opened from */
-    ui_message(msg);
+    if (opml_kind && f.nfolders > 0) {
+        if (has_pending)
+            srcfile_free(&pending);
+        pending = f;
+        has_pending = 1;
+        char q[256];
+        snprintf(q, sizeof(q), tr(S_OPML_FOLDERS_Q), n, f.nfolders);
+        ui_choice3(q, tr(S_NO), tr(S_YES), on_folders, NULL);
+        return;
+    }
+    import_read(&f, 1); /* a JSON file's tags come back */
+}
+
+void files_open(int opml)
+{
+    opml_kind = opml;
+    ui_goto(SCR_FILES);
 }
 
 static void action(action_t a, int param)
