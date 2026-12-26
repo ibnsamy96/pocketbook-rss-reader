@@ -12,13 +12,19 @@
 
 static int index_;
 static int preview_page, preview_pages; /* the page the preview shows, of how many */
+static int for_book; /* a book's article pages: Done instead of Export */
 
-void export_open(int article_index)
+static void open_for(int article_index, int book)
 {
     index_ = article_index;
     preview_page = 0;
+    for_book = book;
     ui_goto(SCR_EXPORT);
 }
+
+void export_open(int article_index) { open_for(article_index, 0); }
+
+void export_open_for_book(int article_index) { open_for(article_index, 1); }
 
 static const int tpl_names[EXP_TEMPLATE_COUNT] = {S_TPL_EREADER, S_TPL_A4, S_TPL_LARGE, S_TPL_TEXT};
 static const int theme_names[THEME_COUNT] = {S_THEME_CLASSIC, S_THEME_SEPIA, S_THEME_NIGHT, S_THEME_BLUE};
@@ -84,32 +90,6 @@ static int section_label(const char *s, int y)
     return text_draw_simple(s, FS.label, TFONT_BOLD, m, y, w, 1, align_start(), GFX_BLACK) + px(14);
 }
 
-/* A box that opens another page: its name, what is chosen (a few lines, in
- * gray) and a chevron at the end side. */
-#define TILE_TOP px(22)
-#define TILE_BOTTOM px(16)
-/* The height of a tile with a one-line name and one line of value. */
-static int tile_height_1(void)
-{
-    return TILE_TOP + text_line_height(FS.button) + px(10) + text_line_height(FS.small + px(1)) + TILE_BOTTOM;
-}
-
-static void tile(int lx, int y, int w, int h, const char *name, const char *value, action_t act)
-{
-    const int pad = px(24), cs = px(26), tw = w - 2 * pad - cs - px(16);
-    int vs = FS.small + px(1), vlh = text_line_height(vs);
-    int ty = y + TILE_TOP;
-    ty += text_draw_simple(name, FS.button, TFONT_BOLD, mx(lx + pad, tw), ty, tw, 2, align_start(), GFX_BLACK) +
-          px(10);
-    int lines = (y + h - TILE_BOTTOM - ty) / vlh;
-    if (lines > 0)
-        text_draw_simple(value, vs, TFONT_REGULAR, mx(lx + pad, tw), ty, tw, lines, align_start(), GFX_DARK);
-    draw_chevron_forward(lx + w - pad - cs, y + (h - cs) / 2, cs, GFX_BLACK);
-    int x = mx(lx, w);
-    gfx_frame(x, y, w, h, px(2), GFX_BLACK);
-    hit_add(x, y, w, h, act, 0);
-}
-
 /* "‹  2 / 5  ›" under the preview; the arrows turn its pages, as do the page
  * keys and a swipe. */
 static void preview_pager(int lx, int y, int w, int h)
@@ -146,7 +126,7 @@ static void card_frame(int lx, int y, int w, int h, int selected, action_t act, 
 
 static void draw(void)
 {
-    draw_header(tr(S_EXPORT_PDF), 1, NULL);
+    draw_header(tr(for_book ? S_BOOK_PAGES : S_EXPORT_PDF), 1, NULL);
     const article_t *a = store_article(index_);
     const int m = px(40), gap = px(16), cw = (ui_W - 2 * m - 3 * gap) / 4;
     const int bar_h = px(124), bar_y = ui_H - bar_h;
@@ -209,13 +189,14 @@ static void draw(void)
         preview_pager(m, y + ph + px(8), pw, pager_h);
     }
     int fh = tile_height_1(), gap_t = px(24);
-    tile(tx, y, tw, fh, tr(S_PDF_FONT), font_name(), ACT_PDF_FONT);
+    draw_link_tile(tx, y, tw, fh, tr(S_PDF_FONT), font_name(), ACT_PDF_FONT);
     char sum[1200];
     pdf_page_summary(sum, sizeof(sum));
-    tile(tx, y + fh + gap_t, tw, ph - fh - gap_t, tr(S_PDF_PAGE_TITLE), sum, ACT_PDF_PAGE);
+    draw_link_tile(tx, y + fh + gap_t, tw, ph - fh - gap_t, tr(S_PDF_PAGE_TITLE), sum, ACT_PDF_PAGE);
 
     gfx_hline(0, bar_y, ui_W, px(4), GFX_BLACK);
-    draw_button(m, bar_y + px(16), ui_W - 2 * m, bar_h - px(32), tr(S_EXPORT_BTN), BTN_FILLED, ACT_PDF_EXPORT, 0);
+    draw_button(m, bar_y + px(16), ui_W - 2 * m, bar_h - px(32), tr(for_book ? S_DONE : S_EXPORT_BTN), BTN_FILLED,
+                for_book ? ACT_BACK : ACT_PDF_EXPORT, 0);
 }
 
 static char saved_path[1500];

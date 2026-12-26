@@ -33,7 +33,7 @@ set(CORE_SOURCES src/gfx.c src/text.c src/brand.c src/applabel.c src/fonts.c src
                  third_party/qrcodegen/qrcodegen.c)
 set(UI_SOURCES src/icons.c src/ui.c src/ui_list.c src/ui_article.c src/ui_sources.c src/ui_settings.c src/ui_display.c src/ui_reading.c src/ui_stats.c src/ui_qr.c src/ui_note.c src/ui_notes.c src/ui_notes_export.c src/ui_tags.c src/ui_form.c src/ui_files.c src/ui_fonts.c src/ui_search.c src/ui_share.c src/ui_refresh.c src/ui_export.c src/ui_guide.c
     src/ui_filters.c src/ui_report.c src/ui_keywords.c src/ui_headlines.c src/ui_licenses.c src/ui_story.c
-    src/ui_pdf_page.c)
+    src/ui_pdf_page.c src/ui_book.c)
 
 if(PB_DEVICE)
   # ---- PocketBook device build -------------------------------------------

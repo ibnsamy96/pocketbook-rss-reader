@@ -1,5 +1,6 @@
 /* Main screen: the articles that pass the filters, newest first, one page
  * at a time. */
+#include "export.h"
 #include "icons.h"
 #include "store.h"
 #include "ui_internal.h"
@@ -205,7 +206,7 @@ static void draw(void)
     char count[64] = "";
     if (selecting) {
         snprintf(count, sizeof(count), tr(S_SELECTED_N), sel_count());
-        draw_header(tr(S_SELECT_ARTICLES), 0, count);
+        draw_header_button(tr(S_SELECT_ARTICLES), 0, count, ICON_BOOKS, tr(S_BOOK_BTN), ACT_MAKE_BOOK);
         if (n) {
             /* "Select all" row, as in Manage sources: the shown articles. */
             const int m = px(40), box = px(56), ay = px(116), ah = all_h();
@@ -345,6 +346,36 @@ static void action(action_t a, int param)
                 idx[k++] = i;
         tag_pick_articles(idx, k);
         free(idx);
+        break;
+    }
+    case ACT_MAKE_BOOK: {
+        int n = sel_count();
+        if (n == 0) {
+            ui_message(tr(S_SELECT_ARTICLES_FIRST));
+            break;
+        }
+        if (n > BOOK_MAX_ARTICLES) {
+            char msg[256];
+            snprintf(msg, sizeof(msg), tr(S_BOOK_TOO_MANY), BOOK_MAX_ARTICLES, n);
+            ui_message(msg);
+            break;
+        }
+        /* In the list's order; any chosen article not shown (a filter
+         * changed) after them. */
+        int *idx = malloc(sizeof(int) * (size_t)n), k = 0;
+        char *done = calloc((size_t)(sel_n ? sel_n : 1), 1);
+        for (int v = 0; idx && done && v < nview; v++)
+            if (view[v] < sel_n && sel[view[v]] && !done[view[v]]) {
+                idx[k++] = view[v];
+                done[view[v]] = 1;
+            }
+        for (int i = 0; idx && done && i < sel_n && k < n; i++)
+            if (sel[i] && !done[i])
+                idx[k++] = i;
+        if (k)
+            book_open(idx, k);
+        free(idx);
+        free(done);
         break;
     }
     case ACT_DELETE_SELECTED: {

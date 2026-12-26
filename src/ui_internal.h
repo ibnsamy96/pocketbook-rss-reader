@@ -43,6 +43,7 @@ typedef enum {
     SCR_LICENSE,      /* one license text, in pages */
     SCR_STORY,        /* About > What is Al-Saheefa?, in pages */
     SCR_PDF_PAGE,     /* PDF export: header, footer and highlights */
+    SCR_BOOK,         /* select mode: the chosen articles as a PDF book */
     SCR_COUNT
 } screen_id;
 
@@ -177,6 +178,12 @@ typedef enum {
     ACT_PDF_HEAD,        /* param: a PDF_HEAD_* bit, turned on or off */
     ACT_PDF_FOOT,        /* param: a PDF_FOOT_* bit */
     ACT_PDF_HL,          /* param: PDF_HL_* */
+    ACT_MAKE_BOOK,       /* select mode: the chosen articles as a book */
+    ACT_BOOK_NAME,       /* the book's name: the keyboard */
+    ACT_BOOK_SUGGEST,    /* param: a suggested name */
+    ACT_BOOK_COVER,      /* param: COVER_* */
+    ACT_BOOK_PAGES,      /* the article pages: the export screen's choices */
+    ACT_BOOK_MAKE,
     ACT_TAGS,         /* opens the Tags page */
     ACT_TAG_OPEN,     /* param: tag id */
     ACT_TAG_EDIT,     /* param: tag id */
@@ -256,6 +263,11 @@ void draw_centered_text(const char *text, int y, int h, int size, uint8_t color)
 /* A row that opens something: an icon (icon_t, -1 none), a title, a gray
  * summary under it and a chevron at the end side; full width at y. */
 void draw_nav_row(int y, int h, int icon, const char *title, const char *summary, action_t action, int param);
+/* A box that opens another page (logical x lx): its name, what is chosen (a
+ * few lines, in gray) and a chevron at the end side. */
+void draw_link_tile(int lx, int y, int w, int h, const char *name, const char *value, action_t act);
+/* The height of a tile with a one-line name and one line of value. */
+int tile_height_1(void);
 /* A row of n buttons across the screen, names[cur] filled; tapping one sends
  * act with its number. Returns its height. */
 int draw_segmented(int y, const str_id *names, int n, int cur, action_t act);
@@ -344,7 +356,7 @@ extern const screen_t screen_section, screen_display, screen_reading, screen_sta
 void stats_open(void);
 extern const screen_t screen_list, screen_article, screen_sources, screen_settings, screen_edit, screen_add_sources,
     screen_files, screen_fonts, screen_font_help, screen_search, screen_share, screen_export, screen_report, screen_keywords, screen_headlines;
-extern const screen_t screen_licenses, screen_license, screen_story, screen_pdf_page;
+extern const screen_t screen_licenses, screen_license, screen_story, screen_pdf_page, screen_book;
 /* Licenses: how many there are, and the pages of the one shown (0 when its file is missing). */
 int licenses_count(void);
 int license_pages(void);
@@ -433,6 +445,10 @@ void search_start(void);
 void share_open(int article_index);
 /* Opens the PDF export screen of an article. */
 void export_open(int article_index);
+/* The same screen for a book's article pages: no Export, Done instead. */
+void export_open_for_book(int article_index);
+/* Opens Make a book with these articles (store indexes, in order). */
+void book_open(const int *articles, int n);
 /* What the PDF's header and footer show and its highlights, in three lines
  * (the export screen's tile). */
 void pdf_page_summary(char *buf, size_t n);

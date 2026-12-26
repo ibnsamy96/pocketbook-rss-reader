@@ -489,6 +489,32 @@ void draw_nav_row(int y, int h, int icon, const char *title, const char *summary
     hit_add(0, y, ui_W, h, action, param);
 }
 
+/* A box that opens another page: its name, what is chosen (a few lines, in
+ * gray) and a chevron at the end side. */
+#define TILE_TOP px(22)
+#define TILE_BOTTOM px(16)
+/* The height of a tile with a one-line name and one line of value. */
+int tile_height_1(void)
+{
+    return TILE_TOP + text_line_height(FS.button) + px(10) + text_line_height(FS.small + px(1)) + TILE_BOTTOM;
+}
+
+void draw_link_tile(int lx, int y, int w, int h, const char *name, const char *value, action_t act)
+{
+    const int pad = px(24), cs = px(26), tw = w - 2 * pad - cs - px(16);
+    int vs = FS.small + px(1), vlh = text_line_height(vs);
+    int ty = y + TILE_TOP;
+    ty += text_draw_simple(name, FS.button, TFONT_BOLD, mx(lx + pad, tw), ty, tw, 2, align_start(), GFX_BLACK) +
+          px(10);
+    int lines = (y + h - TILE_BOTTOM - ty) / vlh;
+    if (lines > 0)
+        text_draw_simple(value, vs, TFONT_REGULAR, mx(lx + pad, tw), ty, tw, lines, align_start(), GFX_DARK);
+    draw_chevron_forward(lx + w - pad - cs, y + (h - cs) / 2, cs, GFX_BLACK);
+    int x = mx(lx, w);
+    gfx_frame(x, y, w, h, px(2), GFX_BLACK);
+    hit_add(x, y, w, h, act, 0);
+}
+
 int draw_segmented(int y, const str_id *names, int n, int cur, action_t act)
 {
     const int m = px(40), w = ui_W - 2 * m, bh = px(84);
@@ -738,7 +764,8 @@ static const screen_t *screens[SCR_COUNT] = {&screen_list, &screen_article, &scr
                                              &screen_display, &screen_reading, &screen_stats, &screen_qr,
                                              &screen_note, &screen_notes, &screen_notes_export,
                                              &screen_tags, &screen_tag_articles, &screen_tag_edit, &screen_tag_pick,
-                                             &screen_licenses, &screen_license, &screen_story, &screen_pdf_page};
+                                             &screen_licenses, &screen_license, &screen_story, &screen_pdf_page,
+                                             &screen_book};
 static screen_id stack[16];
 static int depth = 1; /* stack[0] = SCR_LIST */
 
