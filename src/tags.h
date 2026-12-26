@@ -51,6 +51,9 @@ int tags_count(void);
 const tag_t *tags_get(int i);         /* in the user's order (by name) */
 const tag_t *tags_by_id(int id);      /* NULL if there is no such tag */
 int tags_index(int id);               /* -1 if not found */
+/* The id of the tag with this name (trimmed and cut as tags_add does; case
+ * and Arabic letter forms ignored), or 0. */
+int tags_find(const char *name);
 /* Adds a tag; *id gets its id. The name is trimmed and cut to TAG_NAME_MAX. */
 tag_result_t tags_add(const char *name, tag_color_t color, int *id);
 tag_result_t tags_rename(int id, const char *name);

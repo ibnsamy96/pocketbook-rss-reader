@@ -7,6 +7,7 @@
 #include "store.h"
 #include "sha256.h"
 #include "sync.h"
+#include "tags.h"
 #include "update.h"
 #include "util.h"
 #include "whatsnew.h"
@@ -53,6 +54,17 @@ static void test_util(void)
     hash_hex("a", h1);
     hash_hex("b", h2);
     CHECK(strlen(h1) == 16 && strcmp(h1, h2) != 0);
+}
+
+/* Imports a JSON sources file, as Add sources → Import a JSON file does. */
+static int import_json(const char *txt, size_t len, int *skipped)
+{
+    srcfile_t f;
+    if (srcfile_read_json(txt, len, &f) < 0)
+        return -1;
+    int added = store_import_sources(&f, 1, skipped, NULL);
+    srcfile_free(&f);
+    return added;
 }
 
 static void test_parse_json(void)
@@ -262,23 +274,23 @@ static void test_manage(const char *dir)
     /* Export, then merge the export into an empty store. */
     char path[1200];
     snprintf(path, sizeof(path), "%s/export.json", dir);
-    CHECK(store_export_sources(path) == 0);
+    CHECK(store_export_sources(path, SOURCES_JSON) == 0);
     size_t len;
     char *txt = file_read(path, &len);
     CHECK(txt != NULL);
     int skipped = -1;
-    CHECK(store_merge_sources_json(txt, len, &skipped) == 0); /* all present */
+    CHECK(import_json(txt, len, &skipped) == 0); /* all present */
     CHECK(skipped == 3);
     while (store_source_count())
         store_remove_source(0, 0);
-    CHECK(store_merge_sources_json(txt, len, &skipped) == 3);
+    CHECK(import_json(txt, len, &skipped) == 3);
     CHECK(skipped == 0);
     CHECK(!store_source(0)->sync_url);
     free(txt);
     const char *mixed = "{\"sources\":[{\"name\":\"N\",\"url\":\"https://new.com/rss\"},{\"url\":\"bad\"},{}]}";
-    CHECK(store_merge_sources_json(mixed, strlen(mixed), &skipped) == 1);
+    CHECK(import_json(mixed, strlen(mixed), &skipped) == 1);
     CHECK(skipped == 2);
-    CHECK(store_merge_sources_json("nope", 4, &skipped) == -1);
+    CHECK(import_json("nope", 4, &skipped) == -1);
 
     /* A sources file on the reader, synced through a file:// link. */
     char fpath[1200], furl[1300];
@@ -1000,7 +1012,7 @@ static void test_disabled(const char *dir)
     /* Export, then import into an empty list. */
     char path[1200];
     snprintf(path, sizeof(path), "%s/exported.json", dir);
-    CHECK(store_export_sources(path) == 0);
+    CHECK(store_export_sources(path, SOURCES_JSON) == 0);
     size_t len;
     char *txt = file_read(path, &len);
     CHECK(txt && strstr(txt, "\"disabled\"") != NULL);
@@ -1008,7 +1020,7 @@ static void test_disabled(const char *dir)
     store_remove_source(0, 0);
     CHECK(store_source_count() == 0);
     int skipped = -1;
-    CHECK(store_merge_sources_json(txt, len, &skipped) == 2 && skipped == 0);
+    CHECK(import_json(txt, len, &skipped) == 2 && skipped == 0);
     CHECK(store_source_count() == 2);
     CHECK(store_source_url_disabled("https://b.com/rss") && !store_source_url_disabled("https://a.com/rss"));
     free(txt);
@@ -1029,6 +1041,80 @@ static void test_disabled(const char *dir)
 }
 
 /* Suggested words: matching, saving, the two modes. */
+/* Export as JSON or OPML, and import them back. */
+static void test_import_export(const char *dir)
+{
+    CHECK(store_init(dir) == 0);
+    int tech = 0;
+    CHECK(tags_add("Tech", TAG_BLUE, &tech) == TAG_OK);
+    CHECK(store_add_source("A", "https://a.com/rss", NULL) == SRC_ADDED);
+    CHECK(store_add_source("B", "https://b.com/rss", NULL) == SRC_ADDED);
+    CHECK(store_add_source("C", "https://c.com/rss", NULL) == SRC_ADDED);
+    store_set_source_tag(0, tech);
+    store_set_source_max(0, 25);
+    store_set_source_disabled(1, 1);
+    CHECK(tags_find(" tech ") == tech && tags_find("TECH") == tech);
+    CHECK(tags_find("Nope") == 0 && tags_find(NULL) == 0);
+
+    char json[1200], opml[1200];
+    snprintf(json, sizeof(json), "%s/s.json", dir);
+    snprintf(opml, sizeof(opml), "%s/s.opml", dir);
+    CHECK(store_export_sources(json, SOURCES_JSON) == 0);
+    CHECK(store_export_sources(opml, SOURCES_OPML) == 0);
+    size_t jl = 0, ol = 0;
+    char *jt = file_read(json, &jl), *ot = file_read(opml, &ol);
+    CHECK(jt && ot);
+
+    /* The sources and their tag go: the JSON brings everything back. */
+    while (store_source_count())
+        store_remove_source(0, 0);
+    CHECK(tags_delete(tech) == TAG_OK && tags_count() == 0);
+    srcfile_t f;
+    int skipped = -1, made = -1;
+    CHECK(srcfile_read_json(jt, jl, &f) == 3);
+    CHECK(store_import_sources(&f, 1, &skipped, &made) == 3);
+    srcfile_free(&f);
+    CHECK(skipped == 0 && made == 1);
+    CHECK(store_source_count() == 3);
+    const tag_t *t = store_source_count() == 3 ? tags_by_id(store_source(0)->tag) : NULL;
+    CHECK(t && strcmp(t->name, "Tech") == 0);
+    CHECK(store_source_max(0) == 25 && store_source_max(1) == 0);
+    CHECK(store_source(1)->disabled && !store_source(0)->disabled && !store_source(2)->disabled);
+    CHECK(store_source(2)->tag == 0);
+
+    /* The OPML: its folder becomes a tag only when asked. */
+    while (store_source_count())
+        store_remove_source(0, 0);
+    CHECK(srcfile_read_opml(ot, ol, &f) == 3);
+    CHECK(f.nfolders == 1);
+    CHECK(store_import_sources(&f, 0, &skipped, &made) == 3 && made == 0);
+    for (int i = 0; i < store_source_count(); i++)
+        CHECK(store_source(i)->tag == 0 && !store_source(i)->disabled && store_source_max(i) == 0);
+    CHECK(store_import_sources(&f, 1, &skipped, &made) == 0 && skipped == 3); /* all there already */
+    while (store_source_count())
+        store_remove_source(0, 0);
+    int tags_before = tags_count();
+    CHECK(store_import_sources(&f, 1, &skipped, &made) == 3 && made == 0); /* Tech is there */
+    CHECK(tags_count() == tags_before);
+    CHECK(store_source(0)->tag == tags_find("Tech") && store_source(1)->tag == 0);
+    srcfile_free(&f);
+
+    /* With no room for more tags, a new folder's sources come in untagged. */
+    for (int i = 0; tags_count() < TAGS_MAX; i++) {
+        char nm[16];
+        snprintf(nm, sizeof(nm), "T%d", i);
+        CHECK(tags_add(nm, TAG_RED, NULL) == TAG_OK);
+    }
+    const char *more = "<opml><body><outline text=\"Full\"><outline text=\"D\" xmlUrl=\"https://d.com/rss\"/></outline></body></opml>";
+    CHECK(srcfile_read_opml(more, strlen(more), &f) == 1);
+    CHECK(store_import_sources(&f, 1, &skipped, &made) == 1 && made == 0);
+    CHECK(store_source(store_source_count() - 1)->tag == 0);
+    srcfile_free(&f);
+    free(jt);
+    free(ot);
+    store_shutdown();
+}
+
 static void test_keywords(const char *dir)
 {
     CHECK(store_init(dir) == 0);
@@ -1172,6 +1258,12 @@ int main(void)
     if (!mkdtemp(strcpy(dir10, "/tmp/pbrss-test-XXXXXX")))
         return 1;
     test_keywords(dir10);
+    snprintf(cmd0, sizeof(cmd0), "rm -rf '%s'", dir10);
+    if (system(cmd0)) {
+    }
+    if (!mkdtemp(strcpy(dir10, "/tmp/pbrss-test-XXXXXX")))
+        return 1;
+    test_import_export(dir10);
     snprintf(cmd0, sizeof(cmd0), "rm -rf '%s'", dir10);
     if (system(cmd0)) {
     }

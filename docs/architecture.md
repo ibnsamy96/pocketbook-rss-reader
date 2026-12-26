@@ -34,7 +34,7 @@ and PC tools that render the same screens to PNG.
 | `src/datafiles.h` | the one list of the user's data files and folders, used by the updater's cleanup (never removes them) and the file picker (never lists them) |
 | `src/net.c` | libcurl downloads (one reused handle, retry on timeout), failure reasons, abort flag, Wi-Fi connect |
 | `src/img.c` | picture decoding (stb_image), list thumbnails, article picture and pictures in the text |
-| `src/store.c` | settings (with suggested words), sources (with the on/off flag), seen headlines, sources files, article index and read marks, deleted-article tombstones, per-source maximum (`store_prune`), hand and automatic tags, `.bak` fallback and the damaged-data guard, export/merge |
+| `src/store.c` | settings (with suggested words), sources (with the on/off flag), seen headlines, sources files, article index and read marks, deleted-article tombstones, per-source maximum (`store_prune`), hand and automatic tags, `.bak` fallback and the damaged-data guard, sources import and export through `srcfile.c` (`store_import_sources`: folders as tags when asked) |
 | `src/sync.c` | Check feeds: step 1 `sync_check` (feeds → headlines), step 2 `sync_download` (full text, pictures of the picked ones); `sync_download_one` (one deleted article again, from a note); sources-file sync (http or file, on demand); status table shared with the overlay |
 | `src/i18n.c` | English and Arabic string tables |
 | `src/ui.c` | screen stack, Menu key (home), hit testing, dialogs, progress, header with icon buttons, shared article row, RTL mirroring helpers |

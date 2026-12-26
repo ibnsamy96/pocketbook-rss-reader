@@ -957,61 +957,42 @@ int store_source_articles(const char *url, int64_t *newest)
     return n;
 }
 
-int store_merge_sources_json(const char *json, size_t len, int *skipped)
+int store_import_sources(const srcfile_t *f, int use_folders, int *skipped, int *new_tags)
 {
-    char **names = NULL, **urls = NULL;
-    int n = sources_parse_json(json, len, &names, &urls);
-    if (n < 0) {
-        if (skipped)
-            *skipped = 0;
-        return -1;
-    }
-    int added = 0, first_new = s_nsources;
-    for (int k = 0; k < n; k++)
-        added += store_add_source(names[k], urls[k], NULL) == SRC_ADDED;
-    sources_free(names, urls, n);
-    /* Count entries in the document to report the skipped ones, and keep
-     * "disabled" for the sources this import added (an exported list). */
-    int total = 0;
-    if (len >= 3 && (unsigned char)json[0] == 0xEF && (unsigned char)json[1] == 0xBB && (unsigned char)json[2] == 0xBF) {
-        json += 3;
-        len -= 3;
-    }
-    cJSON *root = cJSON_ParseWithLength(json, len);
-    if (root) {
-        const cJSON *arr = cJSON_GetObjectItemCaseSensitive(root, "sources");
-        total = cJSON_GetArraySize(arr);
-        const cJSON *it;
-        cJSON_ArrayForEach(it, arr)
-        {
-            const char *u = jstr(it, "url");
-            if (!u || !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(it, "disabled")))
-                continue;
-            int idx = find_source(u);
-            if (idx >= first_new)
-                s_sources[idx].disabled = 1;
+    int added = 0, made = 0;
+    for (int k = 0; k < f->n; k++) {
+        const srcfile_entry_t *e = &f->items[k];
+        if (store_add_source(e->name, e->url, NULL) != SRC_ADDED)
+            continue;
+        added++;
+        source_t *s = &s_sources[s_nsources - 1];
+        s->disabled = e->disabled;
+        store_set_source_max(s_nsources - 1, e->max);
+        if (use_folders && e->folder) {
+            int id = tags_find(e->folder);
+            if (!id && tags_add(e->folder, (tag_color_t)(tags_count() % TAG_COLORS), &id) == TAG_OK)
+                made++;
+            s->tag = id > 0 ? id : 0;
         }
     }
-    cJSON_Delete(root);
     if (skipped)
-        *skipped = total > added ? total - added : 0;
+        *skipped = f->total > added ? f->total - added : 0;
+    if (new_tags)
+        *new_tags = made;
     return added;
 }
 
-int store_export_sources(const char *path)
+int store_export_sources(const char *path, sources_format_t format)
 {
-    cJSON *root = cJSON_CreateObject();
-    cJSON *arr = cJSON_AddArrayToObject(root, "sources");
+    srcfile_t f;
+    memset(&f, 0, sizeof(f));
     for (int i = 0; i < s_nsources; i++) {
-        cJSON *o = cJSON_CreateObject();
-        cJSON_AddStringToObject(o, "name", s_sources[i].name);
-        cJSON_AddStringToObject(o, "url", s_sources[i].url);
-        if (s_sources[i].disabled)
-            cJSON_AddTrueToObject(o, "disabled");
-        cJSON_AddItemToArray(arr, o);
+        const tag_t *t = tags_by_id(s_sources[i].tag);
+        srcfile_add(&f, s_sources[i].name, s_sources[i].url, t ? t->name : NULL, s_sources[i].disabled,
+                    s_sources[i].max_articles);
     }
-    char *txt = cJSON_Print(root); /* indented: easy to edit by hand */
-    cJSON_Delete(root);
+    char *txt = format == SOURCES_OPML ? srcfile_write_opml(&f, "Al-Saheefa", (int64_t)time(NULL)) : srcfile_write_json(&f);
+    srcfile_free(&f);
     if (!txt)
         return -1;
     int rc = file_write(path, txt, strlen(txt));

@@ -2,7 +2,9 @@
  * folder, SD card). Picking one adds its sources once. */
 #include "datafiles.h"
 #include "platform.h"
+#include "srcfile.h"
 #include "store.h"
+#include "tags.h"
 #include "ui_internal.h"
 #include "util.h"
 
@@ -154,15 +156,20 @@ static void pick(int i)
         return;
     size_t len;
     char *txt = file_read(files[i].path, &len);
-    int skipped = 0;
-    int added = txt ? store_merge_sources_json(txt, len, &skipped) : -1;
+    srcfile_t f;
+    int n = txt ? srcfile_read_json(txt, len, &f) : -1;
     free(txt);
-    if (added < 0) {
+    if (n < 0) {
         ui_message(tr(S_FILE_INVALID));
         return;
     }
+    int skipped = 0, new_tags = 0;
+    int added = store_import_sources(&f, 1, &skipped, &new_tags);
+    srcfile_free(&f);
     if (added)
         store_save_sources();
+    if (new_tags)
+        tags_save();
     char msg[512];
     int k = snprintf(msg, sizeof(msg), tr(S_ADDED_SKIPPED), added, skipped);
     if (added)

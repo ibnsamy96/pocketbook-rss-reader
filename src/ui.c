@@ -1135,7 +1135,7 @@ void ui_do_export(void)
     for (int k = 2; file_exists(path) && k < 100; k++)
         snprintf(path, sizeof(path), "%s/Al-Saheefa-sources-%s-%d.json", platform_storage_root(), date, k);
     char msg[1200];
-    if (store_export_sources(path) == 0)
+    if (store_export_sources(path, SOURCES_JSON) == 0)
         snprintf(msg, sizeof(msg), tr(S_EXPORTED), store_source_count(), path);
     else
         snprintf(msg, sizeof(msg), "%s", tr(S_EXPORT_FAILED));

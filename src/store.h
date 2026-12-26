@@ -15,6 +15,7 @@
 #define STORE_H
 
 #include "i18n.h"
+#include "srcfile.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -199,11 +200,19 @@ int store_save_sources(void);
 src_result store_update_source(int i, const char *name, const char *url);
 /* Number of stored articles of a source; *newest gets the latest date. */
 int store_source_articles(const char *url, int64_t *newest);
-/* Adds the sources of a JSON document once, as manual sources. Returns how
- * many were added (*skipped gets the rest), or -1 if the document is invalid. */
-int store_merge_sources_json(const char *json, size_t len, int *skipped);
-/* Writes all sources as a sources JSON document (importable again). */
-int store_export_sources(const char *path);
+/* Adds the sources of a sources file (srcfile_read_json or _opml) that are
+ * not here yet, as the user's own, turned off and with a maximum as the file
+ * says. With use_folders each one gets the tag named like its folder, made
+ * when there is none (while there is room for tags). Returns how many were
+ * added; *skipped gets the file's other entries, *new_tags how many tags were
+ * made (both may be NULL). Call store_save_sources, and tags_save if tags
+ * were made. */
+int store_import_sources(const srcfile_t *f, int use_folders, int *skipped, int *new_tags);
+/* Writes every source to path: as JSON, a full backup (tag names, maximums,
+ * turned-off sources), or as OPML for other RSS readers (a folder per tag).
+ * Returns 0 or -1. */
+typedef enum { SOURCES_JSON, SOURCES_OPML } sources_format_t;
+int store_export_sources(const char *path, sources_format_t format);
 /* First run only (no sources.json yet): adds the default feeds and saves
  * them. Returns how many were added. Deleted defaults never come back. */
 int store_add_defaults_if_new(void);

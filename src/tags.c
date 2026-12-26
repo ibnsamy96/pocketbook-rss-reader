@@ -134,6 +134,14 @@ static int push(int id, char *name, tag_color_t color)
     return 0;
 }
 
+int tags_find(const char *name)
+{
+    char *n = clean_name(name);
+    int i = n ? find_name(n, 0) : -1;
+    free(n);
+    return i >= 0 ? s_tags[i].id : 0;
+}
+
 tag_result_t tags_add(const char *name, tag_color_t color, int *id)
 {
     char *n = clean_name(name);
