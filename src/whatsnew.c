@@ -9,6 +9,19 @@
  * short lines written for the reader's owner). scripts/release.sh checks
  * that the version being released is here. */
 const whatsnew_t whatsnew_table[] = {
+    {"2.2.0",
+     "• Article PDFs can have a header and a footer. In Export PDF → Header, footer and highlights, "
+     "choose what they show: the title, the source and the date at the top from page 2; the page number, "
+     "the app's name, the site's address and the export date at the bottom.\n"
+     "• The PDF can show your highlights, marked in the text. With notes, the highlights that have a note "
+     "are numbered in the margin, and the notes are listed after the article.\n"
+     "• The preview shows any page: turn its pages with the arrows under it, the page keys or a swipe.",
+     "• يمكن أن يكون لملفات PDF للمقالات ترويسة وتذييل. اختر ما يظهر فيهما من «تصدير PDF» ← «الترويسة "
+     "والتذييل والتظليلات»: العنوان والمصدر والتاريخ في أعلى الصفحات بدءًا من الثانية، ورقم الصفحة واسم "
+     "التطبيق وعنوان الموقع وتاريخ التصدير في أسفلها.\n"
+     "• يمكن أن يُظهر ملف PDF تظليلاتك في النص. ومع الملاحظات، تُرقَّم التظليلات التي لها ملاحظة في "
+     "الهامش، وتُجمع الملاحظات بعد المقال.\n"
+     "• تعرض المعاينة أي صفحة: قلّب صفحاتها بالسهمين تحتها، أو بأزرار تقليب الصفحات، أو بالسحب."},
     {"2.1.0",
      "• Add sources has three ways: type a source, import a JSON file, or import an OPML file, the list "
      "other feed readers export. An OPML file's folders can become tags.\n"
