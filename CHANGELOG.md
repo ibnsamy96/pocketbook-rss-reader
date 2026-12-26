@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0 - 2026-12-26
+
+- Article PDFs can have a header and a footer: in Export PDF, open Header, footer and highlights to choose the title, source and date at the top (from page 2), and the page number, app name, site address and export date at the bottom.
+- The PDF can show your highlights, marked in the text. With notes, highlights that have a note are numbered in the margin and the notes are listed after the article.
+- The export preview shows any page: turn its pages with the arrows, the page keys or a swipe.
+
 ## 2.1.0 - 2026-12-26
 
 • Add sources: type a source, import a JSON file, or import an OPML file from another feed reader (its folders can become tags).
