@@ -1,12 +1,25 @@
-# PocketBook RSS Reader
+# Al-Saheefa · الصحيفة
 
-A simple news reader (RSS and Atom) for the PocketBook 632 (Touch HD 3). It has full
-Arabic support, an Arabic or English interface, offline reading with all of an
-article's pictures, a headlines page to pick what to download, suggested words, search,
-filters, read marks, reading times, your choice of font, PDF export, and a QR code to
-open any article on your phone.
+**Al-Saheefa** (الصحيفة, said *as-sa-HEE-fa*: Arabic for "the newspaper") is a simple
+news reader (RSS and Atom) for the PocketBook 632 (Touch HD 3). It has full Arabic
+support, an Arabic or English interface, offline reading with all of an article's
+pictures, a headlines page to pick what to download, suggested words, search, filters,
+read marks, reading times, your choice of font, PDF export, and a QR code to open any
+article on your phone. Before version 2.0.0 it was called RSS Reader.
+
+The name remembers the Arabic newspapers that carried the awakening of the 19th century
+and the struggles for independence of the 20th. The app tells their story in
+Settings → About & help → **What is Al-Saheefa?**
 
 ## Screenshots
+
+| The name on the home page | الصحيفة | About & help | حول التطبيق |
+| --- | --- | --- | --- |
+| <img src="screenshots/list-en.png" width="200"> | <img src="screenshots/list-ar.png" width="200"> | <img src="screenshots/about-en.png" width="200"> | <img src="screenshots/about-ar.png" width="200"> |
+
+| What is Al-Saheefa? | ما الصحيفة؟ | The newspapers | Welcome |
+| --- | --- | --- | --- |
+| <img src="screenshots/story-en.png" width="200"> | <img src="screenshots/story-ar.png" width="200"> | <img src="screenshots/story-papers-en.png" width="200"> | <img src="screenshots/welcome-en.png" width="200"> |
 
 | Tags | الوسوم | Tag editor | وسوم المقالة |
 | --- | --- | --- | --- |
@@ -126,20 +139,26 @@ open any article on your phone.
 
 ## Install
 
-Download `rssreader-pocketbook.zip` from the newest release on the
+Download `al-saheefa-pocketbook.zip` from the newest release on the
 [Releases page](https://github.com/ibnsamy96/pocketbook-rss-reader/releases). That is all
-you need. The release also has `rssreader-debug.zip`, which is only for reporting a problem
-(see Troubleshooting).
+you need. The release also has `al-saheefa-debug.zip`, which is only for reporting a problem
+(see Troubleshooting). (Before 2.0.0 they were `rssreader-pocketbook.zip` and
+`rssreader-debug.zip`.)
 
 1. Connect the reader to a computer by USB. It shows up as a drive.
-2. Unzip `rssreader-pocketbook.zip` on the computer. Copy everything inside it into the
+2. Unzip `al-saheefa-pocketbook.zip` on the computer. Copy everything inside it into the
    **`applications`** folder on the reader. Don't copy the zip file itself, because the
    reader cannot open it.
    ```
    applications/rssreader.app            the app
    applications/rssreader/               the app's font, sample sources file, licenses, your data
    ```
-3. Eject the reader. **RSS Reader** appears in the Applications menu.
+3. Eject the reader. The app appears in the Applications menu as **Rssreader** at
+   first. Once it has run, and the reader has restarted, it is called **Al-Saheefa**
+   (**الصحيفة** when the reader is in Arabic; see The name in the Applications menu).
+
+The files keep their names from before 2.0.0 (`rssreader.app`, the `rssreader` folder),
+so updates from every earlier version keep working and your data stays where it is.
 
 To update, use **Settings → Check for updates** (see Updating below), or copy the new
 files over the old ones. Your sources and articles are kept either way.
@@ -459,7 +478,7 @@ Open it from **Settings → Manage sources**.
   Both ask first. **Back** (or the Back key) leaves without deleting. After deleting
   you are back on the sources page.
 - **Export**: saves all your sources to a file named
-  `rssreader-sources-<date>.json` in the reader's main folder, the folder you see
+  `Al-Saheefa-sources-<date>.json` in the reader's main folder, the folder you see
   first over USB. Keep it as a backup, or use it on another reader.
 
 ## Sources files
@@ -542,11 +561,41 @@ Settings is a list of sections:
   there too. When you change this, the app asks the reader to update its Library. If
   nothing changes after a few seconds, restart the reader, or connect it to a computer
   and unplug it. Exported PDFs always appear in the Library.
-- **About & help**: the app's version, **Check for updates**, **How to use** (the
-  guide), and **Licenses**: the licenses of the app, of the parts it is built from and
-  of its font, in pages (the page keys, a swipe or the arrows turn them). The license
-  files are in `applications/rssreader/licenses/` and have no extension, so the
-  reader's Library doesn't list them.
+- **About & help** opens like a newspaper's masthead: the name in Arabic and English,
+  the version, and what the name means. Then:
+  - **What is Al-Saheefa?**: what ṣaḥīfa means, and some of the Arabic newspapers that
+    carried new ideas, reform and independence, from al-Waqa'i al-Misriyya (Cairo,
+    1828) to El Moudjahid (Algiers, 1956), in pages, in the interface language.
+  - **Check for updates** (see Updating below).
+  - **How to use**: the guide.
+  - **Licenses**: the licenses of the app, of the parts it is built from and of its
+    three fonts, in pages (the page keys, a swipe or the arrows turn them). The license
+    files are in `applications/rssreader/licenses/` and have no extension, so the
+    reader's Library doesn't list them.
+
+### The name in the Applications menu
+
+The reader names an app after its file (`rssreader.app` is "Rssreader") unless the
+language file of the reader's language gives it another name. Each time it starts, the
+app makes sure that file names it. The files are in `system/language/` on the internal
+memory, for example `system/language/en.txt`:
+
+```
+@Rssreader=Al-Saheefa
+@rssreader=Al-Saheefa
+@Rssreader-debug=Al-Saheefa debug
+@rssreader-debug=Al-Saheefa debug
+```
+
+On a reader in Arabic (`ar.txt`) the names are الصحيفة and الصحيفة (تشخيص); in any
+other language they are the English ones. Only these lines are added or changed, before
+the file's first `[section]`, and everything else in the file is kept. If the file
+doesn't exist, the app makes it, starting with the language's name copied from the
+reader's own file; the reader adds such lines to its own translations. PocketBook
+doesn't document this (it is how KOReader and other apps are renamed), so it may not
+work on every firmware. The new name shows after the reader restarts, and
+`applications/rssreader/run.log` says what was done. To undo it, delete these lines, or
+the file if the app made it.
 
 ### Updating
 
@@ -574,6 +623,10 @@ and the menus. The choice is remembered. The list includes:
   `applications/rssreader/fonts/`;
 - the fonts that come with the reader;
 - fonts you add.
+
+The app's name is always drawn in its own two fonts, Literata and Rakkas, in
+`applications/rssreader/fonts/brand/`. They aren't in the list, and the font you choose
+doesn't change them.
 
 Some readers have fonts that say they have Arabic letters but draw them as empty boxes,
 and the app can't tell. That's why Automatic uses the app's own font. If its files are
@@ -628,14 +681,15 @@ the files to a computer first.
 
 - **Reporting a problem**: use **rssreader-debug** only when something goes wrong in
   the app (for example, tapping the icon does nothing, or the app closes or shows an
-  error). For everyday reading, open **RSS Reader** as usual.
-  0. If it isn't installed yet, download `rssreader-debug.zip` from the
+  error). For everyday reading, open **Al-Saheefa** as usual.
+  0. If it isn't installed yet, download `al-saheefa-debug.zip` from the
      [Releases page](https://github.com/ibnsamy96/pocketbook-rss-reader/releases), unzip it
      and copy `rssreader-debug.app` into the **`applications`** folder next to
      `rssreader.app`. Once installed, updates keep it up to date too.
-  1. Open **rssreader-debug** from the Applications menu. It starts RSS Reader as
-     usual: repeat what went wrong, then close the app.
-  2. A screen shows the report's name, `RSS-Reader-debug-report_<date>_<time>.txt`, and
+  1. Open **Al-Saheefa debug** (called **rssreader-debug** until the reader restarts
+     once) from the Applications menu. It starts Al-Saheefa as usual: repeat what went
+     wrong, then close the app.
+  2. A screen shows the report's name, `Al-Saheefa-debug-report_<date>_<time>.txt`, and
      where it is: the main folder of the reader's internal memory (the top of the
      drive on a computer).
   3. Connect the reader to a computer, copy that file, and attach it to a
@@ -701,7 +755,13 @@ It includes the projects below. Their copyright and license notices are in
 - The font IBM Plex Sans Arabic (SIL Open Font License 1.1, [`fonts/OFL.txt`](fonts/OFL.txt)),
   installed as `rssreader/fonts/`, with its license as
   `rssreader/licenses/OFL-IBM-Plex-Sans-Arabic`.
+- The fonts of the app's name, both under the SIL Open Font License 1.1, installed in
+  `rssreader/fonts/brand/`: [Literata](https://github.com/googlefonts/literata) 36pt
+  Bold for the English name ([`fonts/brand/OFL-Literata.txt`](fonts/brand/OFL-Literata.txt))
+  and [Rakkas](https://github.com/zeynepakay/Rakkas) for the Arabic name
+  ([`fonts/brand/OFL-Rakkas.txt`](fonts/brand/OFL-Rakkas.txt)). Their licenses are
+  installed as `rssreader/licenses/OFL-Literata` and `OFL-Rakkas`.
 
-On the reader, the license files (`LICENSE`, `NOTICES` and the font's license) have no
+On the reader, the license files (`LICENSE`, `NOTICES` and the fonts' licenses) have no
 extension, so the Library doesn't list them. Read them in **Settings → About & help →
 Licenses**.

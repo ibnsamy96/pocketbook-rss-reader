@@ -8,6 +8,8 @@ and PC tools that render the same screens to PNG.
 | File | Purpose |
 | --- | --- |
 | `src/text.c` | text engine: FriBidi (bidi levels) + own L2 reordering + HarfBuzz shaping + FreeType rendering, line breaking, ellipsis, font fallback; a sink that receives positioned glyphs instead (PDF) |
+| `src/brand.c` | the app's name (Al-Saheefa, الصحيفة) drawn in its own fonts: Literata for the English name, Rakkas for the Arabic name (see The name below) |
+| `src/applabel.c` | the name on the reader's Applications screen: adds the app's lines to `system/language/<lang>.txt` (see The name below) |
 | `src/pdf.c` | small PDF writer: embedded Type0 fonts, ToUnicode, ActualText, JPEG pictures, Flate (zlib) |
 | `src/export.c` | PDF page templates and colour themes, page layout drawn to a PDF or to the screen (preview); notes export (PDF, text, Markdown) |
 | `src/prefs.c` | display and reading choices: theme and colors, reading mode and values, zen, one-time tips, notes view and export choices (saved in `settings.json`) |
@@ -49,12 +51,13 @@ and PC tools that render the same screens to PNG.
 | `src/ui_keywords.c` | suggested words: word chips, Add word, the two modes with example headlines |
 | `src/ui_report.c` | "Debug report" screen shown by `rssreader.app --report-saved <file>` (run by rssreader-debug.app) |
 | `src/ui_filters.c` | filter panel over the home list (read status, sources, Reset/Apply); the list shows a view of the store indices that pass `store_article_matches` |
-| `src/ui_guide.c` | guide overlay: callouts pointing at the screens' real tap areas (`hit_rect`) over a faded screen; the first-start tour and the "What's new" card |
+| `src/ui_guide.c` | guide overlay: callouts pointing at the screens' real tap areas (`hit_rect`) over a faded screen; the first-start tour (opening with a welcome card that shows the name) and the "What's new" card |
 | `src/ui_fonts.c` | font list with previews (for the app, or for PDFs), "How to add a font" page |
 | `src/ui_sources.c` | manage sources: on/off switches, delete mode, export |
 | `src/ui_form.c` | source details (add/edit/delete), Add sources page (three ways, sources-file links) |
 | `src/ui_files.c` | `.json` file picker |
-| `src/ui_settings.c` | the settings hub and its small sections: Language (with the no-Arabic-font notice), Sources and words, Device Library, About & help |
+| `src/ui_settings.c` | the settings hub and its small sections: Language (with the no-Arabic-font notice), Sources and words, Device Library, About & help (a masthead with both names) |
+| `src/ui_story.c` | About & help → What is Al-Saheefa?: the story of the name and the newspapers, in pages that never split a newspaper's entry |
 | `src/ui_licenses.c` | About & help → Licenses: the list, and one license file reflowed into pages (rules, headings, wrapped lines joined) |
 | `src/main_device.c` | InkView event loop, touch/keys, keyboard, platform hooks |
 | `src/platform.h` | services the UI needs from the device (or the PC test driver) |
@@ -196,9 +199,11 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 - **No font with Arabic** (`fonts_arabic_ok` false): Settings shows a notice in English,
   tapping العربية shows it as a message, and a saved Arabic setting is shown in English
   until a font is found. No usable font at all: the startup error (firmware font).
-- `text.c` has three font roles: **main** (the chosen font, or Automatic's main font),
-  **fallback** (Automatic's fallback, always loaded) and **preview** (font list rows and
-  PDF export). Glyph and HarfBuzz caches are keyed by face id.
+- `text.c` has five font roles: **main** (the chosen font, or Automatic's main font),
+  **fallback** (Automatic's fallback, always loaded), **preview** (font list rows and
+  PDF export), and **brand** and **brand Arabic** (the name's fonts, see The name
+  below). A face id is role × 2 + style, so there are 10 (`TEXT_MAX_FACES` is 16, the
+  most the PDF sink and `pdf.c` take). Glyph and HarfBuzz caches are keyed by face id.
 - **Fallback**: each paragraph is split into script runs (HarfBuzz script property;
   common and inherited characters join the run around them). A run uses the main font
   only if it has a glyph for every non-ignorable character, otherwise the fallback. The
@@ -208,10 +213,52 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 - No bold file: HarfBuzz synthetic bold (`hb_font_set_synthetic_bold`) widens advances
   and FreeType `FT_Outline_EmboldenXY` thickens outlines by the same amount.
 
+## The name
+
+- The app is **Al-Saheefa** (الصحيفة, "the newspaper"); before 2.0.0 it was RSS Reader.
+  Its files keep their old names (`rssreader.app`, `rssreader-debug.app`, the
+  `rssreader/` folder): the updaters of earlier versions accept only those paths
+  (`update_path_ok`), and the user's data stays where it is.
+- `brand.h` has the names (`BRAND_EN`, `BRAND_AR`) and the fonts' file names. The
+  fonts are in `rssreader/fonts/brand/`: Literata 36pt Bold (the English name) and
+  Rakkas (the Arabic name), with their licenses in `rssreader/licenses/`. `fonts_scan`
+  only reads the top of each folder, so they are never in the font list.
+- `brand_load` hands both files to `text_set_brand`. `text_brand_begin` swaps the main
+  and fallback roles for the brand roles until `text_brand_end`, so a layout made in
+  between uses Rakkas for Arabic and Literata for Latin through the usual fallback.
+  Without the files (or with only one), the name is drawn in the app font, in bold.
+- `brand_draw` draws one name: `BRAND_UI` is the interface language's. The Arabic name
+  is drawn 18% larger, so both names look the same size. `brand_draw_middle` centers
+  a name on a line; Rakkas's letters sit high, so the Arabic name is moved down by a
+  fifth of its size.
+- Where it shows: the home header (`HEADER_BRAND`: `draw_header_buttons` draws the
+  name instead of a title), About & help (both names between rules, like a newspaper's
+  masthead), What is Al-Saheefa? (`ui_story.c`), the welcome card of the first-start
+  tour, the PDF producer and font names, the user agent, the startup errors, and the
+  file names the app writes (sources export, debug report).
+- The story is one string per language (`S_STORY_TEXT`) with a small markup: a blank
+  line between paragraphs, `## ` for a heading, `@year|name|text` for a newspaper.
+  `ui_story.c` lays it out in blocks, and the pages never end on a heading or a
+  newspaper's name, nor split an entry.
+- **The Applications screen.** The firmware names a user app after its file
+  (`rssreader.app` is "Rssreader"), unless the language file has an `@Rssreader=` line.
+  It reads `system/language/<lang>.txt` (InkView's `USERLANGPATH`) on top of its own
+  translations (`SYSTEMLANGPATH`, or `/ebrmain/cramfs/language` on firmware 6). At each
+  start `applabel_update(currentLang(), …)` makes sure that file has
+  `@Rssreader`/`@rssreader` and `@Rssreader-debug`/`@rssreader-debug` (both cases,
+  because guides differ) with the name in Arabic for an `ar*` language and in English
+  otherwise. `applabel_merge` is a pure function (tested in `test_applabel.c`): it
+  keeps every other line and the file's line endings, changes only the app's lines
+  before the first `[section]`, and returns NULL when nothing changes, so the file is
+  written only then. A file with a NUL byte is left alone (the merge works on text). A missing file is made only when the reader's own file gives the
+  language's name for its first line. `run.log` has the result and what
+  `GetLangText("@Rssreader")` returns. The new name shows after the reader restarts.
+
 ## Licenses
 
 - `rssreader/licenses/` holds `LICENSE` (the app), `NOTICES` (the libraries built into
-  it) and `OFL-IBM-Plex-Sans-Arabic` (the font). They have no extension, because the
+  it), `OFL-IBM-Plex-Sans-Arabic` (the app font), and `OFL-Literata` and `OFL-Rakkas`
+  (the name's fonts, since 2.0.0). They have no extension, because the
   reader's Library lists files by extension and showed the old `fonts/OFL.txt`; before
   1.8.0 `NOTICES` was in the data folder root. Both old paths are in
   `packaging/removed-files.txt`.

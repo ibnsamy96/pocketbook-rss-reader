@@ -1,6 +1,6 @@
 ---
 name: release
-description: Publish a new version of the PocketBook RSS Reader as a GitHub Release (version bump, changelog, build, update.json, tag, SSH push, gh release). Use after each feature or fix the user approves, or when the user asks to release, publish, or bump the version.
+description: Publish a new version of Al-Saheefa (the PocketBook RSS reader) as a GitHub Release (version bump, changelog, build, update.json, tag, SSH push, gh release). Use after each feature or fix the user approves, or when the user asks to release, publish, or bump the version.
 ---
 
 # Release a new version
@@ -39,11 +39,14 @@ update format and the updater: `docs/releasing.md`.
    - pushes over SSH;
    - runs `gh release create` with the zip, `update.json` and every installed file as an asset.
 6. **Check the release**: `gh release view vX.Y.Z` must list
-   `rssreader-pocketbook.zip`, `rssreader-debug.zip`, `update.json`, `rssreader-app.bin`,
+   `al-saheefa-pocketbook.zip`, `al-saheefa-debug.zip`, `update.json`, `rssreader-app.bin`,
    `rssreader-debug-app.bin`, `cacert.pem`, `sources-sample.json`, both
-   `IBMPlexSansArabic-*.ttf` files, and the licenses `LICENSE`, `NOTICES` and
-   `OFL-IBM-Plex-Sans-Arabic` (no extension: the reader's Library must not list them).
-   `rssreader-pocketbook.zip` must not contain the debug app.
+   `IBMPlexSansArabic-*.ttf` files, the name's fonts `Literata36pt-Bold.ttf` and
+   `Rakkas-Regular.ttf`, and the licenses `LICENSE`, `NOTICES`,
+   `OFL-IBM-Plex-Sans-Arabic`, `OFL-Literata` and `OFL-Rakkas` (no extension: the
+   reader's Library must not list them). `al-saheefa-pocketbook.zip` must not contain
+   the debug app. (The app is Al-Saheefa since 2.0.0; its files keep the `rssreader`
+   names so older updaters accept them.)
 7. **Update the website** with the `update-website` skill: the new version in the site
    repo's `src/data/app.ts`, and any feature or screenshot this release changed (if that
    wasn't already done along with the feature). Check, commit and push the site repo.

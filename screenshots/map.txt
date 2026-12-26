@@ -112,3 +112,9 @@ licenses-en en_licenses
 licenses-ar ar_licenses
 license-text-en en_license_notices
 license-font-ar ar_license_font
+about-en en_settings_about
+about-ar ar_settings_about
+story-en en_story
+story-ar ar_story
+story-papers-en en_story_p2
+welcome-en en_guide_welcome

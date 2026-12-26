@@ -36,9 +36,11 @@ automatically).
 | `rssreader/licenses/LICENSE` | `LICENSE` (the app's MIT license) |
 | `rssreader/licenses/NOTICES` | `packaging/NOTICES` (notices of the libraries built into the app) |
 | `rssreader/licenses/OFL-IBM-Plex-Sans-Arabic` | `fonts/OFL.txt` (the font's license) |
+| `rssreader/fonts/brand/Literata36pt-Bold.ttf`, `Rakkas-Regular.ttf` | `fonts/brand/` (the fonts of the app's name) |
+| `rssreader/licenses/OFL-Literata`, `OFL-Rakkas` | `fonts/brand/OFL-Literata.txt`, `OFL-Rakkas.txt` |
 | `rssreader/sources-sample.json` | `packaging/sources-sample.json` |
 | `rssreader/cacert.pem` | `assets/cacert.pem` (see TLS notes in architecture.md) |
-| `rssreader-pocketbook.zip` | all of the above |
+| `al-saheefa-pocketbook.zip` | all of the above (`rssreader-pocketbook.zip` before 2.0.0) |
 
 The license files have no extension on purpose: the reader's Library lists files by
 extension (`.txt`, `.pdf`, `.jpg`…), and the app shows the licenses itself (About & help

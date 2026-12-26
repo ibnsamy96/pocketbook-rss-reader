@@ -36,7 +36,7 @@ tag are used. The script:
 6. **Pushes** `main` and the tag over SSH. **If a push fails it stops**: nothing is
    published, and the commit and tag stay local.
 7. **Publishes** with `gh release create`. The release holds:
-   - the two zips;
+   - the two zips (`al-saheefa-pocketbook.zip` and `al-saheefa-debug.zip`);
    - `update.json`;
    - every installed file as its own asset.
 
@@ -51,13 +51,14 @@ The Claude Code skill `.claude/skills/release` describes the same steps for an a
 
 | Asset | Installed as |
 |---|---|
-| `rssreader-pocketbook.zip` | manual install of the app: unzip into `applications` |
-| `rssreader-debug.zip` | the debug app alone, only for reporting a problem |
+| `al-saheefa-pocketbook.zip` | manual install of the app: unzip into `applications` (`rssreader-pocketbook.zip` before 2.0.0) |
+| `al-saheefa-debug.zip` | the debug app alone, only for reporting a problem (`rssreader-debug.zip` before 2.0.0) |
 | `update.json` | the manifest read by the app |
 | `rssreader-app.bin`, `rssreader-debug-app.bin` | `applications/rssreader.app`, `applications/rssreader-debug.app` |
 | `cacert.pem`, `sources-sample.json` | `applications/rssreader/<name>` |
 | `IBMPlexSansArabic-Regular.ttf`, `IBMPlexSansArabic-Bold.ttf` | `applications/rssreader/fonts/<name>` |
-| `LICENSE`, `NOTICES`, `OFL-IBM-Plex-Sans-Arabic` | `applications/rssreader/licenses/<name>` (no extension, so the Library doesn't list them) |
+| `Literata36pt-Bold.ttf`, `Rakkas-Regular.ttf` | `applications/rssreader/fonts/brand/<name>` (the fonts of the app's name) |
+| `LICENSE`, `NOTICES`, `OFL-IBM-Plex-Sans-Arabic`, `OFL-Literata`, `OFL-Rakkas` | `applications/rssreader/licenses/<name>` (no extension, so the Library doesn't list them) |
 
 `update.json`:
 

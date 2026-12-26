@@ -61,15 +61,17 @@
     appear after a few seconds (the app asks the reader to scan the Library, item 43).
     Turn it off again: they disappear. Articles still open with their pictures in the app either way.
 20. **Guide**: on a fresh install (no `applications/rssreader/settings.json`, no
-    articles) the guide opens by itself: the buttons, then a card. After the first download,
+    articles) the guide opens by itself: a welcome card with the name (Al-Saheefa and
+    الصحيفة, in their fonts) and Skip, then the buttons, then a card. After the first download,
     Settings → **How to use** shows 4 steps whose boxes point at the real buttons; tap
     anywhere, the page keys or swipe to go on; Back or Skip closes it. It doesn't open
     again on the next start.
 21. **What's new**: update from an older version (Settings → Check for updates, or the
     zip). The first start after it shows "What's new in version X" once; the next start
     doesn't.
-22. **Debug report**: open **rssreader-debug**, close the app: the "Debug report"
-    screen shows `RSS-Reader-debug-report_<date>_<time>.txt`; the file is at the top of
+22. **Debug report**: open **Al-Saheefa debug** (**rssreader-debug** until the reader
+    restarts), close the app: the "Debug report" screen shows
+    `Al-Saheefa-debug-report_<date>_<time>.txt`; the file is at the top of
     the drive over USB. The QR code opens the new-issue page. Close or Back leaves.
 
 23. **Filters**: tap the funnel, choose Unread and one source, Apply: only that
@@ -158,12 +160,25 @@
     characters over the reader's `sources.json` and delete `sources.json.bak`. Open the
     app: a message says the data couldn't be read and was renamed `.broken`; nothing
     is deleted. Put the copy back to recover.
+49. **The name**: the home page's header is **Al-Saheefa** in Literata (English) or
+    **الصحيفة** in Rakkas (Arabic), never boxes. About & help shows both names between
+    rules; **What is Al-Saheefa?** turns its pages with the keys, a swipe and the arrows,
+    in both languages, and no newspaper's entry is split across two pages. Licenses
+    lists Literata and Rakkas, and their texts open.
+50. **The name in Applications**: with the reader in English, open the app once, then
+    restart the reader: Applications shows **Al-Saheefa** (and **Al-Saheefa debug** when
+    the debug app is installed). `system/language/en.txt` has the four `@Rssreader…`
+    lines and nothing else of the file changed; `run.log` has
+    `app label for language en: …; the reader shows "Al-Saheefa"`. Switch the reader to
+    Arabic, open the app, restart: **الصحيفة**. Delete the lines (or the file if the app
+    made it) and restart: back to "Rssreader" until the app runs again.
 
 ## Debugging
 
 - `rssreader-debug.app` is a shell script, so the firmware runs it like any other app.
   It runs the app as usual, and after it closes writes
-  `/mnt/ext1/RSS-Reader-debug-report_<date>_<time>.txt` with:
+  `/mnt/ext1/Al-Saheefa-debug-report_<date>_<time>.txt` (`RSS-Reader-debug-report_…`
+  before 2.0.0) with:
   - the app version (`rssreader.app --version`),
   - the kernel and firmware version files,
   - a listing of the app's files,
