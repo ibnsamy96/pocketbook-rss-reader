@@ -9,6 +9,21 @@
  * short lines written for the reader's owner). scripts/release.sh checks
  * that the version being released is here. */
 const whatsnew_t whatsnew_table[] = {
+    {"2.1.0",
+     "• Add sources has three ways: type a source, import a JSON file, or import an OPML file, the list "
+     "other feed readers export. An OPML file's folders can become tags.\n"
+     "• Export asks for the format: OPML, to use your sources in another feed reader, or JSON, a full "
+     "backup with each source's tag and maximum.\n"
+     "• Syncing with sources files is gone for now. The sources that came from a synced file stay, as "
+     "your own.\n"
+     "• The file list names each file's folder: Main folder, Download folder, the app's folder or SD card.",
+     "• في «إضافة مصادر» ثلاث طرق: أن تكتب مصدرًا، أو تستورد ملف JSON، أو تستورد ملف OPML، وهو "
+     "القائمة التي تصدّرها قارئات الخلاصات الأخرى. ويمكن أن تصبح مجلدات ملف OPML وسومًا.\n"
+     "• يسألك التصدير عن الصيغة: OPML لاستخدام مصادرك في قارئ خلاصات آخر، أو JSON نسخةً احتياطية "
+     "كاملة مع وسم كل مصدر وأقصى عدد لمقالاته.\n"
+     "• أُزيلت المزامنة مع ملفات المصادر مؤقتًا. أما المصادر التي جاءت من ملف متزامن فتبقى ضمن مصادرك.\n"
+     "• تُظهر قائمة الملفات مجلد كل ملف باسمه: المجلد الرئيسي أو مجلد Download أو مجلد التطبيق أو "
+     "بطاقة الذاكرة."},
     {"2.0.0",
      "• RSS Reader is now Al-Saheefa (الصحيفة), Arabic for “the newspaper”. Its name heads the home "
      "page, in its own fonts.\n"
