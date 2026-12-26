@@ -599,6 +599,55 @@ static void run(lang_t lang)
     store_set_read(find_article(0), 0);
     store_save_index();
 
+    /* A book: Book with nothing ticked, then three articles; Make a book with
+     * its covers, a typed name and the article pages; then the book. */
+    {
+        ui_open_screen(SCR_LIST);
+        list_reset();
+        screen_list.action(ACT_SELECT_MODE, 0);
+        screen_list.action(ACT_MAKE_BOOK, 0);
+        if (ui_current() == SCR_BOOK)
+            fprintf(stderr, "book-check: FAIL Book opened with nothing ticked\n");
+        ui_key(UIK_BACK); /* closes "Select articles first" */
+        screen_list.action(ACT_TOGGLE, 0);
+        screen_list.action(ACT_TOGGLE, 1);
+        screen_list.action(ACT_TOGGLE, 2);
+        shot("select_book");
+        screen_list.action(ACT_MAKE_BOOK, 0);
+        if (ui_current() != SCR_BOOK)
+            fprintf(stderr, "book-check: FAIL Book did not open Make a book\n");
+        shot("book");
+        screen_book.action(ACT_BOOK_COVER, COVER_PATTERN);
+        shot("book_pattern");
+        if (store_book_cover() != COVER_PATTERN)
+            fprintf(stderr, "book-check: FAIL the cover was not kept\n");
+        const char *bname = lang == LANG_AR ? "\xD9\x82\xD8\xB1\xD8\xA7\xD8\xA1\xD8\xA7\xD8\xAA \xD8\xA7\xD9\x84\xD8\xB9\xD8\xB7\xD9\x84\xD8\xA9" /* قراءات العطلة */
+                                            : "Weekend reading";
+        input_queue[0] = bname;
+        input_n = 1;
+        input_pos = 0;
+        screen_book.action(ACT_BOOK_NAME, 0);
+        screen_book.action(ACT_BOOK_COVER, COVER_FRONT);
+        shot("book_named");
+        screen_book.action(ACT_BOOK_PAGES, 0);
+        if (ui_current() != SCR_EXPORT)
+            fprintf(stderr, "book-check: FAIL Article pages did not open the export screen\n");
+        shot("book_pages");
+        ui_go_back();
+        int scans = library_scans;
+        screen_book.action(ACT_BOOK_MAKE, 0);
+        if (library_scans != scans + 1)
+            fprintf(stderr, "book-check: FAIL the book was not made\n");
+        shot("book_saved");
+        ui_key(UIK_BACK); /* closes the message */
+        char bpath[1400];
+        snprintf(bpath, sizeof(bpath), "%s/Articles/%s.pdf", platform_storage_root(), bname);
+        if (!file_exists(bpath))
+            fprintf(stderr, "book-check: FAIL no %s\n", bpath);
+        ui_go_back();
+        ui_key(UIK_BACK); /* leaves select mode */
+    }
+
     /* Display: stars and reading progress on the list, zen, the themes and
      * the reading modes. */
     {
