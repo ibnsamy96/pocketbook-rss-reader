@@ -704,7 +704,8 @@ static const screen_t *screens[SCR_COUNT] = {&screen_list, &screen_article, &scr
                                              &screen_report, &screen_keywords, &screen_headlines, &screen_section,
                                              &screen_display, &screen_reading, &screen_stats, &screen_qr,
                                              &screen_note, &screen_notes, &screen_notes_export,
-                                             &screen_tags, &screen_tag_articles, &screen_tag_edit, &screen_tag_pick};
+                                             &screen_tags, &screen_tag_articles, &screen_tag_edit, &screen_tag_pick,
+                                             &screen_licenses, &screen_license};
 static screen_id stack[16];
 static int depth = 1; /* stack[0] = SCR_LIST */
 

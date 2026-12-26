@@ -39,7 +39,7 @@ static const char *const strings_en[S_COUNT] = {
     [S_IMPORTED_TAG] = "From sources file",
     [S_ARTICLES_COUNT] = "Articles: %d",
     [S_NO_TEXT] = "The full text of this article is not available.",
-    [S_ABOUT] = "RSS Reader 1.0",
+    [S_APP_NAME] = "RSS Reader",
     [S_UPDATES] = "About & help",
     [S_LIBRARY] = "Device Library",
     [S_LIBRARY_SHOW] = "Show downloaded articles in the Library",
@@ -520,6 +520,15 @@ static const char *const strings_en[S_COUNT] = {
     [S_GUIDE_NOTES] = "Your highlights and notes from every article.",
     [S_GUIDE_STAR] = "Star it to keep it.",
     [S_GUIDE_ZEN] = "Full screen: only the text.",
+    [S_LICENSES] = "Licenses",
+    [S_LICENSES_INTRO] = "The app and the parts it is built from are free software. Their licenses are kept inside the app, "
+                         "so they don't appear in your Library.",
+    [S_LIC_APP_D] = "MIT License",
+    [S_LIC_PARTS] = "Open-source parts",
+    [S_LIC_PARTS_D] = "cJSON, stb_image, HarfBuzz, QR Code generator, FriBidi, Expat, FreeType",
+    [S_LIC_FONT_D] = "The app's font \xC2\xB7 SIL Open Font License 1.1",
+    [S_LIC_NOTE] = "Each text is shown as its authors published it, in English.",
+    [S_LIC_MISSING] = "This file is missing. Copy the app's files to the reader again, or update the app.",
 };
 
 static const char *const strings_ar[S_COUNT] = {
@@ -556,7 +565,7 @@ static const char *const strings_ar[S_COUNT] = {
     [S_IMPORTED_TAG] = "من ملف المصادر",
     [S_ARTICLES_COUNT] = "المقالات: %d",
     [S_NO_TEXT] = "النص الكامل لهذا المقال غير متاح.",
-    [S_ABOUT] = "قارئ RSS 1.0",
+    [S_APP_NAME] = "قارئ RSS",
     [S_UPDATES] = "حول التطبيق والمساعدة",
     [S_LIBRARY] = "مكتبة الجهاز",
     [S_LIBRARY_SHOW] = "إظهار المقالات المنزّلة في المكتبة",
@@ -1036,6 +1045,14 @@ static const char *const strings_ar[S_COUNT] = {
     [S_GUIDE_NOTES] = "تظليلاتك وملاحظاتك من كل المقالات.",
     [S_GUIDE_STAR] = "ميّزه بنجمة لتحتفظ به.",
     [S_GUIDE_ZEN] = "ملء الشاشة: النص فقط.",
+    [S_LICENSES] = "الرخص",
+    [S_LICENSES_INTRO] = "التطبيق والمكوّنات التي بُني منها برمجيات حرة. رخصها محفوظة داخل التطبيق، فلا تظهر في مكتبتك.",
+    [S_LIC_APP_D] = "رخصة MIT",
+    [S_LIC_PARTS] = "المكوّنات مفتوحة المصدر",
+    [S_LIC_PARTS_D] = "منها cJSON وstb_image وHarfBuzz وFriBidi وExpat وFreeType ومولّد رموز QR",
+    [S_LIC_FONT_D] = "خط التطبيق \xC2\xB7 رخصة SIL للخطوط المفتوحة 1.1",
+    [S_LIC_NOTE] = "تُعرض النصوص بالإنجليزية كما نشرها أصحابها.",
+    [S_LIC_MISSING] = "هذا الملف غير موجود. انسخ ملفات التطبيق إلى القارئ من جديد، أو حدّث التطبيق.",
 };
 
 static const char *const months_en[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",

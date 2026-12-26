@@ -710,6 +710,56 @@ static void run(lang_t lang)
     ui_go_back();
     screen_settings.action(ACT_SECTION, SEC_ABOUT);
     shot("settings_about");
+    {
+        /* Licenses: the list, then each text in pages. The files are the
+         * repo's, copied as package.sh installs them. */
+        static const char *const src[][2] = {{SOURCE_DIR "/LICENSE", "LICENSE"},
+                                             {SOURCE_DIR "/packaging/NOTICES", "NOTICES"},
+                                             {SOURCE_DIR "/fonts/OFL.txt", "OFL-IBM-Plex-Sans-Arabic"}};
+        char dir[1200], dst[1300];
+        snprintf(dir, sizeof(dir), "%s/licenses", store_dir());
+        mkdir_p(dir);
+        for (size_t i = 0; i < sizeof(src) / sizeof(src[0]); i++) {
+            size_t len = 0;
+            char *data = file_read(src[i][0], &len);
+            snprintf(dst, sizeof(dst), "%s/%s", dir, src[i][1]);
+            if (!data || file_write(dst, data, len))
+                fprintf(stderr, "license-check: FAIL cannot copy %s\n", src[i][0]);
+            free(data);
+        }
+        int lx, ly, lw, lh;
+        if (hit_rect(ACT_LICENSES, &lx, &ly, &lw, &lh) == 0)
+            ui_tap(lx + lw / 2, ly + lh / 2);
+        if (ui_current() != SCR_LICENSES)
+            fprintf(stderr, "license-check: FAIL About did not open the licenses\n");
+        shot("licenses");
+        static const char *const names[] = {"license_app", "license_notices", "license_font"};
+        for (int i = 0; i < licenses_count() && i < 3; i++) {
+            screen_licenses.action(ACT_LICENSE_OPEN, i);
+            if (ui_current() != SCR_LICENSE || license_pages() < 1)
+                fprintf(stderr, "license-check: FAIL license %d has no pages\n", i);
+            shot(names[i]);
+            if (i == 1) { /* NOTICES is long: a later page, then the last one */
+                if (license_pages() < 5)
+                    fprintf(stderr, "license-check: FAIL NOTICES has only %d pages\n", license_pages());
+                ui_key(lang == LANG_AR ? UIK_PREV : UIK_NEXT);
+                shot("license_notices_p2");
+                for (int k = 0; k < 200; k++)
+                    ui_key(lang == LANG_AR ? UIK_PREV : UIK_NEXT);
+                shot("license_notices_last");
+            }
+            ui_go_back();
+        }
+        /* A missing file says so. */
+        snprintf(dst, sizeof(dst), "%s/LICENSE", dir);
+        unlink(dst);
+        screen_licenses.action(ACT_LICENSE_OPEN, 0);
+        if (license_pages() != 0)
+            fprintf(stderr, "license-check: FAIL a missing file has pages\n");
+        shot("license_missing");
+        ui_go_back();
+        ui_go_back();
+    }
     ui_go_back();
     screen_settings.action(ACT_GOTO, SCR_DISPLAY);
     shot("appearance");

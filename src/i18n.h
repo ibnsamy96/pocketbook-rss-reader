@@ -38,7 +38,7 @@ typedef enum {
     S_IMPORTED_TAG,
     S_ARTICLES_COUNT,
     S_NO_TEXT,
-    S_ABOUT,
+    S_APP_NAME, /* the app's name */
     S_UPDATES,
     S_LIBRARY,
     S_LIBRARY_SHOW,
@@ -514,6 +514,14 @@ typedef enum {
     S_GUIDE_NOTES,
     S_GUIDE_STAR,
     S_GUIDE_ZEN,
+    S_LICENSES,
+    S_LICENSES_INTRO,
+    S_LIC_APP_D,
+    S_LIC_PARTS,
+    S_LIC_PARTS_D,
+    S_LIC_FONT_D,
+    S_LIC_NOTE,
+    S_LIC_MISSING,
     S_COUNT
 } str_id;
 

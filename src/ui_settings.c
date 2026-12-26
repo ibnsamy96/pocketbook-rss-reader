@@ -128,6 +128,8 @@ static void draw_about(int y)
     draw_button(m, y, w, px(104), tr(S_CHECK_UPDATES), BTN_OUTLINE, ACT_CHECK_UPDATES, 0);
     y += px(104) + px(24);
     draw_button(m, y, w, px(104), tr(S_HOW_TO_USE), BTN_OUTLINE, ACT_HOW_TO_USE, 0);
+    y += px(104) + px(24);
+    draw_button(m, y, w, px(104), tr(S_LICENSES), BTN_OUTLINE, ACT_LICENSES, 0);
 }
 
 static void draw_section(void)
@@ -422,6 +424,9 @@ static void action(action_t a, int param)
     case ACT_HOW_TO_USE:
         guide_start_tour();
         ui_refresh_screen(1);
+        break;
+    case ACT_LICENSES:
+        ui_goto(SCR_LICENSES);
         break;
     case ACT_LIBRARY_TOGGLE:
         store_set_library_visible(!store_library_visible());

@@ -8,8 +8,11 @@ The app (rssreader.app) contains code from the projects below. Their
 copyright notices and licenses follow.
 
 The font in rssreader/fonts/ is IBM Plex Sans Arabic, Copyright 2017 IBM Corp.,
-under the SIL Open Font License 1.1 (rssreader/fonts/OFL.txt).
+under the SIL Open Font License 1.1 (rssreader/licenses/OFL-IBM-Plex-Sans-Arabic).
 https://github.com/IBM/plex
+
+These license files have no extension, so the reader's Library doesn't list
+them. The app shows them in Settings > About & help > Licenses.
 
 ========================================================================
 cJSON (MIT License)

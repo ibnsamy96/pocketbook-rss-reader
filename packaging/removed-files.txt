@@ -5,3 +5,5 @@
 # when it is empty. Only paths inside rssreader/ (or the two .app files).
 rssreader/log.txt
 rssreader/LICENSE.txt
+rssreader/fonts/OFL.txt
+rssreader/NOTICES

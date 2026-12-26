@@ -11,15 +11,28 @@ PB_SDK="${PB_SDK:-$HOME/pocketbook-sdk/sdk-6.5/SDK-B288}"
 scripts/build-device.sh
 
 rm -rf dist
-mkdir -p dist/app/rssreader/fonts dist/debug
+mkdir -p dist/app/rssreader/fonts dist/app/rssreader/licenses dist/debug
 podman run --rm --userns=keep-id -v "$PWD":/src:Z -v "$PB_SDK":/sdk:ro,Z pbrss-build \
     /sdk/usr/bin/arm-obreey-linux-gnueabi-strip -o dist/app/rssreader.app build-arm/rssreader.app
 cp packaging/sources-sample.json dist/app/rssreader/
 cp assets/cacert.pem dist/app/rssreader/
-cp packaging/NOTICES dist/app/rssreader/NOTICES
-cp fonts/IBMPlexSansArabic-Regular.ttf fonts/IBMPlexSansArabic-Bold.ttf fonts/OFL.txt dist/app/rssreader/fonts/
+cp fonts/IBMPlexSansArabic-Regular.ttf fonts/IBMPlexSansArabic-Bold.ttf dist/app/rssreader/fonts/
+# Licenses: files without an extension, so the reader's Library never lists
+# them; the app shows them in About & help → Licenses (src/ui_licenses.c).
+cp LICENSE dist/app/rssreader/licenses/LICENSE
+cp packaging/NOTICES dist/app/rssreader/licenses/NOTICES
+cp fonts/OFL.txt dist/app/rssreader/licenses/OFL-IBM-Plex-Sans-Arabic
 cp packaging/rssreader-debug.app dist/debug/
 chmod +x dist/debug/rssreader-debug.app
+
+# Nothing the app installs may show up in the reader's Library, which lists
+# files by extension (books, documents, pictures, audio).
+library=$(find dist/app dist/debug -type f | grep -i -E '\.(txt|pdf|epub|fb2|fbz|htm|html|xhtml|rtf|doc|docx|odt|djvu|djv|mobi|azw|azw3|prc|chm|cbz|cbr|jpg|jpeg|png|bmp|gif|tif|tiff|mp3|m4a|m4b|ogg|acsm)$' || true)
+if [ -n "$library" ]; then
+    echo "These files would show up in the reader's Library:" >&2
+    echo "$library" >&2
+    exit 1
+fi
 
 python3 - <<'PY'
 import os, zipfile

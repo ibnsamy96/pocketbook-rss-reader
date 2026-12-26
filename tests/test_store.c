@@ -709,24 +709,29 @@ static void test_update(void)
     mkdir_p(p);
     snprintf(p, sizeof(p), "%s/rssreader/articles", tdir);
     mkdir_p(p);
+    snprintf(p, sizeof(p), "%s/rssreader/licenses", tdir);
+    mkdir_p(p);
     const char *mk[] = {"rssreader/LICENSE.txt", "rssreader/log.txt", "rssreader/fonts/IBMPlexSansArabic-Regular.ttf",
                         "rssreader/fonts/IBMPlexSansArabic-Bold.ttf", "rssreader/fonts/OFL.txt",
+                        "rssreader/NOTICES", "rssreader/licenses/NOTICES", "rssreader/licenses/OFL-IBM-Plex-Sans-Arabic",
                         "rssreader/settings.json", "rssreader/articles/a.txt", "rssreader/run.log"};
     for (size_t i = 0; i < sizeof(mk) / sizeof(mk[0]); i++) {
         snprintf(p, sizeof(p), "%s/%s", tdir, mk[i]);
         file_write(p, "x", 1);
     }
-    CHECK(update_remove_obsolete(tdir) == 2); /* LICENSE.txt and log.txt */
+    /* LICENSE.txt, log.txt, and since 1.8.0 fonts/OFL.txt and NOTICES (the
+     * Library listed the .txt; the licenses moved to licenses/) */
+    CHECK(update_remove_obsolete(tdir) == 4);
     CHECK(update_remove_obsolete(tdir) == 0); /* again: nothing left, no error */
-    const char *gone[] = {"rssreader/LICENSE.txt", "rssreader/log.txt"};
-    for (size_t i = 0; i < 2; i++) {
+    const char *gone[] = {"rssreader/LICENSE.txt", "rssreader/log.txt", "rssreader/fonts/OFL.txt", "rssreader/NOTICES"};
+    for (size_t i = 0; i < sizeof(gone) / sizeof(gone[0]); i++) {
         snprintf(p, sizeof(p), "%s/%s", tdir, gone[i]);
         CHECK(access(p, F_OK) != 0);
     }
-    /* The app's font is shipped again (1.4.1): never removed. */
+    /* The app's font is shipped again (1.4.1): never removed; nor the licenses. */
     const char *kept[] = {"rssreader/settings.json", "rssreader/articles/a.txt", "rssreader/run.log",
                           "rssreader/fonts/IBMPlexSansArabic-Regular.ttf", "rssreader/fonts/IBMPlexSansArabic-Bold.ttf",
-                          "rssreader/fonts/OFL.txt"};
+                          "rssreader/licenses/NOTICES", "rssreader/licenses/OFL-IBM-Plex-Sans-Arabic"};
     for (size_t i = 0; i < sizeof(kept) / sizeof(kept[0]); i++) {
         snprintf(p, sizeof(p), "%s/%s", tdir, kept[i]);
         CHECK(access(p, F_OK) == 0);
