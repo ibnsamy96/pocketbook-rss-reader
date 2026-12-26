@@ -32,10 +32,18 @@ automatically).
 | --- | --- |
 | `rssreader.app` | stripped `build-arm/rssreader.app` |
 | `rssreader-debug.app` | `packaging/rssreader-debug.app` (shell script) |
-| `rssreader/NOTICES` | `packaging/NOTICES` (notices of the libraries built into the app) |
+| `rssreader/fonts/IBMPlexSansArabic-*.ttf` | `fonts/` (the app's font) |
+| `rssreader/licenses/LICENSE` | `LICENSE` (the app's MIT license) |
+| `rssreader/licenses/NOTICES` | `packaging/NOTICES` (notices of the libraries built into the app) |
+| `rssreader/licenses/OFL-IBM-Plex-Sans-Arabic` | `fonts/OFL.txt` (the font's license) |
 | `rssreader/sources-sample.json` | `packaging/sources-sample.json` |
 | `rssreader/cacert.pem` | `assets/cacert.pem` (see TLS notes in architecture.md) |
 | `rssreader-pocketbook.zip` | all of the above |
+
+The license files have no extension on purpose: the reader's Library lists files by
+extension (`.txt`, `.pdf`, `.jpg`…), and the app shows the licenses itself (About & help
+→ Licenses). `package.sh` stops if anything it installs has an extension the Library
+reads.
 
 ### Linking
 

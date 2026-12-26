@@ -40,8 +40,9 @@ update format and the updater: `docs/releasing.md`.
    - runs `gh release create` with the zip, `update.json` and every installed file as an asset.
 6. **Check the release**: `gh release view vX.Y.Z` must list
    `rssreader-pocketbook.zip`, `rssreader-debug.zip`, `update.json`, `rssreader-app.bin`,
-   `rssreader-debug-app.bin`, `cacert.pem`, `NOTICES`, `sources-sample.json`, both
-   `IBMPlexSansArabic-*.ttf` files and `OFL.txt`.
+   `rssreader-debug-app.bin`, `cacert.pem`, `sources-sample.json`, both
+   `IBMPlexSansArabic-*.ttf` files, and the licenses `LICENSE`, `NOTICES` and
+   `OFL-IBM-Plex-Sans-Arabic` (no extension: the reader's Library must not list them).
    `rssreader-pocketbook.zip` must not contain the debug app.
 7. **Update the website** with the `update-website` skill: the new version in the site
    repo's `src/data/app.ts`, and any feature or screenshot this release changed (if that

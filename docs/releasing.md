@@ -56,8 +56,8 @@ The Claude Code skill `.claude/skills/release` describes the same steps for an a
 | `update.json` | the manifest read by the app |
 | `rssreader-app.bin`, `rssreader-debug-app.bin` | `applications/rssreader.app`, `applications/rssreader-debug.app` |
 | `cacert.pem`, `sources-sample.json` | `applications/rssreader/<name>` |
-| `NOTICES` | `applications/rssreader/NOTICES` |
-| `IBMPlexSansArabic-Regular.ttf`, `IBMPlexSansArabic-Bold.ttf`, `OFL.txt` | `applications/rssreader/fonts/<name>` |
+| `IBMPlexSansArabic-Regular.ttf`, `IBMPlexSansArabic-Bold.ttf` | `applications/rssreader/fonts/<name>` |
+| `LICENSE`, `NOTICES`, `OFL-IBM-Plex-Sans-Arabic` | `applications/rssreader/licenses/<name>` (no extension, so the Library doesn't list them) |
 
 `update.json`:
 
@@ -65,7 +65,7 @@ The Claude Code skill `.claude/skills/release` describes the same steps for an a
 {"version": "1.2.0", "notes": "- …",
  "files": [{"asset": "rssreader-app.bin", "path": "rssreader.app", "size": 1346966,
             "sha256": "…"}, …],
- "remove": ["rssreader/LICENSE.txt", "rssreader/fonts/OFL.txt", "rssreader/fonts/", …]}
+ "remove": ["rssreader/log.txt", "rssreader/LICENSE.txt", "rssreader/fonts/OFL.txt", "rssreader/NOTICES"]}
 ```
 
 The debug app's entry has `"optional": true`: the app updates it only where it is

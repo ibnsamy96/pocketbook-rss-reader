@@ -108,3 +108,7 @@ update-cancel-en en_update_downloading
 update-cancel-ar ar_update_installing
 update-cancelled-en en_update_cancelled
 update-cancelled-ar ar_update_cancelled
+licenses-en en_licenses
+licenses-ar ar_licenses
+license-text-en en_license_notices
+license-font-ar ar_license_font

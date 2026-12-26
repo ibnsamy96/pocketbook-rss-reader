@@ -120,6 +120,10 @@ open any article on your phone.
 | --- | --- | --- | --- |
 | <img src="screenshots/whatsnew-en.png" width="200"> | <img src="screenshots/whatsnew-ar.png" width="200"> | <img src="screenshots/debug-report-en.png" width="200"> | <img src="screenshots/debug-report-ar.png" width="200"> |
 
+| Licenses | الرخص | A license, in pages | رخصة خط التطبيق |
+| --- | --- | --- | --- |
+| <img src="screenshots/licenses-en.png" width="200"> | <img src="screenshots/licenses-ar.png" width="200"> | <img src="screenshots/license-text-en.png" width="200"> | <img src="screenshots/license-font-ar.png" width="200"> |
+
 ## Install
 
 Download `rssreader-pocketbook.zip` from the newest release on the
@@ -133,7 +137,7 @@ you need. The release also has `rssreader-debug.zip`, which is only for reportin
    reader cannot open it.
    ```
    applications/rssreader.app            the app
-   applications/rssreader/               the app's font, sample sources file, notices, your data
+   applications/rssreader/               the app's font, sample sources file, licenses, your data
    ```
 3. Eject the reader. **RSS Reader** appears in the Applications menu.
 
@@ -538,8 +542,11 @@ Settings is a list of sections:
   there too. When you change this, the app asks the reader to update its Library. If
   nothing changes after a few seconds, restart the reader, or connect it to a computer
   and unplug it. Exported PDFs always appear in the Library.
-- **About & help**: the app's version, **Check for updates**, and **How to use** (the
-  guide).
+- **About & help**: the app's version, **Check for updates**, **How to use** (the
+  guide), and **Licenses**: the licenses of the app, of the parts it is built from and
+  of its font, in pages (the page keys, a swipe or the arrows turn them). The license
+  files are in `applications/rssreader/licenses/` and have no extension, so the
+  reader's Library doesn't list them.
 
 ### Updating
 
@@ -683,7 +690,7 @@ The app is released under the [MIT License](LICENSE).
 
 It includes the projects below. Their copyright and license notices are in
 [`packaging/NOTICES`](packaging/NOTICES), which is installed on the reader as
-`rssreader/NOTICES`.
+`rssreader/licenses/NOTICES`.
 
 - cJSON (MIT), stb_image (public domain / MIT), HarfBuzz (MIT), and the QR Code
   generator by Project Nayuki (MIT). Their sources are in `third_party/`.
@@ -692,4 +699,9 @@ It includes the projects below. Their copyright and license notices are in
   scripts are here, so you can rebuild it against another FriBidi (see
   [docs/building.md](docs/building.md)).
 - The font IBM Plex Sans Arabic (SIL Open Font License 1.1, [`fonts/OFL.txt`](fonts/OFL.txt)),
-  installed as `rssreader/fonts/`.
+  installed as `rssreader/fonts/`, with its license as
+  `rssreader/licenses/OFL-IBM-Plex-Sans-Arabic`.
+
+On the reader, the license files (`LICENSE`, `NOTICES` and the font's license) have no
+extension, so the Library doesn't list them. Read them in **Settings → About & help →
+Licenses**.

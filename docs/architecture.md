@@ -55,6 +55,7 @@ and PC tools that render the same screens to PNG.
 | `src/ui_form.c` | source details (add/edit/delete), Add sources page (three ways, sources-file links) |
 | `src/ui_files.c` | `.json` file picker |
 | `src/ui_settings.c` | the settings hub and its small sections: Language (with the no-Arabic-font notice), Sources and words, Device Library, About & help |
+| `src/ui_licenses.c` | About & help → Licenses: the list, and one license file reflowed into pages (rules, headings, wrapped lines joined) |
 | `src/main_device.c` | InkView event loop, touch/keys, keyboard, platform hooks |
 | `src/platform.h` | services the UI needs from the device (or the PC test driver) |
 
@@ -174,8 +175,9 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 
 ## Fonts
 
-- The app ships IBM Plex Sans Arabic (Regular, Bold, OFL) in `rssreader/fonts/`
-  (`FONT_BUNDLED`, scanned first). It was dropped in 1.3.0 for the reader's own fonts
+- The app ships IBM Plex Sans Arabic (Regular, Bold) in `rssreader/fonts/`
+  (`FONT_BUNDLED`, scanned first), with its license in `rssreader/licenses/` (see
+  Licenses below). It was dropped in 1.3.0 for the reader's own fonts
   and brought back in 1.4.1: some readers have fonts whose cmap and GSUB claim Arabic
   but whose glyphs are boxes, which the scan can't detect. Then the reader's folders, in priority order: `/mnt/ext1/system/fonts`
   (InkView's `USERFONTDIR`, where users add fonts), `/mnt/ext2/system/fonts` (SD card),
@@ -205,6 +207,21 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 - Line height and ascent are the larger of the main and fallback fonts.
 - No bold file: HarfBuzz synthetic bold (`hb_font_set_synthetic_bold`) widens advances
   and FreeType `FT_Outline_EmboldenXY` thickens outlines by the same amount.
+
+## Licenses
+
+- `rssreader/licenses/` holds `LICENSE` (the app), `NOTICES` (the libraries built into
+  it) and `OFL-IBM-Plex-Sans-Arabic` (the font). They have no extension, because the
+  reader's Library lists files by extension and showed the old `fonts/OFL.txt`; before
+  1.8.0 `NOTICES` was in the data folder root. Both old paths are in
+  `packaging/removed-files.txt`.
+- `ui_licenses.c` reads a file when it is opened and reflows it: lines wrapped at about
+  75 characters are joined (a line shorter than 55 characters, or one that starts an
+  item such as `a)` or `1.`, keeps its break), blank lines separate paragraphs, a line
+  of `=`/`-` becomes a rule (never at the bottom of a page), and a short line in
+  capitals, or the first line after a rule, becomes a bold heading. The texts are
+  English, so they are always left to right; the header and pager follow the interface.
+- `scripts/package.sh` refuses to package a file with an extension the Library reads.
 
 ## Search
 

@@ -94,8 +94,10 @@
     "Highlight and tick": it starts ticked.
 29. **Turn a source off**: tap its switch in Manage sources. It turns gray with "Off",
     Check feeds skips it, its articles stay, and the funnel panel marks it "turned off".
-30. **Update cleanup**: after updating from 1.2.x, `applications/rssreader/` has no
-    `fonts` folder, `LICENSE.txt` or `log.txt`, and has `NOTICES`.
+30. **Update cleanup**: after updating from 1.7.x, `applications/rssreader/` has no
+    `NOTICES`, `fonts/OFL.txt`, `LICENSE.txt` or `log.txt`, and has `licenses/` with
+    `LICENSE`, `NOTICES` and `OFL-IBM-Plex-Sans-Arabic`. The Library lists none of them.
+    Settings → About & help → Licenses opens each one.
 31. **Selecting text** (can't be checked on the PC): hold a word in an English and an
     Arabic article. The word turns black with two handles. Drag across lines: the
     selection follows the finger without long delays, and the grays come back on
