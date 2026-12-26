@@ -9,6 +9,11 @@
  * short lines written for the reader's owner). scripts/release.sh checks
  * that the version being released is here. */
 const whatsnew_t whatsnew_table[] = {
+    {"1.8.0",
+     "• The license files no longer show up in the reader's Library. Read them in the app: "
+     "Settings → About & help → Licenses.",
+     "• لم تعد ملفات الرخص تظهر في مكتبة القارئ. اقرأها داخل التطبيق: "
+     "الإعدادات ← حول التطبيق والمساعدة ← الرخص."},
     {"1.7.0",
      "• An update can be cancelled while it downloads or installs: tap Cancel (or Back) on the "
      "progress box. Nothing is changed, and the app stays the version it was.\n"
