@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.0 - 2026-12-26
+
+- Make a book: tick articles in Select (up to 100) and tap Book at the top. They become one PDF in the Articles folder.
+- Name the book, or tap a suggestion, and choose one of six covers: Front page, Frame, Block, Minimal, Pattern or Picture. Article pages has the same choices as Export PDF.
+- The book has its cover, then Contents, where tapping a title opens its article. Each article starts on a new page, the page numbers count from the cover, and the reader's own Contents list has every article.
+
 ## 2.2.0 - 2026-12-26
 
 - Article PDFs can have a header and a footer: in Export PDF, open Header, footer and highlights to choose the title, source and date at the top (from page 2), and the page number, app name, site address and export date at the bottom.
