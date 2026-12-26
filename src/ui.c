@@ -554,12 +554,13 @@ void draw_switch(int x, int y, int w, int h, int on)
 
 /* ------------------------------------------------------------ dialogs */
 
-typedef enum { DLG_NONE, DLG_MESSAGE, DLG_CONFIRM } dlg_type;
+typedef enum { DLG_NONE, DLG_MESSAGE, DLG_CONFIRM, DLG_CHOICE3 } dlg_type;
 static struct {
     dlg_type type;
     char *text;
     char *yes;
     char *no; /* NULL: Cancel */
+    char *alt; /* DLG_CHOICE3: the middle button */
     confirm_fn fn;
     void *ud;
 } dlg;
@@ -587,6 +588,11 @@ static void draw_dialog(void)
     if (dlg.type == DLG_MESSAGE) {
         int bw = px(320);
         draw_button((ui_W - bw) / 2, by, bw, bh, tr(S_OK), BTN_FILLED, ACT_DIALOG_OK, 0);
+    } else if (dlg.type == DLG_CHOICE3) {
+        int gap = px(24), bw = (w - 2 * pad - 2 * gap) / 3;
+        draw_button(m + pad, by, bw, bh, tr(S_CANCEL), BTN_OUTLINE, ACT_DIALOG_CANCEL, 0);
+        draw_button(m + pad + bw + gap, by, bw, bh, dlg.alt, BTN_OUTLINE, ACT_DIALOG_ALT, 0);
+        draw_button(m + pad + 2 * (bw + gap), by, bw, bh, dlg.yes, BTN_FILLED, ACT_DIALOG_OK, 0);
     } else {
         int gap = px(32), bw = (w - 2 * pad - gap) / 2;
         draw_button(m + pad, by, bw, bh, dlg.no ? dlg.no : tr(S_CANCEL), BTN_OUTLINE, ACT_DIALOG_CANCEL, 0);
@@ -599,6 +605,7 @@ static void dlg_free(void)
     free(dlg.text);
     free(dlg.yes);
     free(dlg.no);
+    free(dlg.alt);
     memset(&dlg, 0, sizeof(dlg));
 }
 
@@ -635,6 +642,15 @@ void ui_choice(const char *text, const char *no_label, const char *yes_label, co
     ui_refresh_screen(0);
 }
 
+void ui_choice3(const char *text, const char *alt_label, const char *yes_label, confirm_fn fn, void *ud)
+{
+    ui_confirm(text, yes_label, fn, ud);
+    dlg.type = DLG_CHOICE3;
+    dlg.alt = xstrdup(alt_label);
+    ui_refresh_screen(0);
+}
+
+/* yes: 1 for OK (2 in a three-way choice), 1 for its middle button, 0 for Cancel. */
 static void dialog_close(int yes)
 {
     confirm_fn fn = dlg.fn;
@@ -900,16 +916,20 @@ static void dispatch(action_t a, int param)
         guide_action(a);
         return;
     }
-    if (refresh_overlay_active() && a != ACT_DIALOG_OK && a != ACT_DIALOG_CANCEL) {
+    int dialog_button = a == ACT_DIALOG_OK || a == ACT_DIALOG_CANCEL || a == ACT_DIALOG_ALT;
+    if (refresh_overlay_active() && !dialog_button) {
         refresh_overlay_action(a);
         return;
     }
-    if (filters_active() && a != ACT_DIALOG_OK && a != ACT_DIALOG_CANCEL) {
+    if (filters_active() && !dialog_button) {
         filters_action(a, param);
         return;
     }
     switch (a) {
     case ACT_DIALOG_OK:
+        dialog_close(dlg.type == DLG_CHOICE3 ? 2 : 1);
+        break;
+    case ACT_DIALOG_ALT:
         dialog_close(1);
         break;
     case ACT_DIALOG_CANCEL:

@@ -62,6 +62,7 @@ typedef enum {
     ACT_FORM_OK,
     ACT_DIALOG_OK,
     ACT_DIALOG_CANCEL,
+    ACT_DIALOG_ALT, /* the middle button of ui_choice3 */
     ACT_TOGGLE,          /* param: source index */
     ACT_SELECT_ALL,
     ACT_DELETE_SELECTED,
@@ -302,6 +303,9 @@ void ui_message_then(const char *text, confirm_fn fn, void *ud);
 void ui_confirm(const char *text, const char *yes_label, confirm_fn fn, void *ud);
 /* Like ui_confirm, with its own label for the left (no) button. */
 void ui_choice(const char *text, const char *no_label, const char *yes_label, confirm_fn fn, void *ud);
+/* Two choices and Cancel: fn gets 2 for yes_label (the filled button), 1 for
+ * alt_label, 0 for Cancel, Back or Menu. */
+void ui_choice3(const char *text, const char *alt_label, const char *yes_label, confirm_fn fn, void *ud);
 int ui_dialog_active(void);
 /* Modal progress box, refreshed partially. */
 void ui_progress(const char *title, const char *line, int done, int total);
