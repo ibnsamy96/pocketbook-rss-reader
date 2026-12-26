@@ -19,6 +19,8 @@ export-en en_export_t0
 export-format-ar ar_export_format
 export-format-en en_export_format
 export-font-en en_export_fonts
+export-page2-ar ar_export_page2
+export-page2-en en_export_page2
 file-imported-en en_file_imported
 filtered-ar ar_list_filtered
 filtered-empty-ar ar_list_filtered_empty
@@ -46,6 +48,8 @@ manage-en en_sources
 no-arabic-en en_settings_no_arabic_tap
 opml-folders-ar ar_opml_folders
 opml-folders-en en_opml_folders
+pdf-page-ar ar_pdf_page_notes
+pdf-page-en en_pdf_page_notes
 refresh-ar ar_check_running
 refresh-en en_check_running
 refresh-finished-en en_refresh_finished

@@ -175,6 +175,13 @@
     `app label for language en: …; the reader shows "Al-Saheefa"`. Switch the reader to
     Arabic, open the app, restart: **الصحيفة**. Delete the lines (or the file if the app
     made it) and restart: back to "Rssreader" until the app runs again.
+51. **PDF header, footer and highlights**: highlight two sentences of an article, one
+    with a note. In Export PDF, open **Header, footer and highlights**, tick every row and
+    choose **With notes**. The preview turns its pages with the arrows, the page keys and
+    a swipe; page 2 has the header. Export and open the PDF: no header on page 1; the
+    footer on every page; the highlights marked; the note's number in the margin, at the
+    end of its highlight's last line; the notes listed after the article. Do the same
+    with an Arabic article: the header and footer mirror and the numbers are on the left.
 
 ## Debugging
 

@@ -125,6 +125,10 @@ Settings → About & help → **What is Al-Saheefa?**
 | --- | --- | --- | --- |
 | <img src="screenshots/article-end-en.png" width="200"> | <img src="screenshots/article-end-ar.png" width="200"> | <img src="screenshots/export-en.png" width="200"> | <img src="screenshots/export-ar.png" width="200"> |
 
+| Header, footer and highlights | الترويسة والتذييل والتظليلات | Preview of page 2 | معاينة الصفحة الثانية |
+| --- | --- | --- | --- |
+| <img src="screenshots/pdf-page-en.png" width="200"> | <img src="screenshots/pdf-page-ar.png" width="200"> | <img src="screenshots/export-page2-en.png" width="200"> | <img src="screenshots/export-page2-ar.png" width="200"> |
+
 | Update available | تحديث متاح | Guide | الدليل |
 | --- | --- | --- | --- |
 | <img src="screenshots/update-en.png" width="200"> | <img src="screenshots/update-ar.png" width="200"> | <img src="screenshots/guide-en.png" width="200"> | <img src="screenshots/guide-ar.png" width="200"> |
@@ -442,7 +446,18 @@ to a computer over USB.
 - **Font**: any font in the font list. It starts as the app's font, and changing it here
   doesn't change the app's font. The font is embedded in the PDF, and letters it lacks
   come from the built-in font, as in the app.
-- **Preview** shows page 1 as it will be saved.
+- **Header, footer and highlights**:
+  - **Header**, from page 2: the article's title, its source and its date;
+  - **Footer**, on every page: the page number (`2 / 5`, when there is more than one
+    page), the app's name, the site's address and the export date;
+  - **Highlights**: **Off**, **Show** (your highlights, marked in the text) or **With
+    notes** (highlights that have a note are also numbered in the margin, and their notes
+    are listed after the article under **Notes**).
+
+  It starts with the title and source in the header, and the page number and app name in
+  the footer, without highlights.
+- **Preview** shows any page as it will be saved. Turn its pages with the arrows under
+  it, the page keys or a swipe.
 
 The text in the PDF can be selected, copied and searched, Arabic included. Your
 choices are remembered for the next export.
