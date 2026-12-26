@@ -13,7 +13,7 @@ Your PocketBook model, and the version in Settings → About & help.
 
 **Debug report**
 Open **rssreader-debug** from the Applications menu, repeat the problem, and close the
-app. It then shows where it saved `RSS-Reader-debug-report_<date>_<time>.txt` (the main
+app. It then shows where it saved `Al-Saheefa-debug-report_<date>_<time>.txt` (the main
 folder of the reader's internal memory). Connect the reader to a computer and drag that
 file here.
 

@@ -148,7 +148,7 @@ void list_draw_header(void)
                          {ICON_TAG, NULL, ACT_TAGS, 0},
                          {ICON_CHART, NULL, ACT_STATS, 0},
                          {ICON_CROSS, NULL, ACT_FILTER_CLEAR, 0}};
-    draw_header_buttons(tr(S_APP_TITLE), 0, count, b, store_filter_active() ? 5 : 4);
+    draw_header_buttons(HEADER_BRAND, 0, count, b, store_filter_active() ? 5 : 4);
 }
 
 static void enter(void)

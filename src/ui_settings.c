@@ -1,4 +1,5 @@
 /* Settings: interface language, font, sources, device Library, version, updates and the guide. */
+#include "brand.h"
 #include "fonts.h"
 #include "icons.h"
 #include "platform.h"
@@ -118,18 +119,40 @@ static void draw_library(int y)
     text_draw_simple(tr(S_LIBRARY_NOTE), FS.meta, TFONT_REGULAR, mx(m, w), y, w, 3, align_start(), GFX_DARK);
 }
 
+/* About & help opens like a newspaper's masthead: the name in the
+ * interface language, then in the other one, between rules, with a dateline
+ * (version), then what the name means. */
 static void draw_about(int y)
 {
     const int m = px(48), w = ui_W - 2 * m;
-    char ver[96];
+    brand_name_t first = i18n_lang() == LANG_AR ? BRAND_NAME_AR : BRAND_NAME_EN;
+    brand_name_t second = first == BRAND_NAME_AR ? BRAND_NAME_EN : BRAND_NAME_AR;
+    gfx_hline(m, y, w, px(6), GFX_BLACK);
+    y += px(6) + px(4);
+    gfx_hline(m, y, w, px(2), GFX_BLACK);
+    y += px(2) + px(20);
+    y += brand_draw(first, px(104), m, y, w, TALIGN_CENTER, GFX_BLACK);
+    y += brand_draw(second, px(54), m, y, w, TALIGN_CENTER, GFX_BLACK);
+    y += px(18);
+    gfx_hline(m, y, w, px(2), GFX_BLACK);
+    y += px(2) + px(14);
+    char ver[96], line[256];
     snprintf(ver, sizeof(ver), tr(S_VERSION_N), APP_VERSION);
-    text_draw_simple(ver, FS.button, TFONT_REGULAR, mx(m, w), y, w, 1, align_start(), GFX_BLACK);
-    y += text_line_height(FS.button) + px(30);
-    draw_button(m, y, w, px(104), tr(S_CHECK_UPDATES), BTN_OUTLINE, ACT_CHECK_UPDATES, 0);
-    y += px(104) + px(24);
-    draw_button(m, y, w, px(104), tr(S_HOW_TO_USE), BTN_OUTLINE, ACT_HOW_TO_USE, 0);
-    y += px(104) + px(24);
-    draw_button(m, y, w, px(104), tr(S_LICENSES), BTN_OUTLINE, ACT_LICENSES, 0);
+    snprintf(line, sizeof(line), "%s \xC2\xB7 %s", ver, tr(S_ABOUT_DATELINE));
+    text_draw_simple(line, FS.meta, TFONT_REGULAR, m, y, w, 1, TALIGN_CENTER, GFX_DARK);
+    y += text_line_height(FS.meta) + px(14);
+    gfx_hline(m, y, w, px(2), GFX_BLACK);
+    y += px(2) + px(30);
+    y += text_draw_simple(tr(S_BRAND_SAID), FS.summary, TFONT_REGULAR, m, y, w, 2, TALIGN_CENTER, GFX_BLACK);
+    y += px(40);
+    const int bh = px(100), gap = px(22);
+    draw_button(m, y, w, bh, tr(S_STORY_TITLE), BTN_FILLED, ACT_STORY, 0);
+    y += bh + gap;
+    draw_button(m, y, w, bh, tr(S_CHECK_UPDATES), BTN_OUTLINE, ACT_CHECK_UPDATES, 0);
+    y += bh + gap;
+    draw_button(m, y, w, bh, tr(S_HOW_TO_USE), BTN_OUTLINE, ACT_HOW_TO_USE, 0);
+    y += bh + gap;
+    draw_button(m, y, w, bh, tr(S_LICENSES), BTN_OUTLINE, ACT_LICENSES, 0);
 }
 
 static void draw_section(void)
@@ -427,6 +450,9 @@ static void action(action_t a, int param)
         break;
     case ACT_LICENSES:
         ui_goto(SCR_LICENSES);
+        break;
+    case ACT_STORY:
+        ui_goto(SCR_STORY);
         break;
     case ACT_LIBRARY_TOGGLE:
         store_set_library_visible(!store_library_visible());

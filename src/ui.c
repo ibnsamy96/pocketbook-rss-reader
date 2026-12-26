@@ -1,3 +1,4 @@
+#include "brand.h"
 #include "icons.h"
 #include "img.h"
 #include "net.h"
@@ -66,6 +67,8 @@ void hit_add(int x, int y, int w, int h, action_t action, int param)
 
 /* ------------------------------------------------------------ drawing */
 
+const char HEADER_BRAND[] = "Al-Saheefa";
+
 int draw_header_buttons(const char *title, int with_back, const char *end_text, const header_btn_t *btns, int nbtns)
 {
     const int h = px(116), m = px(40);
@@ -131,6 +134,10 @@ int draw_header_buttons(const char *title, int with_back, const char *end_text, 
             }
             text_draw_simple(title, FS.header * 3 / 4, TFONT_BOLD, tx, (h - text_line_height(FS.header * 3 / 4)) / 2,
                              tw, 1, tw == ui_W - 2 * side ? TALIGN_CENTER : align_start(), GFX_BLACK);
+        } else if (title == HEADER_BRAND) {
+            /* The name like a newspaper's masthead, a little larger than a title. */
+            int tw = ui_W - 2 * m - end_w, size = FS.header * 112 / 100;
+            brand_draw_middle(BRAND_UI, size, mx(m, tw), h / 2, tw, align_start(), GFX_BLACK);
         } else {
             int tw = ui_W - 2 * m - end_w;
             text_draw_simple(title, FS.header, TFONT_BOLD, mx(m, tw), (h - text_line_height(FS.header)) / 2, tw, 1,
@@ -705,7 +712,7 @@ static const screen_t *screens[SCR_COUNT] = {&screen_list, &screen_article, &scr
                                              &screen_display, &screen_reading, &screen_stats, &screen_qr,
                                              &screen_note, &screen_notes, &screen_notes_export,
                                              &screen_tags, &screen_tag_articles, &screen_tag_edit, &screen_tag_pick,
-                                             &screen_licenses, &screen_license};
+                                             &screen_licenses, &screen_license, &screen_story};
 static screen_id stack[16];
 static int depth = 1; /* stack[0] = SCR_LIST */
 
@@ -1104,9 +1111,9 @@ void ui_do_export(void)
     struct tm tmv;
     localtime_r(&now, &tmv);
     strftime(date, sizeof(date), "%Y-%m-%d", &tmv);
-    snprintf(path, sizeof(path), "%s/rssreader-sources-%s.json", platform_storage_root(), date);
+    snprintf(path, sizeof(path), "%s/Al-Saheefa-sources-%s.json", platform_storage_root(), date);
     for (int k = 2; file_exists(path) && k < 100; k++)
-        snprintf(path, sizeof(path), "%s/rssreader-sources-%s-%d.json", platform_storage_root(), date, k);
+        snprintf(path, sizeof(path), "%s/Al-Saheefa-sources-%s-%d.json", platform_storage_root(), date, k);
     char msg[1200];
     if (store_export_sources(path) == 0)
         snprintf(msg, sizeof(msg), tr(S_EXPORTED), store_source_count(), path);

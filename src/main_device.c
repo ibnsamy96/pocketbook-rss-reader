@@ -3,6 +3,7 @@
  * Layout next to the binary:
  *   applications/rssreader.app
  *   applications/rssreader/        data dir (fonts/, settings, articles, images) */
+#include "brand.h"
 #include "fonts.h"
 #include "gfx.h"
 #include "i18n.h"
@@ -208,11 +209,11 @@ static const char *report_path; /* --report-saved <file> */
 static int init_app(void)
 {
     if (gfx_init(ScreenWidth(), ScreenHeight()) || text_init()) {
-        snprintf(init_error, sizeof(init_error), "RSS Reader: not enough memory.");
+        snprintf(init_error, sizeof(init_error), "Al-Saheefa: not enough memory.");
         return -1;
     }
     if (store_init(data_dir)) {
-        snprintf(init_error, sizeof(init_error), "RSS Reader cannot write to:\n%s\n\nPress any key to close.",
+        snprintf(init_error, sizeof(init_error), "Al-Saheefa cannot write to:\n%s\n\nPress any key to close.",
                  data_dir);
         return -1;
     }
@@ -232,7 +233,7 @@ static int init_app(void)
     fonts_scan();
     if (fonts_apply()) {
         snprintf(init_error, sizeof(init_error),
-                 "RSS Reader found no font it can use in:\n%s\n%s\n\nCopy a .ttf font into %s and open the app "
+                 "Al-Saheefa found no font it can use in:\n%s\n%s\n\nCopy a .ttf font into %s and open the app "
                  "again.\n\nPress any key to close.",
                  SYSTEMFONTDIR, USERFONTDIR, USERFONTDIR);
         return -1;
@@ -241,6 +242,13 @@ static int init_app(void)
         fprintf(stderr, "rssreader: saved font not found, using Automatic\n");
     else if (!store_font_regular())
         text_set_font(NULL, NULL);
+    {
+        /* The app's name has its own two fonts (not reading fonts). */
+        char bdir[1100];
+        snprintf(bdir, sizeof(bdir), "%s/fonts/brand", data_dir);
+        if (brand_load(bdir))
+            fprintf(stderr, "rssreader: the name's fonts are missing in %s, using the bold font\n", bdir);
+    }
     {
         const font_family_t *fb = fonts_fallback(), *am = fonts_auto_main();
         fprintf(stderr, "rssreader: fonts: %d found, fallback %s, automatic main %s, Arabic %s\n",

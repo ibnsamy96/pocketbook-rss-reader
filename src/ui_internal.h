@@ -41,6 +41,7 @@ typedef enum {
     SCR_TAG_PICK,     /* tags of articles, or a source's tag */
     SCR_LICENSES,     /* About > Licenses: the list */
     SCR_LICENSE,      /* one license text, in pages */
+    SCR_STORY,        /* About > What is Al-Saheefa?, in pages */
     SCR_COUNT
 } screen_id;
 
@@ -186,6 +187,7 @@ typedef enum {
     ACT_FILTER_TAG,   /* param: tag id, 0: no tag */
     ACT_LICENSES,     /* About: opens the licenses */
     ACT_LICENSE_OPEN, /* param: license index */
+    ACT_STORY,        /* About: what the name means */
 } action_t;
 
 /* ---- layout: all sizes are for a 1072 px wide screen and scaled. */
@@ -218,6 +220,8 @@ void hit_add(int x, int y, int w, int h, action_t action, int param);
 /* ---- shared drawing */
 /* Top bar with optional back button; returns its height. */
 int draw_header(const char *title, int with_back, const char *end_text);
+/* As a header title (without Back): the app's name in its own fonts. */
+extern const char HEADER_BRAND[];
 /* Same, with a button at the end side: an icon (icon_t, -1 for none) and an
  * optional label. The end text then sits just before it. */
 typedef struct {
@@ -331,10 +335,11 @@ extern const screen_t screen_section, screen_display, screen_reading, screen_sta
 void stats_open(void);
 extern const screen_t screen_list, screen_article, screen_sources, screen_settings, screen_edit, screen_add_sources,
     screen_files, screen_fonts, screen_font_help, screen_search, screen_share, screen_export, screen_report, screen_keywords, screen_headlines;
-extern const screen_t screen_licenses, screen_license;
+extern const screen_t screen_licenses, screen_license, screen_story;
 /* Licenses: how many there are, and the pages of the one shown (0 when its file is missing). */
 int licenses_count(void);
 int license_pages(void);
+int story_pages(void);
 /* A QR code of text, centred, with its top at y; returns its side, or -1. */
 int draw_qr_code(const char *text, int y, int max_side);
 

@@ -6,7 +6,6 @@
  * every language. Arabic avoids plural forms by using "label: N". */
 
 static const char *const strings_en[S_COUNT] = {
-    [S_APP_TITLE] = "News",
     [S_REFRESH] = "Check feeds",
     [S_ADD_SOURCE] = "Add source",
     [S_SETTINGS] = "Settings",
@@ -39,13 +38,13 @@ static const char *const strings_en[S_COUNT] = {
     [S_IMPORTED_TAG] = "From sources file",
     [S_ARTICLES_COUNT] = "Articles: %d",
     [S_NO_TEXT] = "The full text of this article is not available.",
-    [S_APP_NAME] = "RSS Reader",
+    [S_APP_NAME] = "Al-Saheefa",
     [S_UPDATES] = "About & help",
     [S_LIBRARY] = "Device Library",
     [S_LIBRARY_SHOW] = "Show downloaded articles in the Library",
     [S_LIBRARY_NOTE] = "The app asks the reader to update the Library. If it hasn't changed after a few seconds, "
                        "restart the reader, or connect it to a computer and unplug it.",
-    [S_VERSION_N] = "RSS Reader, version %s",
+    [S_VERSION_N] = "Version %s",
     [S_CHECK_UPDATES] = "Check for updates",
     [S_CHECKING_UPDATES] = "Checking for updates…",
     [S_UP_TO_DATE] = "You have the latest version (%s).",
@@ -529,10 +528,72 @@ static const char *const strings_en[S_COUNT] = {
     [S_LIC_FONT_D] = "The app's font \xC2\xB7 SIL Open Font License 1.1",
     [S_LIC_NOTE] = "Each text is shown as its authors published it, in English.",
     [S_LIC_MISSING] = "This file is missing. Copy the app's files to the reader again, or update the app.",
+    [S_LIC_FONT_EN_D] = "The font of the English name \xC2\xB7 SIL Open Font License 1.1",
+    [S_LIC_FONT_AR_D] = "The font of the Arabic name \xC2\xB7 SIL Open Font License 1.1",
+    [S_BRAND_SAID] = "Arabic for “the newspaper”, said as-sa-HEE-fa",
+    [S_ABOUT_DATELINE] = "Free and open source · For PocketBook",
+    [S_STORY_TITLE] = "What is Al-Saheefa?",
+    [S_STORY_TEXT] =
+        "Al-Saheefa (الصحيفة, said as-sa-HEE-fa) is Arabic for “the newspaper”. A sahifa was "
+        "first any written sheet or page, and its plural, suhuf, is the word the Quran uses for the "
+        "scrolls of Abraham and Moses. In the nineteenth century the old word found a new job: the "
+        "printed sheet that brought the news. Journalism itself came to be called sahafa, a use credited "
+        "to Najib al-Haddad, editor of Lisan al-Arab in Alexandria.\n"
+        "\n"
+        "## Newspapers that woke a region\n"
+        "\n"
+        "From the 1820s to the 1950s, Arabic newspapers carried new ideas and argued for reform, then for "
+        "independence. Papers were banned, editors were driven into exile, and some went on printing "
+        "abroad. A few of them:\n"
+        "\n"
+        "@1828|Al-Waqa'i al-Misriyya|Cairo. Founded on the orders of Muhammad Ali, it was the first "
+        "Arabic newspaper. In the 1840s Rifa'a al-Tahtawi gave it a new form and style.\n"
+        "@1858|Hadiqat al-Akhbar|Beirut. Khalil al-Khuri's weekly, the city's first private newspaper, "
+        "which also printed stories in instalments.\n"
+        "@1860|Nafir Suriyya|Beirut. After the civil war of 1860, Butrus al-Bustani printed eleven "
+        "leaflets, “The Clarion of Syria”, calling for unity among the people of one homeland.\n"
+        "@1860|Al-Ra'id al-Tunisi|Tunis. The bey's official weekly, the ancestor of the official gazette "
+        "Tunisia still publishes.\n"
+        "@1861|Al-Jawa'ib|Istanbul. Ahmad Faris al-Shidyaq's paper was read far beyond Istanbul, as far "
+        "as India, and quoted for its opinions for twenty-three years.\n"
+        "@1869|Al-Zawra|Baghdad. Iraq's first newspaper, started by the governor Midhat Pasha. Its first "
+        "day, 15 June, is Iraq's Press Day.\n"
+        "@1876|Al-Ahram|Alexandria. The brothers Salim and Bishara Taqla printed its first issue on 5 "
+        "August 1876. It moved to Cairo in 1899 and is still published.\n"
+        "@1877|Abu Naddara Zarqa|Cairo. Yaqub Sanu mocked the khedive's spending in cartoons. Banned and "
+        "forced out, he went on publishing from Paris until 1910.\n"
+        "@1881|Al-Tankit wal-Tabkit, Al-Ta'if|Cairo. Abdallah al-Nadim, the voice of the Urabi "
+        "revolution, went from satire to calling Egyptians to resist European control.\n"
+        "@1884|Al-Urwa al-Wuthqa|Paris. Jamal al-Din al-Afghani and Muhammad Abduh called Muslims to "
+        "unite against colonial rule. Britain banned it in Egypt and India; it lasted eighteen issues.\n"
+        "@1900|Al-Liwa|Cairo. Mustafa Kamil's daily. After the Dinshaway incident of 1906 he took Egypt's "
+        "case to Europe, and the next year Lord Cromer, Britain's consul-general, resigned.\n"
+        "@1908|Al-Karmil|Haifa. Najib Nassar founded it to oppose the Zionist colonization of Palestine.\n"
+        "@1911|Filastin|Jaffa. Isa and Yusuf al-Isa's paper. With Al-Karmil, it helped shape a "
+        "Palestinian national consciousness.\n"
+        "@1916|Al-Qibla|Mecca. The paper of the Arab Revolt, first issued on 15 August 1916 and edited by "
+        "Muhibb al-Din al-Khatib. Sharif Hussein wrote some of its editorials.\n"
+        "@1935|Al-Basa'ir|Algeria. The paper of the Association of Algerian Muslim Ulama, who defended "
+        "Arabic and Algerian identity under French rule: “Islam is our religion, Arabic is our "
+        "language, Algeria is our homeland.”\n"
+        "@1946|Al-Alam|Rabat. The daily of the Istiqlal Party, which led Morocco's national movement "
+        "until independence in 1956.\n"
+        "@1956|El Moudjahid|Algiers. The FLN's paper in the war of independence. Its first issues were "
+        "typed and printed in secret; it came out until Algeria was free in 1962.\n"
+        "\n"
+        "These papers did more than report the news. They spread the ideas of the Nahda, the Arab "
+        "awakening of the nineteenth century, and gave the movements for reform and independence a voice, "
+        "from Rabat to Baghdad.\n"
+        "\n"
+        "## Why this name\n"
+        "\n"
+        "Al-Saheefa brings your sources to a reader made for pages. It gathers the news, keeps the "
+        "articles and lets you read them calmly, one page at a time, on a screen that doesn't glow. The "
+        "name is a small tribute to the newspapers above, and to everyone who wrote, printed and read "
+        "them.",
 };
 
 static const char *const strings_ar[S_COUNT] = {
-    [S_APP_TITLE] = "الأخبار",
     [S_REFRESH] = "فحص المصادر",
     [S_ADD_SOURCE] = "إضافة مصدر",
     [S_SETTINGS] = "الإعدادات",
@@ -565,12 +626,12 @@ static const char *const strings_ar[S_COUNT] = {
     [S_IMPORTED_TAG] = "من ملف المصادر",
     [S_ARTICLES_COUNT] = "المقالات: %d",
     [S_NO_TEXT] = "النص الكامل لهذا المقال غير متاح.",
-    [S_APP_NAME] = "قارئ RSS",
+    [S_APP_NAME] = "الصحيفة",
     [S_UPDATES] = "حول التطبيق والمساعدة",
     [S_LIBRARY] = "مكتبة الجهاز",
     [S_LIBRARY_SHOW] = "إظهار المقالات المنزّلة في المكتبة",
     [S_LIBRARY_NOTE] = "يطلب التطبيق من القارئ تحديث المكتبة. إن لم تتغير بعد بضع ثوانٍ، فأعد تشغيل القارئ، أو صِله بالحاسوب ثم افصله.",
-    [S_VERSION_N] = "قارئ RSS، الإصدار %s",
+    [S_VERSION_N] = "الإصدار %s",
     [S_CHECK_UPDATES] = "البحث عن تحديثات",
     [S_CHECKING_UPDATES] = "جارٍ البحث عن تحديثات…",
     [S_UP_TO_DATE] = "لديك أحدث إصدار (%s).",
@@ -1053,6 +1114,86 @@ static const char *const strings_ar[S_COUNT] = {
     [S_LIC_FONT_D] = "خط التطبيق \xC2\xB7 رخصة SIL للخطوط المفتوحة 1.1",
     [S_LIC_NOTE] = "تُعرض النصوص بالإنجليزية كما نشرها أصحابها.",
     [S_LIC_MISSING] = "هذا الملف غير موجود. انسخ ملفات التطبيق إلى القارئ من جديد، أو حدّث التطبيق.",
+    [S_LIC_FONT_EN_D] = "خط الاسم بالإنجليزية \xC2\xB7 رخصة SIL للخطوط المفتوحة 1.1",
+    [S_LIC_FONT_AR_D] = "خط الاسم بالعربية \xC2\xB7 رخصة SIL للخطوط المفتوحة 1.1",
+    [S_BRAND_SAID] = "كلمة عربية تعني الجريدة، وتُكتب بالحروف اللاتينية Al-Saheefa",
+    [S_ABOUT_DATELINE] = "مجاني ومفتوح المصدر · لأجهزة PocketBook",
+    [S_STORY_TITLE] = "ما الصحيفة؟",
+    [S_STORY_TEXT] =
+        "الصحيفة كلمة عربية قديمة، كانت تعني الورقة "
+        "المكتوبة، وجمعها صُحُف، كما في القرآن الكريم: "
+        "«صُحُفِ إِبْرَاهِيمَ وَمُوسَى». ثم وجدت الكلمة في "
+        "القرن التاسع عشر عملًا جديدًا، فصارت اسمًا للورقة "
+        "المطبوعة التي تحمل الأخبار. أما «الصحافة» اسمًا "
+        "للمهنة، فيُنسب أول استعمال لها بهذا المعنى إلى نجيب "
+        "الحداد، صاحب جريدة «لسان العرب» في الإسكندرية.\n"
+        "\n"
+        "## صحف أيقظت أمة\n"
+        "\n"
+        "من عشرينيات القرن التاسع عشر حتى خمسينيات القرن "
+        "العشرين، حملت الصحف العربية أفكارًا جديدة، ودعت إلى "
+        "الإصلاح ثم إلى الاستقلال. مُنعت صحف، ونُفي أصحاب "
+        "أخرى، وواصل بعضها الصدور من الخارج. هذه بعضها:\n"
+        "\n"
+        "@1828|الوقائع المصرية|القاهرة. صدرت بأمر محمد علي، وهي "
+        "أول صحيفة عربية. وفي أربعينيات القرن التاسع عشر جدّد "
+        "رفاعة الطهطاوي شكلها وأسلوبها.\n"
+        "@1858|حديقة الأخبار|بيروت. أسبوعية خليل الخوري، أول "
+        "صحيفة خاصة في المدينة، ونشرت القصص على حلقات.\n"
+        "@1860|نفير سورية|بيروت. بعد فتنة 1860 أصدر بطرس البستاني "
+        "أحد عشر منشورًا يدعو فيها أبناء الوطن الواحد إلى "
+        "الوحدة.\n"
+        "@1860|الرائد التونسي|تونس. الجريدة الرسمية للباي، وأصل "
+        "«الرائد الرسمي» الذي ما زالت تونس تصدره.\n"
+        "@1861|الجوائب|إسطنبول. جريدة أحمد فارس الشدياق، قُرئت "
+        "بعيدًا عن إسطنبول حتى الهند، وتناقلت الصحف آراءها "
+        "ثلاثًا وعشرين سنة.\n"
+        "@1869|الزوراء|بغداد. أول صحيفة في العراق، أنشأها الوالي "
+        "مدحت باشا، ويوم صدورها، 15 يونيو، عيد للصحافة "
+        "العراقية.\n"
+        "@1876|الأهرام|الإسكندرية. أصدر الأخوان سليم وبشارة "
+        "تقلا عددها الأول في 5 أغسطس 1876، وانتقلت إلى القاهرة "
+        "سنة 1899، وما زالت تصدر.\n"
+        "@1877|أبو نظارة زرقاء|القاهرة. سخر يعقوب صنوع برسومه من "
+        "إسراف الخديوي، فمُنعت جريدته وأُجبر على الرحيل، "
+        "فواصل إصدارها من باريس حتى 1910.\n"
+        "@1881|التنكيت والتبكيت، والطائف|القاهرة. عبد الله "
+        "النديم، لسان الثورة العرابية، انتقل من السخرية إلى "
+        "دعوة المصريين إلى مقاومة النفوذ الأوروبي.\n"
+        "@1884|العروة الوثقى|باريس. دعا فيها جمال الدين الأفغاني "
+        "ومحمد عبده المسلمين إلى الاتحاد في وجه الاستعمار. "
+        "حظرتها بريطانيا في مصر والهند، وصدر منها ثمانية عشر "
+        "عددًا.\n"
+        "@1900|اللواء|القاهرة. يومية مصطفى كامل. بعد حادثة "
+        "دنشواي سنة 1906 حمل قضية مصر إلى أوروبا، وفي العام "
+        "التالي استقال اللورد كرومر، المعتمد البريطاني.\n"
+        "@1908|الكرمل|حيفا. أسسها نجيب نصار لمقاومة الاستيطان "
+        "الصهيوني في فلسطين.\n"
+        "@1911|فلسطين|يافا. جريدة عيسى ويوسف العيسى، أسهمت مع "
+        "«الكرمل» في تشكيل الوعي الوطني الفلسطيني.\n"
+        "@1916|القبلة|مكة المكرمة. صحيفة الثورة العربية الكبرى، "
+        "صدر عددها الأول في 15 أغسطس 1916، وحرّرها محب الدين "
+        "الخطيب، وكتب الشريف حسين بعض افتتاحياتها.\n"
+        "@1935|البصائر|الجزائر. لسان جمعية العلماء المسلمين "
+        "الجزائريين، التي دافعت عن العربية والهوية الجزائرية "
+        "في وجه الاستعمار الفرنسي: «الإسلام ديننا، والعربية "
+        "لغتنا، والجزائر وطننا».\n"
+        "@1946|العلم|الرباط. يومية حزب الاستقلال الذي قاد الحركة "
+        "الوطنية المغربية حتى الاستقلال سنة 1956.\n"
+        "@1956|المجاهد|الجزائر العاصمة. لسان جبهة التحرير "
+        "الوطني في حرب الاستقلال. كُتبت أعدادها الأولى وطُبعت "
+        "سرًّا، وظلت تصدر حتى نالت الجزائر استقلالها سنة 1962.\n"
+        "\n"
+        "لم تكتفِ هذه الصحف بنقل الأخبار، بل نشرت أفكار "
+        "النهضة العربية في القرن التاسع عشر، ومنحت حركات "
+        "الإصلاح والاستقلال صوتًا، من الرباط إلى بغداد.\n"
+        "\n"
+        "## لماذا هذا الاسم\n"
+        "\n"
+        "تحمل «الصحيفة» مصادرك إلى جهاز صُنع للقراءة: تجمع "
+        "الأخبار، وتحفظ المقالات، وتتيح لك أن تقرأها بهدوء، "
+        "صفحة بعد صفحة، على شاشة لا تتوهج. والاسم تحية متواضعة "
+        "لتلك الصحف، ولكل من كتبها وطبعها وقرأها.",
 };
 
 static const char *const months_en[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",

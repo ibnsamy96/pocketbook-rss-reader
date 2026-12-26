@@ -5,7 +5,6 @@
 typedef enum { LANG_EN = 0, LANG_AR = 1, LANG_COUNT } lang_t;
 
 typedef enum {
-    S_APP_TITLE,
     S_REFRESH,
     S_ADD_SOURCE,
     S_SETTINGS,
@@ -522,6 +521,12 @@ typedef enum {
     S_LIC_FONT_D,
     S_LIC_NOTE,
     S_LIC_MISSING,
+    S_LIC_FONT_EN_D,
+    S_LIC_FONT_AR_D,
+    S_BRAND_SAID,
+    S_ABOUT_DATELINE,
+    S_STORY_TITLE,
+    S_STORY_TEXT,
     S_COUNT
 } str_id;
 

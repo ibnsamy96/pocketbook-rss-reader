@@ -3,6 +3,7 @@
 #include "i18n.h"
 
 #include "util.h"
+#include "version.h"
 
 #include <ctype.h>
 #include <curl/curl.h>
@@ -14,7 +15,7 @@
 #include <inkview.h>
 #endif
 
-#define USER_AGENT "Mozilla/5.0 (Linux; PocketBook) RSSReader/1.0"
+#define USER_AGENT "Mozilla/5.0 (Linux; PocketBook) Al-Saheefa/" APP_VERSION
 
 static CURL *curl;
 static char *ca_path;

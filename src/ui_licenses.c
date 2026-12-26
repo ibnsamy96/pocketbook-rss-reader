@@ -28,6 +28,8 @@ static const license_t licenses[] = {
     {S_APP_NAME, NULL, S_LIC_APP_D, "LICENSE"},
     {S_LIC_PARTS, NULL, S_LIC_PARTS_D, "NOTICES"},
     {S_COUNT, "IBM Plex Sans Arabic", S_LIC_FONT_D, "OFL-IBM-Plex-Sans-Arabic"},
+    {S_COUNT, "Literata", S_LIC_FONT_EN_D, "OFL-Literata"},
+    {S_COUNT, "Rakkas", S_LIC_FONT_AR_D, "OFL-Rakkas"},
 };
 #define NLICENSES ((int)(sizeof(licenses) / sizeof(licenses[0])))
 

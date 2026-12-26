@@ -3,6 +3,7 @@
  * The data dir is used read-write: pass a copy. */
 #include "export.h"
 #include "update.h"
+#include "brand.h"
 #include "fonts.h"
 #include "gfx.h"
 #include "icons.h"
@@ -711,11 +712,30 @@ static void run(lang_t lang)
     screen_settings.action(ACT_SECTION, SEC_ABOUT);
     shot("settings_about");
     {
+        /* What is Al-Saheefa?: the first page, the next, the last. */
+        int sx, sy, sw, sh;
+        if (hit_rect(ACT_STORY, &sx, &sy, &sw, &sh) == 0)
+            ui_tap(sx + sw / 2, sy + sh / 2);
+        if (ui_current() != SCR_STORY || story_pages() < 3)
+            fprintf(stderr, "story-check: FAIL the story has %d pages\n", story_pages());
+        shot("story");
+        ui_key(lang == LANG_AR ? UIK_PREV : UIK_NEXT);
+        shot("story_p2");
+        for (int k = 0; k < 50; k++)
+            ui_key(lang == LANG_AR ? UIK_PREV : UIK_NEXT);
+        shot("story_last");
+        ui_go_back();
+        if (ui_current() != SCR_SECTION)
+            fprintf(stderr, "story-check: FAIL Back did not return to About\n");
+    }
+    {
         /* Licenses: the list, then each text in pages. The files are the
          * repo's, copied as package.sh installs them. */
         static const char *const src[][2] = {{SOURCE_DIR "/LICENSE", "LICENSE"},
                                              {SOURCE_DIR "/packaging/NOTICES", "NOTICES"},
-                                             {SOURCE_DIR "/fonts/OFL.txt", "OFL-IBM-Plex-Sans-Arabic"}};
+                                             {SOURCE_DIR "/fonts/OFL.txt", "OFL-IBM-Plex-Sans-Arabic"},
+                                             {SOURCE_DIR "/fonts/brand/OFL-Literata.txt", "OFL-Literata"},
+                                             {SOURCE_DIR "/fonts/brand/OFL-Rakkas.txt", "OFL-Rakkas"}};
         char dir[1200], dst[1300];
         snprintf(dir, sizeof(dir), "%s/licenses", store_dir());
         mkdir_p(dir);
@@ -733,8 +753,11 @@ static void run(lang_t lang)
         if (ui_current() != SCR_LICENSES)
             fprintf(stderr, "license-check: FAIL About did not open the licenses\n");
         shot("licenses");
-        static const char *const names[] = {"license_app", "license_notices", "license_font"};
-        for (int i = 0; i < licenses_count() && i < 3; i++) {
+        static const char *const names[] = {"license_app", "license_notices", "license_font", "license_literata",
+                                            "license_rakkas"};
+        if (licenses_count() != 5)
+            fprintf(stderr, "license-check: FAIL %d licenses listed, expected 5\n", licenses_count());
+        for (int i = 0; i < licenses_count() && i < 5; i++) {
             screen_licenses.action(ACT_LICENSE_OPEN, i);
             if (ui_current() != SCR_LICENSE || license_pages() < 1)
                 fprintf(stderr, "license-check: FAIL license %d has no pages\n", i);
@@ -822,7 +845,7 @@ static void run(lang_t lang)
     if (guide_active())
         fprintf(stderr, "guide-check: FAIL Back did not close What's new\n");
     /* Debug report screen (rssreader-debug.app); Back closes the app. */
-    ui_show_report("/mnt/ext1/RSS-Reader-debug-report_2026-12-22_15-04.txt");
+    ui_show_report("/mnt/ext1/Al-Saheefa-debug-report_2026-12-22_15-04.txt");
     shot("debug_report");
     ui_key(UIK_BACK);
     if (!exit_requested)
@@ -1593,6 +1616,8 @@ int main(int argc, char **argv)
         return 1;
     }
     text_set_font(NULL, NULL);
+    if (brand_load(SOURCE_DIR "/fonts/brand"))
+        fprintf(stderr, "brand-check: FAIL the name's fonts are missing\n");
     prefs_set_tip_seen(TIP_HOLD); /* the tip has its own scene */
     if (!fonts_arabic_ok())
         fprintf(stderr, "font-check: FAIL no Arabic font in %s\n", argv[1]);

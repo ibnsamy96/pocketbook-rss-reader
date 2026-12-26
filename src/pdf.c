@@ -9,7 +9,7 @@
 #include <unistd.h>
 #include <zlib.h>
 
-#define MAX_FONTS 8
+#define MAX_FONTS 16 /* one per text face id: TEXT_MAX_FACES */
 #define MAX_IMAGES 64
 
 typedef struct {
@@ -406,7 +406,7 @@ static int write_font(writer_t *w, int idx, const font_rec *r)
 
     begin_obj(w, desc);
     fprintf(w->f,
-            "<< /Type /FontDescriptor /FontName /RSSReader%d /Flags 32 /FontBBox [%d %d %d %d] /ItalicAngle 0 "
+            "<< /Type /FontDescriptor /FontName /AlSaheefa%d /Flags 32 /FontBBox [%d %d %d %d] /ItalicAngle 0 "
             "/Ascent %d /Descent %d /CapHeight %d /StemV 80 /%s %d 0 R >>\nendobj\n",
             idx, (int)(f->bbox[0] * k), (int)(f->bbox[1] * k), (int)(f->bbox[2] * k), (int)(f->bbox[3] * k),
             (int)(f->ascender * k), (int)(f->descender * k), (int)(f->ascender * k * 0.7),
@@ -422,7 +422,7 @@ static int write_font(writer_t *w, int idx, const font_rec *r)
         qsort(pairs, (size_t)r->n, sizeof(uint32_t) * 2, cmp_u32);
     begin_obj(w, cid);
     fprintf(w->f,
-            "<< /Type /Font /Subtype /%s /BaseFont /RSSReader%d /CIDSystemInfo << /Registry (Adobe) /Ordering "
+            "<< /Type /Font /Subtype /%s /BaseFont /AlSaheefa%d /CIDSystemInfo << /Registry (Adobe) /Ordering "
             "(Identity) /Supplement 0 >> /FontDescriptor %d 0 R /DW 1000 /W [",
             is_cff ? "CIDFontType0" : "CIDFontType2", idx, desc);
     for (int i = 0; pairs && i < r->n; i++)
@@ -466,7 +466,7 @@ static int write_font(writer_t *w, int idx, const font_rec *r)
 
     begin_obj(w, type0);
     fprintf(w->f,
-            "<< /Type /Font /Subtype /Type0 /BaseFont /RSSReader%d /Encoding /Identity-H /DescendantFonts [%d 0 R] "
+            "<< /Type /Font /Subtype /Type0 /BaseFont /AlSaheefa%d /Encoding /Identity-H /DescendantFonts [%d 0 R] "
             "/ToUnicode %d 0 R >>\nendobj\n",
             idx, cid, tounicode);
     return type0;
@@ -554,7 +554,7 @@ int pdf_save(pdf_t *p, const char *path, const char *title)
     }
     put_utf16(&t, cps, n);
     begin_obj(&w, info);
-    fprintf(w.f, "<< /Title <%s> /Producer (RSS Reader for PocketBook) >>\nendobj\n", t.s);
+    fprintf(w.f, "<< /Title <%s> /Producer (Al-Saheefa for PocketBook) >>\nendobj\n", t.s);
     sb_free(&t);
 
     long xref = ftell(w.f);
