@@ -29,7 +29,7 @@ endif()
 
 # Platform-independent modules (shared by device and host builds).
 set(CORE_SOURCES src/gfx.c src/text.c src/brand.c src/applabel.c src/fonts.c src/i18n.c src/util.c src/store.c src/prefs.c src/notes.c src/stats.c src/tags.c src/charset.c src/charset_tables.c
-                 src/html.c src/xml.c src/feed.c src/srcfile.c src/img.c src/net.c src/sync.c src/search.c src/pdf.c src/export.c src/sha256.c src/update.c src/whatsnew.c third_party/cjson/cJSON.c
+                 src/html.c src/xml.c src/feed.c src/srcfile.c src/img.c src/net.c src/sync.c src/search.c src/pdf.c src/export.c src/export_cover.c src/sha256.c src/update.c src/whatsnew.c third_party/cjson/cJSON.c
                  third_party/qrcodegen/qrcodegen.c)
 set(UI_SOURCES src/icons.c src/ui.c src/ui_list.c src/ui_article.c src/ui_sources.c src/ui_settings.c src/ui_display.c src/ui_reading.c src/ui_stats.c src/ui_qr.c src/ui_note.c src/ui_notes.c src/ui_notes_export.c src/ui_tags.c src/ui_form.c src/ui_files.c src/ui_fonts.c src/ui_search.c src/ui_share.c src/ui_refresh.c src/ui_export.c src/ui_guide.c
     src/ui_filters.c src/ui_report.c src/ui_keywords.c src/ui_headlines.c src/ui_licenses.c src/ui_story.c
@@ -89,7 +89,7 @@ if(PB_DEVICE)
 
   # ARM build of the refresh tool: checks HTTPS with the SDK's libcurl/OpenSSL.
   set(CLI_SOURCES ${CORE_SOURCES})
-  list(REMOVE_ITEM CLI_SOURCES src/gfx.c src/text.c src/brand.c src/fonts.c src/pdf.c src/export.c)
+  list(REMOVE_ITEM CLI_SOURCES src/gfx.c src/text.c src/brand.c src/fonts.c src/pdf.c src/export.c src/export_cover.c)
   add_executable(refresh_cli_arm tests/refresh_cli.c ${CLI_SOURCES})
   target_include_directories(refresh_cli_arm PRIVATE src third_party/cjson third_party/stb third_party/qrcodegen
                              "${PB_SYSROOT}/usr/include/freetype2" "${PB_SYSROOT}/usr/include/fribidi")
@@ -142,6 +142,7 @@ else()
   add_executable(test_export tests/test_export.c)
   target_link_libraries(test_export pbcore)
   target_compile_options(test_export PRIVATE -Wall -Wextra)
+  target_compile_definitions(test_export PRIVATE SOURCE_DIR="${CMAKE_SOURCE_DIR}")
   add_test(NAME export COMMAND sh ${CMAKE_SOURCE_DIR}/tests/run_export_test.sh $<TARGET_FILE:test_export>)
   set_tests_properties(export PROPERTIES SKIP_RETURN_CODE 77)
 

@@ -43,6 +43,33 @@ int export_preview(int article_index, const export_opts_t *o, int page, int x, i
  * not be used, or -1 on failure. */
 int export_pdf(int article_index, const export_opts_t *o, char *out, size_t n);
 
+/* Books: selected articles in one PDF, after a cover and a contents page. */
+enum { COVER_FRONT = 0, COVER_FRAME, COVER_BLOCK, COVER_MINIMAL, COVER_PATTERN, COVER_PICTURE, COVER_COUNT };
+#define BOOK_MAX_ARTICLES 100
+typedef struct {
+    const char *name;    /* the book's name */
+    int cover;           /* COVER_* */
+    const int *articles; /* article indexes, in the book's order */
+    int n;
+} export_book_t;
+
+/* Draws each cover design (COVER_*) of the book into its w x h box of the
+ * screen at xs[i], ys[i], in the page shape of o's template and in its
+ * colors. */
+void export_cover_previews(const export_book_t *b, const export_opts_t *o, const int *xs, const int *ys, int w,
+                           int h);
+/* 1 if one of the book's articles has a picture for the Picture cover. */
+int export_book_has_picture(const export_book_t *b);
+/* Called before article k (from 0) of n is laid out. */
+typedef void (*export_progress_t)(int k, int n, void *ud);
+/* Writes the book into <storage root>/Articles as "<name>.pdf": the cover,
+ * the contents (each line links to its article), then each article from a
+ * new page, made with o. Page numbers count from the cover, and each article
+ * is a bookmark (the reader's Contents). Returns 0, 1 (saved with the
+ * Automatic font) or -1. */
+int export_book(const export_book_t *b, const export_opts_t *o, export_progress_t progress, void *ud, char *out,
+                size_t n);
+
 /* Notes: the notes with these indexes (notes_get), sorted and grouped as
  * opt says, as a PDF (template, theme, font as for articles), plain text or
  * Markdown, saved as Notes_<date>.<ext> next to the article PDFs. out gets
