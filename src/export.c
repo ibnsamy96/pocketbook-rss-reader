@@ -39,12 +39,12 @@ static const tpl_t TPL[EXP_TEMPLATE_COUNT] = {
     {419.5, 595.3, 44, 18, 9, 11, 135, 0},
 };
 
-static const uint32_t THEMES[THEME_COUNT][4] = {
-    /* background, text,  secondary, accent */
-    {0xFFFFFF, 0x111111, 0x666666, 0x111111}, /* Classic */
-    {0xF5ECD7, 0x433422, 0x86705A, 0x8B5A2B}, /* Sepia */
-    {0x1B1D21, 0xE4E4E4, 0x9AA0A6, 0xE0B860}, /* Night */
-    {0xFFFFFF, 0x1C1C1C, 0x5B6B7C, 0x1F4E8C}, /* Blue */
+static const uint32_t THEMES[THEME_COUNT][5] = {
+    /* background, text,  secondary, accent, highlight */
+    {0xFFFFFF, 0x111111, 0x666666, 0x111111, 0xFFE680}, /* Classic */
+    {0xF5ECD7, 0x433422, 0x86705A, 0x8B5A2B, 0xEBCF8E}, /* Sepia */
+    {0x1B1D21, 0xE4E4E4, 0x9AA0A6, 0xE0B860, 0x5C4B1A}, /* Night */
+    {0xFFFFFF, 0x1C1C1C, 0x5B6B7C, 0x1F4E8C, 0xCFE2FF}, /* Blue */
 };
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -58,7 +58,7 @@ void export_page_size(int tpl, double *w, double *h)
 
 uint32_t export_theme_color(int theme, int which)
 {
-    return THEMES[clampi(theme, 0, THEME_COUNT - 1)][clampi(which, 0, 3)];
+    return THEMES[clampi(theme, 0, THEME_COUNT - 1)][clampi(which, 0, TC_HIGHLIGHT)];
 }
 
 uint8_t export_theme_gray(int theme, int which)
@@ -80,7 +80,17 @@ typedef struct {
     int img;   /* picture number, -1 for the article's main picture */
     int w, h;  /* pictures and rules, layout units */
     int gap;   /* space before the block, unless it starts a page */
+    int body;  /* 1: the article's own text, starting at code point base of it */
+    int base;
 } blk_t;
+
+/* A highlight of the article, in its text's code points. */
+typedef struct {
+    int start, end;
+    int note; /* its index in notes_get when it has a note, else -1 */
+    int num;  /* the note's number, in the margin and in the list after the
+                 article (PDF_HL_NOTES); 0: none */
+} mark_t;
 
 typedef struct {
     int b, line;
@@ -102,7 +112,16 @@ typedef struct {
     pdf_t *pdf;
     int ox, oy;
     unsigned faces_done; /* bit per text face declared to the PDF */
+    /* header and footer (PDF_HEAD_*, PDF_FOOT_*), highlights (PDF_HL_*) */
+    int header, footer, highlights;
+    int rtl; /* the article's direction: its start side is on the right */
+    char *head_start, *head_end, *foot_start; /* NULL: nothing there */
+    mark_t *marks;
+    int nmarks;
 } doc_t;
+
+static void day_text(int64_t t, char *buf, size_t n);
+static void quoted(const char *q, char *buf, size_t n, const char *tail);
 
 static int U(const doc_t *d, double pt) { return (int)lround(pt * d->u); }
 
@@ -134,7 +153,7 @@ static void add_text(doc_t *d, const char *s, size_t len, double size_pt, font_s
         return;
     }
     text_layout_set_paragraph_gap(l, para_gap);
-    add_blk(d, (blk_t){B_TEXT, l, align, color, 0, 0, 0, gap});
+    add_blk(d, (blk_t){B_TEXT, l, align, color, 0, 0, 0, gap, 0, 0});
 }
 
 static void picture_path(const article_t *a, int k, char *buf, size_t n)
@@ -162,7 +181,7 @@ static void add_picture(doc_t *d, int k, int gap)
     }
     if (wu < 1 || hu < 1)
         return;
-    add_blk(d, (blk_t){B_IMAGE, NULL, TALIGN_CENTER, 0, k, (int)wu, (int)hu, gap});
+    add_blk(d, (blk_t){B_IMAGE, NULL, TALIGN_CENTER, 0, k, (int)wu, (int)hu, gap, 0, 0});
 }
 
 /* "Source · 5 March 2025, 14:30" with the year always shown. */
@@ -184,6 +203,96 @@ static void meta_text(const article_t *a, int rtl, char *buf, size_t n)
              i18n_rtl() ? "\xE2\x80\xAB" : "\xE2\x80\xAA", date);
 }
 
+static int cp_count(const char *s, size_t n)
+{
+    int c = 0;
+    for (size_t i = 0; i < n; i++)
+        c += ((unsigned char)s[i] & 0xC0) != 0x80;
+    return c;
+}
+
+/* Marks the text block just added (if any) as the article's text from run on. */
+static void mark_body(doc_t *d, int before, const char *body, const char *run)
+{
+    if (body && d->nb > before) {
+        d->blk[d->nb - 1].body = 1;
+        d->blk[d->nb - 1].base = cp_count(body, (size_t)(run - body));
+    }
+}
+
+static int by_start(const void *pa, const void *pb)
+{
+    const mark_t *a = pa, *b = pb;
+    if (a->start != b->start)
+        return (a->start > b->start) - (a->start < b->start);
+    return (a->end > b->end) - (a->end < b->end);
+}
+
+/* The article's highlights in text order. With the notes, those that have
+ * one are numbered 1, 2… Returns how many are numbered. */
+static int collect_marks(doc_t *d)
+{
+    int n = 0, numbered = 0;
+    for (int i = 0; i < notes_count(); i++)
+        n += strcmp(notes_get(i)->article_id, d->a->id) == 0;
+    if (!n || !(d->marks = calloc((size_t)n, sizeof(mark_t))))
+        return 0;
+    for (int i = 0; i < notes_count(); i++) {
+        const note_t *x = notes_get(i);
+        if (strcmp(x->article_id, d->a->id) == 0 && x->end > x->start)
+            d->marks[d->nmarks++] = (mark_t){x->start, x->end, x->note && *x->note ? i : -1, 0};
+    }
+    qsort(d->marks, (size_t)d->nmarks, sizeof(mark_t), by_start);
+    if (d->highlights == PDF_HL_NOTES)
+        for (int k = 0; k < d->nmarks; k++)
+            if (d->marks[k].note >= 0)
+                d->marks[k].num = ++numbered;
+    return numbered;
+}
+
+static void append_part(char *buf, size_t n, const char *part)
+{
+    size_t l = strlen(buf);
+    if (l < n)
+        snprintf(buf + l, n - l, "%s%s", l ? "  \xC2\xB7  " : "", part);
+}
+
+/* What the header and footer say (build: the article is known). */
+static void header_footer_texts(doc_t *d, const char *title)
+{
+    const article_t *a = d->a;
+    if ((d->header & PDF_HEAD_TITLE) && *title)
+        d->head_start = xstrdup(title);
+    int64_t at = a->date ? a->date : a->fetched;
+    const char *src = (d->header & PDF_HEAD_SOURCE) && a->source_name ? a->source_name : "";
+    char day[96] = "", text[800] = "";
+    if ((d->header & PDF_HEAD_DATE) && at > 0)
+        day_text(at, day, sizeof(day));
+    if (*src && *day) /* as the line under the title: the date in the interface's direction */
+        snprintf(text, sizeof(text), "%s%s  \xC2\xB7  %s%s\xE2\x80\xAC", src, d->rtl ? "\xE2\x80\x8F" : "\xE2\x80\x8E",
+                 i18n_rtl() ? "\xE2\x80\xAB" : "\xE2\x80\xAA", day);
+    else
+        snprintf(text, sizeof(text), "%s", *src ? src : day);
+    if (text[0])
+        d->head_end = xstrdup(text);
+
+    text[0] = 0;
+    if (d->footer & PDF_FOOT_APP)
+        append_part(text, sizeof(text), tr(S_APP_NAME));
+    if ((d->footer & PDF_FOOT_SITE) && a->link && *a->link) {
+        char *h = url_host(a->link);
+        if (h && *h)
+            append_part(text, sizeof(text), h);
+        free(h);
+    }
+    if (d->footer & PDF_FOOT_DATE) {
+        day_text((int64_t)time(NULL), day, sizeof(day));
+        append_part(text, sizeof(text), day);
+    }
+    if (text[0])
+        d->foot_start = xstrdup(text);
+}
+
 static void build(doc_t *d)
 {
     const tpl_t *t = d->t;
@@ -195,6 +304,9 @@ static void build(doc_t *d)
 
     const char *title = a->title && *a->title ? a->title : "";
     int rtl = text_is_rtl(*title ? title : a->source_name ? a->source_name : "");
+    d->rtl = rtl;
+    header_footer_texts(d, title);
+    int numbered = d->highlights != PDF_HL_OFF ? collect_marks(d) : 0;
     add_text(d, title, strlen(title), t->title, TFONT_BOLD, 112, 0, TDIR_AUTO, TALIGN_START, TC_ACCENT, 0, 0);
     char meta[600];
     meta_text(a, rtl, meta, sizeof(meta));
@@ -204,7 +316,7 @@ static void build(doc_t *d)
         add_text(d, a->link, strlen(a->link), t->meta * 0.9, TFONT_REGULAR, 110, 2, TDIR_LTR,
                  rtl ? TALIGN_RIGHT : TALIGN_LEFT, TC_SECONDARY, U(d, t->meta * 0.3), 0);
     int rule = U(d, 1.2);
-    add_blk(d, (blk_t){B_RULE, NULL, TALIGN_LEFT, TC_ACCENT, 0, d->cw, rule > 0 ? rule : 1, U(d, t->body * 0.9)});
+    add_blk(d, (blk_t){B_RULE, NULL, TALIGN_LEFT, TC_ACCENT, 0, d->cw, rule > 0 ? rule : 1, U(d, t->body * 0.9), 0, 0});
 
     int first_gap = U(d, t->body * 1.3), img_gap = U(d, t->body * 1.1), para = U(d, t->body * 0.7);
     if (t->images && a->has_image)
@@ -221,6 +333,7 @@ static void build(doc_t *d)
             size_t len = (size_t)(p > run ? p - run - (p[-1] == '\n') : 0);
             int before = d->nb;
             add_text(d, run, len, t->body, TFONT_REGULAR, t->spacing, 0, TDIR_AUTO, TALIGN_START, TC_TEXT, gap, para);
+            mark_body(d, before, body, run);
             if (d->nb > before)
                 gap = img_gap;
             run = next;
@@ -233,8 +346,31 @@ static void build(doc_t *d)
         }
         p = next;
     }
+    int before = d->nb;
     add_text(d, run, strlen(run), t->body, TFONT_REGULAR, t->spacing, 0, TDIR_AUTO, TALIGN_START, TC_TEXT, gap, para);
+    mark_body(d, before, body, run);
     free(body);
+
+    /* The notes, numbered as in the margin. */
+    if (numbered) {
+        int r = U(d, 0.6) > 0 ? U(d, 0.6) : 1;
+        add_blk(d, (blk_t){B_RULE, NULL, TALIGN_LEFT, TC_SECONDARY, 0, d->cw / 4, r, U(d, t->body * 2.2), 0, 0});
+        const char *head = tr(S_NOTES);
+        add_text(d, head, strlen(head), t->meta * 1.4, TFONT_BOLD, 110, 0, rtl ? TDIR_RTL : TDIR_LTR, TALIGN_START,
+                 TC_ACCENT, U(d, t->body * 1.2), 0);
+        for (int k = 0; k < d->nmarks; k++) {
+            if (!d->marks[k].num)
+                continue;
+            const note_t *x = notes_get(d->marks[k].note);
+            char q[8192], line[8300];
+            quoted(x->quote ? x->quote : "", q, sizeof(q), "");
+            snprintf(line, sizeof(line), "%d. %s", d->marks[k].num, q);
+            add_text(d, line, strlen(line), t->body * 0.92, TFONT_REGULAR, t->spacing, 0, TDIR_AUTO, TALIGN_START,
+                     TC_SECONDARY, U(d, t->body * 1.1), 0);
+            add_text(d, x->note, strlen(x->note), t->body, TFONT_BOLD, t->spacing, 0, TDIR_AUTO, TALIGN_START,
+                     TC_ACCENT, U(d, t->body * 0.35), 0);
+        }
+    }
 
     int total = 0;
     for (int i = 0; i < d->nb; i++)
@@ -298,6 +434,10 @@ static void doc_free(doc_t *d)
     free(d->blk);
     free(d->rows);
     free(d->pfirst);
+    free(d->head_start);
+    free(d->head_end);
+    free(d->foot_start);
+    free(d->marks);
 }
 
 /* ---------------------------------------------------------------- drawing */
@@ -342,6 +482,81 @@ static void text_line(doc_t *d, const blk_t *b, int line, int y)
     text_draw(b->l, line, 1, d->ox + d->m, d->oy + y, d->cw, b->align, export_theme_gray(d->theme, b->color));
 }
 
+/* One line of small text in x..x+w of the page, centred on y_mid (an
+ * ellipsis when it is longer). */
+static void small_text(doc_t *d, const char *s, double size_pt, font_style_t st, text_dir_t dir, int x, int y_mid,
+                       int w, text_align_t align, int color)
+{
+    text_layout_t *l = text_layout(s, U(d, size_pt), st, w, 1, dir, 100);
+    if (!l)
+        return;
+    int lh = text_layout_height(l, 0, 1);
+    set_color(d, color);
+    text_draw(l, 0, 1, d->ox + x, d->oy + y_mid - lh / 2, w, align, export_theme_gray(d->theme, color));
+    text_layout_free(l);
+}
+
+/* A header or footer line: start at the article's start side and end at
+ * the other, or the one there is in the middle. */
+static void side_texts(doc_t *d, const char *start, text_dir_t sdir, const char *end, text_dir_t edir, int y_mid)
+{
+    const double size = d->t->meta * 0.9;
+    if (start && end) {
+        int gap = U(d, size * 2), ew = text_width(end, U(d, size), TFONT_REGULAR) + U(d, 1);
+        if (ew > d->cw * 45 / 100)
+            ew = d->cw * 45 / 100;
+        int sw = d->cw - ew - gap;
+        small_text(d, start, size, TFONT_REGULAR, sdir, d->rtl ? d->m + d->cw - sw : d->m, y_mid, sw,
+                   d->rtl ? TALIGN_RIGHT : TALIGN_LEFT, TC_SECONDARY);
+        small_text(d, end, size, TFONT_REGULAR, edir, d->rtl ? d->m : d->m + d->cw - ew, y_mid, ew,
+                   d->rtl ? TALIGN_LEFT : TALIGN_RIGHT, TC_SECONDARY);
+    } else if (start || end) {
+        small_text(d, start ? start : end, size, TFONT_REGULAR, start ? sdir : edir, d->m, y_mid, d->cw,
+                   TALIGN_CENTER, TC_SECONDARY);
+    }
+}
+
+/* The header (not on the first page: the title is there) and the footer,
+ * centred in the top and bottom margins. */
+static void header_footer(doc_t *d, int pg)
+{
+    if (pg > 0)
+        side_texts(d, d->head_start, TDIR_AUTO, d->head_end, d->rtl ? TDIR_RTL : TDIR_LTR, d->m / 2);
+    char num[32] = "";
+    if ((d->footer & PDF_FOOT_PAGE) && d->npages > 1)
+        snprintf(num, sizeof(num), "%d / %d", pg + 1, d->npages);
+    side_texts(d, d->foot_start, i18n_rtl() ? TDIR_RTL : TDIR_LTR, num[0] ? num : NULL, TDIR_LTR, d->ph - d->m / 2);
+}
+
+/* The highlights on one line of the article's text, as bands under it (the
+ * line's box is top..top+bh), and the numbers of the notes that end on it in
+ * the margin at the line's end. */
+static void line_marks(doc_t *d, const blk_t *b, int line, int top, int bh)
+{
+    int ls = text_layout_line_start(b->l, line), le = text_layout_line_end(b->l, line);
+    char nums[64] = "";
+    size_t nl = 0;
+    for (int i = 0; i < d->nmarks; i++) {
+        const mark_t *m = &d->marks[i];
+        int c0 = m->start - b->base, c1 = m->end - b->base;
+        if (c1 <= ls || c0 >= le + 1)
+            continue;
+        int spans[16];
+        int n = text_layout_range_rects(b->l, line, c0, c1, d->cw, b->align, spans, 8);
+        for (int k = 0; k < n; k++)
+            if (spans[2 * k + 1] > spans[2 * k])
+                rect(d, d->m + spans[2 * k], top, spans[2 * k + 1] - spans[2 * k], bh, TC_HIGHLIGHT);
+        if (m->num && c1 <= le + 1 && nl + 8 < sizeof(nums))
+            nl += (size_t)snprintf(nums + nl, sizeof(nums) - nl, "%s%d", nl ? "," : "", m->num);
+    }
+    int gap = U(d, 2), w = d->m - 2 * gap;
+    if (nl && w > 0) {
+        int rtl = text_layout_line_rtl(b->l, line);
+        small_text(d, nums, d->t->meta * 0.8, TFONT_BOLD, TDIR_LTR, rtl ? gap : d->m + d->cw + gap, top + bh / 2, w,
+                   rtl ? TALIGN_RIGHT : TALIGN_LEFT, TC_ACCENT);
+    }
+}
+
 static void draw_page(doc_t *d, int pg)
 {
     rect(d, 0, 0, d->pw, d->ph, TC_BACKGROUND);
@@ -349,25 +564,21 @@ static void draw_page(doc_t *d, int pg)
     for (int r = d->pfirst[pg]; r < d->pfirst[pg + 1]; r++) {
         int rh = row_height(d, r, r == d->pfirst[pg]);
         const blk_t *b = &d->blk[d->rows[r].b];
-        if (b->kind == B_TEXT)
-            text_line(d, b, d->rows[r].line, y + rh - text_layout_height(b->l, d->rows[r].line, 1));
-        else if (b->kind == B_IMAGE)
+        if (b->kind == B_TEXT) {
+            int line = d->rows[r].line;
+            if (b->body && d->nmarks) {
+                int bh = text_layout_box_height(b->l);
+                line_marks(d, b, line, y + rh - bh, bh);
+            }
+            text_line(d, b, line, y + rh - text_layout_height(b->l, line, 1));
+        } else if (b->kind == B_IMAGE) {
             picture(d, b->img, d->m + (d->cw - b->w) / 2, y + rh - b->h, b->w, b->h);
-        else
+        } else {
             rect(d, d->m, y + rh - b->h, b->w, b->h, b->color);
+        }
         y += rh;
     }
-    if (d->npages > 1) {
-        char num[32];
-        snprintf(num, sizeof(num), "%d / %d", pg + 1, d->npages);
-        text_layout_t *l = text_layout(num, U(d, d->t->meta * 0.9), TFONT_REGULAR, d->cw, 1, TDIR_LTR, 100);
-        if (l) {
-            int lh = text_layout_height(l, 0, 1);
-            blk_t b = {B_TEXT, l, TALIGN_CENTER, TC_SECONDARY, 0, 0, 0, 0};
-            text_line(d, &b, 0, d->ph - d->m / 2 - lh / 2);
-            text_layout_free(l);
-        }
-    }
+    header_footer(d, pg);
 }
 
 /* ------------------------------------------------------------ PDF text sink */
@@ -428,31 +639,51 @@ static int fonts_begin(export_font_t f)
 
 /* ------------------------------------------------------------------ public */
 
-int export_preview(int article_index, int tpl, int theme, export_font_t font, int x, int y, int w, int h)
+export_opts_t export_saved_opts(void)
+{
+    export_opts_t o = {store_pdf_template(),
+                       store_pdf_theme(),
+                       {store_pdf_font_regular(), store_pdf_font_bold()},
+                       store_pdf_header(),
+                       store_pdf_footer(),
+                       store_pdf_highlights()};
+    return o;
+}
+
+static void doc_init(doc_t *d, const export_opts_t *o, const article_t *a)
+{
+    memset(d, 0, sizeof(*d));
+    d->t = &TPL[clampi(o->tpl, 0, EXP_TEMPLATE_COUNT - 1)];
+    d->theme = clampi(o->theme, 0, THEME_COUNT - 1);
+    d->a = a;
+    d->header = o->header;
+    d->footer = o->footer;
+    d->highlights = o->highlights;
+}
+
+int export_preview(int article_index, const export_opts_t *o, int page, int x, int y, int w, int h)
 {
     const article_t *a = store_article(article_index);
     if (!a)
         return -1;
     doc_t d;
-    memset(&d, 0, sizeof(d));
-    d.t = &TPL[clampi(tpl, 0, EXP_TEMPLATE_COUNT - 1)];
-    d.theme = clampi(theme, 0, THEME_COUNT - 1);
-    d.a = a;
+    doc_init(&d, o, a);
     double su = w / d.t->w, sv = h / d.t->h;
     d.u = su < sv ? su : sv;
-    fonts_begin(font);
+    fonts_begin(o->font);
     build(&d);
     paginate(&d);
     d.ox = x + (w - d.pw) / 2;
     d.oy = y + (h - d.ph) / 2;
     gfx_set_clip(d.ox, d.oy, d.pw, d.ph);
     if (d.npages > 0)
-        draw_page(&d, 0);
+        draw_page(&d, clampi(page, 0, d.npages - 1));
     gfx_reset_clip();
     gfx_frame(d.ox - 2, d.oy - 2, d.pw + 4, d.ph + 4, 2, GFX_BLACK);
+    int pages = d.npages;
     doc_free(&d);
     text_preview_end();
-    return 0;
+    return pages;
 }
 
 void export_file_name(const char *title, int64_t t, char *buf, size_t n)
@@ -487,7 +718,7 @@ void export_file_name(const char *title, int64_t t, char *buf, size_t n)
         snprintf(buf, n, "%s", clean);
 }
 
-int export_pdf(int article_index, int tpl, int theme, export_font_t font, char *out, size_t n)
+int export_pdf(int article_index, const export_opts_t *o, char *out, size_t n)
 {
     const article_t *a = store_article(article_index);
     if (!a || n == 0)
@@ -503,15 +734,12 @@ int export_pdf(int article_index, int tpl, int theme, export_font_t font, char *
         snprintf(path, sizeof(path), "%s/%s (%d).pdf", dir, name, i);
 
     doc_t d;
-    memset(&d, 0, sizeof(d));
-    d.t = &TPL[clampi(tpl, 0, EXP_TEMPLATE_COUNT - 1)];
-    d.theme = clampi(theme, 0, THEME_COUNT - 1);
-    d.a = a;
+    doc_init(&d, o, a);
     d.u = 20; /* 1/20 pt: unhinted layout, exact widths */
     d.pdf = pdf_new();
     if (!d.pdf)
         return -1;
-    int fallback = fonts_begin(font);
+    int fallback = fonts_begin(o->font);
     build(&d);
     paginate(&d);
     text_sink_t sink = {&d, sink_line, sink_glyph};
@@ -745,7 +973,7 @@ static void notes_build(doc_t *d, const int *idx, int k, int group, int include)
     add_text(d, when, strlen(when), t->meta, TFONT_REGULAR, 100, 0, TDIR_AUTO, TALIGN_START, TC_SECONDARY,
              U(d, t->title * 0.4), 0);
     int rule = U(d, 1.2) > 0 ? U(d, 1.2) : 1;
-    add_blk(d, (blk_t){B_RULE, NULL, TALIGN_LEFT, TC_ACCENT, 0, d->cw, rule, U(d, t->body * 0.9)});
+    add_blk(d, (blk_t){B_RULE, NULL, TALIGN_LEFT, TC_ACCENT, 0, d->cw, rule, U(d, t->body * 0.9), 0, 0});
     const note_t *prev = NULL;
     int gap_item = U(d, t->body * 1.4), gap_small = U(d, t->body * 0.4);
     for (int i = 0; i < k; i++) {
@@ -766,7 +994,7 @@ static void notes_build(doc_t *d, const int *idx, int k, int group, int include)
             gap = U(d, t->body);
         } else if (prev) {
             int r = U(d, 0.5) > 0 ? U(d, 0.5) : 1;
-            add_blk(d, (blk_t){B_RULE, NULL, TALIGN_LEFT, TC_SECONDARY, 0, d->cw / 4, r, gap_item});
+            add_blk(d, (blk_t){B_RULE, NULL, TALIGN_LEFT, TC_SECONDARY, 0, d->cw / 4, r, gap_item, 0, 0});
         }
         if (include & NINC_QUOTES) {
             char q[8192];
@@ -854,6 +1082,7 @@ int export_notes(const int *notes, int n, int format, int group, int newest, int
     memset(&d, 0, sizeof(d));
     d.t = &TPL[clampi(tpl, 0, EXP_TEMPLATE_COUNT - 1)];
     d.theme = clampi(theme, 0, THEME_COUNT - 1);
+    d.footer = PDF_FOOT_PAGE;
     d.u = 20;
     d.pdf = pdf_new();
     if (!d.pdf) {

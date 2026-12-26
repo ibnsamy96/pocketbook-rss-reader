@@ -20,12 +20,6 @@ void export_open(int article_index)
 static const int tpl_names[EXP_TEMPLATE_COUNT] = {S_TPL_EREADER, S_TPL_A4, S_TPL_LARGE, S_TPL_TEXT};
 static const int theme_names[THEME_COUNT] = {S_THEME_CLASSIC, S_THEME_SEPIA, S_THEME_NIGHT, S_THEME_BLUE};
 
-static export_font_t pdf_font(void)
-{
-    export_font_t f = {store_pdf_font_regular(), store_pdf_font_bold()};
-    return f;
-}
-
 static const char *font_name(void)
 {
     const char *r = store_pdf_font_regular();
@@ -150,7 +144,10 @@ static void draw(void)
     y += section_label(tr(S_PDF_PREVIEW), y);
     int ph = bar_y - px(24) - y;
     if (ph > px(120))
-        export_preview(index_, tpl, theme, pdf_font(), m, y, ui_W - 2 * m, ph);
+    {
+        export_opts_t o = export_saved_opts();
+        export_preview(index_, &o, 0, m, y, ui_W - 2 * m, ph);
+    }
 
     gfx_hline(0, bar_y, ui_W, px(4), GFX_BLACK);
     draw_button(m, bar_y + px(16), ui_W - 2 * m, bar_h - px(32), tr(S_EXPORT_BTN), BTN_FILLED, ACT_PDF_EXPORT, 0);
@@ -168,7 +165,8 @@ static void open_saved(int yes, void *ud)
 static void do_export(void)
 {
     ui_progress(tr(S_EXPORT_PDF), tr(S_EXPORTING), 0, 0);
-    int rc = export_pdf(index_, store_pdf_template(), store_pdf_theme(), pdf_font(), saved_path, sizeof(saved_path));
+    export_opts_t o = export_saved_opts();
+    int rc = export_pdf(index_, &o, saved_path, sizeof(saved_path));
     if (rc < 0) {
         ui_message(tr(S_PDF_FAILED));
         return;

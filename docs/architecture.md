@@ -11,7 +11,7 @@ and PC tools that render the same screens to PNG.
 | `src/brand.c` | the app's name (Al-Saheefa, الصحيفة) drawn in its own fonts: Literata for the English name, Rakkas for the Arabic name (see The name below) |
 | `src/applabel.c` | the name on the reader's Applications screen: adds the app's lines to `system/language/<lang>.txt` (see The name below) |
 | `src/pdf.c` | small PDF writer: embedded Type0 fonts, ToUnicode, ActualText, JPEG pictures, Flate (zlib) |
-| `src/export.c` | PDF page templates and colour themes, page layout drawn to a PDF or to the screen (preview); notes export (PDF, text, Markdown) |
+| `src/export.c` | PDF page templates and colour themes, page layout drawn to a PDF or to the screen (preview of any page); header (from page 2) and footer; the article's highlights as bands under the text, their notes numbered in the margin and listed after the article; notes export (PDF, text, Markdown) |
 | `src/prefs.c` | display and reading choices: theme and colors, reading mode and values, zen, one-time tips, notes view and export choices (saved in `settings.json`) |
 | `src/notes.c` | highlights and notes (`notes.json`), kept when their article is deleted |
 | `src/tags.c` | the user's tags (`tags.json`): names, colors, ids never reused; the 10-color palette with each color's gray tone and pattern |

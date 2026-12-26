@@ -64,14 +64,14 @@ You need the -dev packages of freetype, harfbuzz, fribidi, libpng, expat and lib
 
 ```sh
 cmake -S . -B build-host && cmake --build build-host -j
-(cd build-host && ctest)                 # store, feed (parser), text (with the EN/AR strings check), data (stars, notes, tags, maximum), sync (two-step check and downloading again, against tests/data served by a local python3 http.server)
+(cd build-host && ctest)                 # store, feed (parser), text (with the EN/AR strings check), data (stars, notes, tags, maximum), sync (two-step check and downloading again, against tests/data served by a local python3 http.server), applabel (the name on the Applications screen), srcfile (JSON and OPML sources files), export (article PDFs with a header, footer, highlights and notes; their text is checked with pdftotext and pdfinfo from poppler-utils when installed)
 ```
 
 Tools:
 
 | Tool | Purpose |
 | --- | --- |
-| `refresh_cli <data_dir> [--import URL] [--add NAME URL] [--cancel-after S]` | runs a real check and download of everything on the PC and prints every overlay line (state, counts, reason); `--import` adds a sources-file link and syncs it first; `--cancel-after` presses Cancel from another thread |
+| `refresh_cli <data_dir> [--import FILE] [--add NAME URL] [--cancel-after S]` | runs a real check and download of everything on the PC and prints every overlay line (state, counts, reason); `--import` first adds the sources of a JSON or OPML file (folders become tags); `--cancel-after` presses Cancel from another thread |
 | `update_cli <releases-url> <apps_dir> [version]` | runs the in-app update against a release server (see releasing.md) |
 | `ui_shots <fonts_dir> <data_dir> <out_dir> [live_dir]` | renders every screen in EN and AR to PNG, including the font list (using `/usr/share/fonts/truetype/dejavu` as the reader's fonts), search, share, select mode, an article with pictures, the Add sources page, the PDF export screen the Check feeds overlay in every state, and the headlines page. It also writes sample PDFs (every template, every theme) into `<data_dir>/Articles`. Pass a copy of the data dir, because it is modified. With `live_dir`, it also taps Check feeds for real on that data dir and saves the overlay |
 | `feed_dump <file>` / `page_dump <file>` | shows what the feed parser / page extractor sees |
@@ -88,7 +88,8 @@ cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug \
   -DCMAKE_C_FLAGS="-fsanitize=address,undefined" -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined" \
   -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
 cmake --build build-asan -j && build-asan/test_store && build-asan/test_feed && build-asan/test_text && \
-  build-asan/test_data && sh tests/run_sync_test.sh build-asan/test_sync tests/data
+  build-asan/test_data && build-asan/test_applabel && build-asan/test_srcfile && \
+  sh tests/run_sync_test.sh build-asan/test_sync tests/data && sh tests/run_export_test.sh build-asan/test_export
 ```
 
 Checking and downloading run in a thread on the device. To check the cancel path for races, build

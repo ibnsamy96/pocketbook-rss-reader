@@ -138,6 +138,12 @@ else()
   add_test(NAME text COMMAND test_text)
   set_tests_properties(text PROPERTIES SKIP_RETURN_CODE 77)
 
+  add_executable(test_export tests/test_export.c)
+  target_link_libraries(test_export pbcore)
+  target_compile_options(test_export PRIVATE -Wall -Wextra)
+  add_test(NAME export COMMAND sh ${CMAKE_SOURCE_DIR}/tests/run_export_test.sh $<TARGET_FILE:test_export>)
+  set_tests_properties(export PROPERTIES SKIP_RETURN_CODE 77)
+
   foreach(t store feed data applabel srcfile)
     add_executable(test_${t} tests/test_${t}.c)
     target_link_libraries(test_${t} pbcore)
