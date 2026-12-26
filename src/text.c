@@ -966,13 +966,17 @@ static int layout_paragraph(text_layout_t *l, const uint32_t *cp, int n, int wid
 
     int start = 0, first = 1;
     while (start < n) {
-        int w = 0, i = start, last_brk = -1;
+        int w = 0, i = start, last_brk = -1, word = start;
         while (i < n) {
             if (!is_space(cp[i]) && w + adv[i] > W && i > start)
                 break;
             w += adv[i];
-            if (is_space(cp[i]) || cp[i] == '-' || cp[i] == 0x2014 || cp[i] == '/')
+            /* A hyphen breaks only after 3 letters of its word, so names such as
+             * Al-Saheefa or al-Tahtawi and words such as e-reader stay whole. */
+            if (is_space(cp[i]) || (cp[i] == '-' && i - word >= 3) || cp[i] == 0x2014 || cp[i] == '/')
                 last_brk = i + 1;
+            if (is_space(cp[i]))
+                word = i + 1;
             i++;
         }
         int end = i >= n ? n : (last_brk > start ? last_brk : i);

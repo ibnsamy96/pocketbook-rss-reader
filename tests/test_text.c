@@ -44,6 +44,22 @@ static void test_ltr(void)
     text_layout_free(l);
 }
 
+/* A hyphen breaks a line only after 3 letters of its word. */
+static void test_hyphen(void)
+{
+    const char *t = "What is Al-Saheefa? Short";
+    int w = text_width("What is Al-", 30, TFONT_REGULAR) + 4;
+    CHECK(w < text_width("What is Al-Saheefa?", 30, TFONT_REGULAR));
+    text_layout_t *l = text_layout(t, 30, TFONT_REGULAR, w, 0, TDIR_AUTO, 100);
+    CHECK(l && text_layout_lines(l) >= 2 && text_layout_line_start(l, 1) == 8); /* "Al-Saheefa?" whole */
+    text_layout_free(l);
+    t = "Extraordinary-length word";
+    w = text_width("Extraordinary-", 30, TFONT_REGULAR) + 4;
+    l = text_layout(t, 30, TFONT_REGULAR, w, 0, TDIR_AUTO, 100);
+    CHECK(l && text_layout_lines(l) >= 2 && text_layout_line_start(l, 1) == 14); /* long words still break */
+    text_layout_free(l);
+}
+
 static void test_rtl(void)
 {
     /* مرحبا بالعالم: two Arabic words, RTL. */
@@ -177,6 +193,7 @@ int main(void)
     }
     text_set_font(NULL, NULL);
     test_ltr();
+    test_hyphen();
     test_rtl();
     test_mixed();
     test_spacing();
