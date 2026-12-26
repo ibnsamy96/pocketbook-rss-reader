@@ -19,6 +19,7 @@
 #include "srcfile.h"
 #include "store.h"
 #include "tags.h"
+#include "whatsnew.h"
 #include "sync.h"
 #include "text.h"
 #include "ui_internal.h"
@@ -836,12 +837,13 @@ static void run(lang_t lang)
     if (guide_active() || ui_current() != SCR_SETTINGS)
         fprintf(stderr, "guide-check: FAIL tour did not end in Settings\n");
     ui_refresh_screen(1);
-    if (guide_start_whatsnew("1.8.0", "2.0.0")) {
+    /* The newest entry, as the first start after updating to it shows it. */
+    if (guide_start_whatsnew(whatsnew_table[1].version, whatsnew_table[0].version)) {
         ui_refresh_screen(1);
         shot("whatsnew");
         ui_key(UIK_BACK);
     } else {
-        fprintf(stderr, "guide-check: FAIL no What's new for 2.0.0\n");
+        fprintf(stderr, "guide-check: FAIL no What's new for %s\n", whatsnew_table[0].version);
     }
     if (guide_active())
         fprintf(stderr, "guide-check: FAIL Back did not close What's new\n");
