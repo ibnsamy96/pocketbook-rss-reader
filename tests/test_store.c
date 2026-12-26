@@ -226,6 +226,22 @@ static void test_defaults(const char *dir)
     CHECK(store_init(dir) == 0);
     CHECK(store_add_defaults_if_new() == 0); /* deleted defaults stay deleted */
     CHECK(store_source_count() == 0);
+
+    /* The PDF's header, footer and highlights: defaults, then kept. */
+    CHECK(store_pdf_header() == (PDF_HEAD_TITLE | PDF_HEAD_SOURCE));
+    CHECK(store_pdf_footer() == (PDF_FOOT_PAGE | PDF_FOOT_APP));
+    CHECK(store_pdf_highlights() == PDF_HL_OFF);
+    store_set_pdf_page(0, PDF_FOOT_SITE | PDF_FOOT_DATE | 64, PDF_HL_NOTES);
+    CHECK(store_pdf_footer() == (PDF_FOOT_SITE | PDF_FOOT_DATE)); /* unknown bits dropped */
+    CHECK(store_save_settings() == 0);
+    store_shutdown();
+    CHECK(store_pdf_header() == (PDF_HEAD_TITLE | PDF_HEAD_SOURCE)); /* reset with the store */
+    CHECK(store_init(dir) == 0);
+    CHECK(store_pdf_header() == 0); /* nothing in the header stays nothing */
+    CHECK(store_pdf_footer() == (PDF_FOOT_SITE | PDF_FOOT_DATE));
+    CHECK(store_pdf_highlights() == PDF_HL_NOTES);
+    store_set_pdf_page(PDF_HEAD_ALL, PDF_FOOT_ALL, 7);
+    CHECK(store_pdf_highlights() == PDF_HL_OFF);
     store_shutdown();
 }
 

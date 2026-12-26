@@ -22,6 +22,9 @@ static lang_t s_lang = LANG_EN;
 static int s_old_sync; /* the files still have sources-file sync data (before 2.1.0) */
 static char *s_font_family, *s_font_regular, *s_font_bold;
 static int s_pdf_template, s_pdf_theme, s_pdf_font_set;
+#define PDF_HEAD_DEFAULT (PDF_HEAD_TITLE | PDF_HEAD_SOURCE)
+#define PDF_FOOT_DEFAULT (PDF_FOOT_PAGE | PDF_FOOT_APP)
+static int s_pdf_header = PDF_HEAD_DEFAULT, s_pdf_footer = PDF_FOOT_DEFAULT, s_pdf_hl = PDF_HL_OFF;
 static char *s_pdf_family, *s_pdf_regular, *s_pdf_bold;
 
 static source_t *s_sources;
@@ -541,6 +544,10 @@ static void load_settings(void)
     const cJSON *pdf = cJSON_GetObjectItemCaseSensitive(root, "pdf");
     if (cJSON_IsObject(pdf)) {
         store_set_pdf_style((int)jint(pdf, "template"), (int)jint(pdf, "theme"));
+        const cJSON *hd = cJSON_GetObjectItemCaseSensitive(pdf, "header");
+        const cJSON *ft = cJSON_GetObjectItemCaseSensitive(pdf, "footer");
+        store_set_pdf_page(cJSON_IsNumber(hd) ? hd->valueint : PDF_HEAD_DEFAULT,
+                           cJSON_IsNumber(ft) ? ft->valueint : PDF_FOOT_DEFAULT, (int)jint(pdf, "highlights"));
         const cJSON *pf = cJSON_GetObjectItemCaseSensitive(pdf, "font");
         if (cJSON_IsObject(pf))
             store_set_pdf_font(jstr(pf, "family"), jstr(pf, "regular"), jstr(pf, "bold"));
@@ -599,6 +606,9 @@ int store_save_settings(void)
     cJSON *pdf = cJSON_AddObjectToObject(root, "pdf");
     cJSON_AddNumberToObject(pdf, "template", s_pdf_template);
     cJSON_AddNumberToObject(pdf, "theme", s_pdf_theme);
+    cJSON_AddNumberToObject(pdf, "header", s_pdf_header);
+    cJSON_AddNumberToObject(pdf, "footer", s_pdf_footer);
+    cJSON_AddNumberToObject(pdf, "highlights", s_pdf_hl);
     if (s_pdf_font_set) {
         cJSON *pf = cJSON_AddObjectToObject(pdf, "font");
         cJSON_AddStringToObject(pf, "family", s_pdf_family ? s_pdf_family : "");
@@ -1478,6 +1488,15 @@ void store_set_pdf_style(int template_, int theme)
     s_pdf_template = template_ >= 0 && template_ < 16 ? template_ : 0;
     s_pdf_theme = theme >= 0 && theme < 16 ? theme : 0;
 }
+int store_pdf_header(void) { return s_pdf_header; }
+int store_pdf_footer(void) { return s_pdf_footer; }
+int store_pdf_highlights(void) { return s_pdf_hl; }
+void store_set_pdf_page(int header, int footer, int highlights)
+{
+    s_pdf_header = header & PDF_HEAD_ALL;
+    s_pdf_footer = footer & PDF_FOOT_ALL;
+    s_pdf_hl = highlights >= PDF_HL_OFF && highlights <= PDF_HL_NOTES ? highlights : PDF_HL_OFF;
+}
 int store_pdf_font_set(void) { return s_pdf_font_set; }
 const char *store_pdf_font_family(void) { return s_pdf_font_set ? s_pdf_family : s_font_family; }
 const char *store_pdf_font_regular(void) { return s_pdf_font_set ? s_pdf_regular : s_font_regular; }
@@ -1548,6 +1567,7 @@ void store_shutdown(void)
     store_set_pdf_font(NULL, NULL, NULL);
     s_pdf_font_set = 0;
     s_pdf_template = s_pdf_theme = 0;
+    store_set_pdf_page(PDF_HEAD_DEFAULT, PDF_FOOT_DEFAULT, PDF_HL_OFF);
     clear_tombs();
     s_lang = LANG_EN;
     s_library_visible = 0;

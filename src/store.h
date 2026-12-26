@@ -101,6 +101,15 @@ const char *store_pdf_font_family(void);
 const char *store_pdf_font_regular(void);
 const char *store_pdf_font_bold(void);
 void store_set_pdf_font(const char *family, const char *regular, const char *bold);
+/* What an article PDF's header (from page 2) and footer show, and whether
+ * it shows the article's highlights (and the notes, listed at its end). */
+enum { PDF_HEAD_TITLE = 1, PDF_HEAD_SOURCE = 2, PDF_HEAD_DATE = 4, PDF_HEAD_ALL = 7 };
+enum { PDF_FOOT_PAGE = 1, PDF_FOOT_APP = 2, PDF_FOOT_SITE = 4, PDF_FOOT_DATE = 8, PDF_FOOT_ALL = 15 };
+enum { PDF_HL_OFF = 0, PDF_HL_SHOW, PDF_HL_NOTES };
+int store_pdf_header(void);     /* PDF_HEAD_* bits: title and source unless changed */
+int store_pdf_footer(void);     /* PDF_FOOT_* bits: page number and app name unless changed */
+int store_pdf_highlights(void); /* PDF_HL_*: off unless changed */
+void store_set_pdf_page(int header, int footer, int highlights);
 
 /* ---- word lists: suggested words (headlines whose title contains one are
  * suggested) and excluded words (such headlines are hidden, never downloaded
