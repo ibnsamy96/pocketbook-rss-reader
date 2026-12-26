@@ -110,6 +110,10 @@ int store_pdf_header(void);     /* PDF_HEAD_* bits: title and source unless chan
 int store_pdf_footer(void);     /* PDF_FOOT_* bits: page number and app name unless changed */
 int store_pdf_highlights(void); /* PDF_HL_*: off unless changed */
 void store_set_pdf_page(int header, int footer, int highlights);
+/* A book's cover design (COVER_* in export.h; 6 of them), saved with the PDF
+ * choices: Front page unless changed. */
+int store_book_cover(void);
+void store_set_book_cover(int cover);
 
 /* ---- word lists: suggested words (headlines whose title contains one are
  * suggested) and excluded words (such headlines are hidden, never downloaded

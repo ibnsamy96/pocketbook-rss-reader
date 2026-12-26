@@ -25,6 +25,7 @@ static int s_pdf_template, s_pdf_theme, s_pdf_font_set;
 #define PDF_HEAD_DEFAULT (PDF_HEAD_TITLE | PDF_HEAD_SOURCE)
 #define PDF_FOOT_DEFAULT (PDF_FOOT_PAGE | PDF_FOOT_APP)
 static int s_pdf_header = PDF_HEAD_DEFAULT, s_pdf_footer = PDF_FOOT_DEFAULT, s_pdf_hl = PDF_HL_OFF;
+static int s_book_cover; /* COVER_* (export.h): Front page unless changed */
 static char *s_pdf_family, *s_pdf_regular, *s_pdf_bold;
 
 static source_t *s_sources;
@@ -548,6 +549,7 @@ static void load_settings(void)
         const cJSON *ft = cJSON_GetObjectItemCaseSensitive(pdf, "footer");
         store_set_pdf_page(cJSON_IsNumber(hd) ? hd->valueint : PDF_HEAD_DEFAULT,
                            cJSON_IsNumber(ft) ? ft->valueint : PDF_FOOT_DEFAULT, (int)jint(pdf, "highlights"));
+        store_set_book_cover((int)jint(pdf, "cover"));
         const cJSON *pf = cJSON_GetObjectItemCaseSensitive(pdf, "font");
         if (cJSON_IsObject(pf))
             store_set_pdf_font(jstr(pf, "family"), jstr(pf, "regular"), jstr(pf, "bold"));
@@ -609,6 +611,7 @@ int store_save_settings(void)
     cJSON_AddNumberToObject(pdf, "header", s_pdf_header);
     cJSON_AddNumberToObject(pdf, "footer", s_pdf_footer);
     cJSON_AddNumberToObject(pdf, "highlights", s_pdf_hl);
+    cJSON_AddNumberToObject(pdf, "cover", s_book_cover);
     if (s_pdf_font_set) {
         cJSON *pf = cJSON_AddObjectToObject(pdf, "font");
         cJSON_AddStringToObject(pf, "family", s_pdf_family ? s_pdf_family : "");
@@ -1497,6 +1500,8 @@ void store_set_pdf_page(int header, int footer, int highlights)
     s_pdf_footer = footer & PDF_FOOT_ALL;
     s_pdf_hl = highlights >= PDF_HL_OFF && highlights <= PDF_HL_NOTES ? highlights : PDF_HL_OFF;
 }
+int store_book_cover(void) { return s_book_cover; }
+void store_set_book_cover(int cover) { s_book_cover = cover >= 0 && cover < 6 ? cover : 0; }
 int store_pdf_font_set(void) { return s_pdf_font_set; }
 const char *store_pdf_font_family(void) { return s_pdf_font_set ? s_pdf_family : s_font_family; }
 const char *store_pdf_font_regular(void) { return s_pdf_font_set ? s_pdf_regular : s_font_regular; }
@@ -1568,6 +1573,7 @@ void store_shutdown(void)
     s_pdf_font_set = 0;
     s_pdf_template = s_pdf_theme = 0;
     store_set_pdf_page(PDF_HEAD_DEFAULT, PDF_FOOT_DEFAULT, PDF_HL_OFF);
+    s_book_cover = 0;
     clear_tombs();
     s_lang = LANG_EN;
     s_library_visible = 0;
