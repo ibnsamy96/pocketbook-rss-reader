@@ -3,6 +3,7 @@
  * Layout next to the binary:
  *   applications/rssreader.app
  *   applications/rssreader/        data dir (fonts/, settings, articles, images) */
+#include "applabel.h"
 #include "brand.h"
 #include "fonts.h"
 #include "gfx.h"
@@ -242,6 +243,16 @@ static int init_app(void)
         fprintf(stderr, "rssreader: saved font not found, using Automatic\n");
     else if (!store_font_regular())
         text_set_font(NULL, NULL);
+    {
+        /* The name on the Applications screen, in the reader's language
+         * (src/applabel.h). It shows after the reader restarts. */
+        const char *lang = currentLang();
+        static const char *const stock[] = {SYSTEMLANGPATH, "/ebrmain/cramfs/language"};
+        applabel_result_t r = applabel_update(lang, USERLANGPATH, stock, 2);
+        const char *now = GetLangText("@Rssreader");
+        fprintf(stderr, "rssreader: app label for language %s: %s; the reader shows \"%s\"\n", lang ? lang : "-",
+                applabel_result_name(r), now ? now : "-");
+    }
     {
         /* The app's name has its own two fonts (not reading fonts). */
         char bdir[1100];
