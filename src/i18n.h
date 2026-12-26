@@ -2,6 +2,8 @@
 #ifndef I18N_H
 #define I18N_H
 
+#include <stddef.h>
+
 typedef enum { LANG_EN = 0, LANG_AR = 1, LANG_COUNT } lang_t;
 
 typedef enum {
@@ -184,6 +186,30 @@ typedef enum {
     S_PDF_THEME,
     S_PDF_FONT,
     S_PDF_PREVIEW,
+    S_BOOK_BTN,
+    S_BOOK_TITLE,
+    S_BOOK_NAME,
+    S_BOOK_COVER,
+    S_COVER_FRONT,
+    S_COVER_FRAME,
+    S_COVER_BLOCK,
+    S_COVER_MINIMAL,
+    S_COVER_PATTERN,
+    S_COVER_PICTURE,
+    S_BOOK_PAGES,
+    S_BOOK_MAKE,
+    S_BOOK_PROGRESS,
+    S_BOOK_TOO_MANY,
+    S_BOOK_FAILED,
+    S_BOOK_SELECTED,
+    S_BOOK_READING,
+    S_CONTENTS,
+    S_ARTICLES_1,
+    S_ARTICLES_2,
+    S_ARTICLES_FEW,
+    S_ARTICLES_MANY,
+    S_ARTICLES_HUNDREDS,
+    S_BOOK_PICTURE_NONE,
     S_PDF_PAGE_TITLE,
     S_PDF_HEADER,
     S_PDF_FOOTER,
@@ -557,6 +583,10 @@ int i18n_rtl(void);
 const char *tr(str_id id);
 /* Localized short month name, month 0..11. */
 const char *tr_month(int month);
+/* The month's full name ("January"; Arabic names are full already). */
+const char *tr_month_full(int month);
+/* "12 articles", with Arabic number agreement. */
+void tr_articles(int n, char *buf, size_t size);
 /* Language code stored in settings ("en" / "ar") and back. */
 const char *i18n_code(lang_t lang);
 lang_t i18n_from_code(const char *code);

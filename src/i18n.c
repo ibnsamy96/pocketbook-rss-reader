@@ -1,5 +1,6 @@
 #include "i18n.h"
 
+#include <stdio.h>
 #include <string.h>
 
 /* Format strings use printf conventions; keep the same %-specifiers in
@@ -245,6 +246,30 @@ static const char *const strings_en[S_COUNT] = {
     [S_PDF_THEME] = "Colors",
     [S_PDF_FONT] = "Font",
     [S_PDF_PREVIEW] = "Preview",
+    [S_BOOK_BTN] = "Book",
+    [S_BOOK_TITLE] = "Make a book",
+    [S_BOOK_NAME] = "Book name",
+    [S_BOOK_COVER] = "Cover",
+    [S_COVER_FRONT] = "Front page",
+    [S_COVER_FRAME] = "Frame",
+    [S_COVER_BLOCK] = "Block",
+    [S_COVER_MINIMAL] = "Minimal",
+    [S_COVER_PATTERN] = "Pattern",
+    [S_COVER_PICTURE] = "Picture",
+    [S_BOOK_PAGES] = "Article pages",
+    [S_BOOK_MAKE] = "Make book",
+    [S_BOOK_PROGRESS] = "Article %d of %d",
+    [S_BOOK_TOO_MANY] = "A book can have up to %d articles. Selected: %d.",
+    [S_BOOK_FAILED] = "The book could not be saved.",
+    [S_BOOK_SELECTED] = "Selected articles",
+    [S_BOOK_READING] = "Reading, %s %d",
+    [S_CONTENTS] = "Contents",
+    [S_ARTICLES_1] = "1 article",
+    [S_ARTICLES_2] = "2 articles",
+    [S_ARTICLES_FEW] = "%d articles",
+    [S_ARTICLES_MANY] = "%d articles",
+    [S_ARTICLES_HUNDREDS] = "%d articles",
+    [S_BOOK_PICTURE_NONE] = "None of these articles has a picture, so the Picture cover is drawn as Block.",
     [S_PDF_PAGE_TITLE] = "Header, footer and highlights",
     [S_PDF_HEADER] = "Header (from page 2)",
     [S_PDF_FOOTER] = "Footer",
@@ -855,6 +880,30 @@ static const char *const strings_ar[S_COUNT] = {
     [S_PDF_THEME] = "الألوان",
     [S_PDF_FONT] = "الخط",
     [S_PDF_PREVIEW] = "المعاينة",
+    [S_BOOK_BTN] = "كتاب",
+    [S_BOOK_TITLE] = "إنشاء كتاب",
+    [S_BOOK_NAME] = "اسم الكتاب",
+    [S_BOOK_COVER] = "الغلاف",
+    [S_COVER_FRONT] = "صفحة أولى",
+    [S_COVER_FRAME] = "إطار",
+    [S_COVER_BLOCK] = "كتلة",
+    [S_COVER_MINIMAL] = "بسيط",
+    [S_COVER_PATTERN] = "زخرفة",
+    [S_COVER_PICTURE] = "صورة",
+    [S_BOOK_PAGES] = "صفحات المقالات",
+    [S_BOOK_MAKE] = "إنشاء الكتاب",
+    [S_BOOK_PROGRESS] = "المقال %d من %d",
+    [S_BOOK_TOO_MANY] = "يضم الكتاب %d مقال على الأكثر. المحدد: %d.",
+    [S_BOOK_FAILED] = "تعذّر حفظ الكتاب.",
+    [S_BOOK_SELECTED] = "مقالات مختارة",
+    [S_BOOK_READING] = "قراءات %s %d",
+    [S_CONTENTS] = "المحتويات",
+    [S_ARTICLES_1] = "مقال واحد",
+    [S_ARTICLES_2] = "مقالان",
+    [S_ARTICLES_FEW] = "%d مقالات",
+    [S_ARTICLES_MANY] = "%d مقالًا",
+    [S_ARTICLES_HUNDREDS] = "%d مقال",
+    [S_BOOK_PICTURE_NONE] = "لا صورة في أي من هذه المقالات، فيُرسم غلاف «صورة» مثل «كتلة».",
     [S_PDF_PAGE_TITLE] = "الترويسة والتذييل والتظليلات",
     [S_PDF_HEADER] = "الترويسة (من الصفحة الثانية)",
     [S_PDF_FOOTER] = "التذييل",
@@ -1266,6 +1315,25 @@ const char *tr_month(int m)
     if (m < 0 || m > 11)
         return "";
     return cur == LANG_AR ? months_ar[m] : months_en[m];
+}
+
+const char *tr_month_full(int m)
+{
+    static const char *const full_en[12] = {"January", "February", "March",     "April",   "May",      "June",
+                                            "July",    "August",   "September", "October", "November", "December"};
+    if (m < 0 || m > 11)
+        return "";
+    return cur == LANG_AR ? months_ar[m] : full_en[m];
+}
+
+void tr_articles(int n, char *buf, size_t size)
+{
+    /* Arabic: 1 and 2 have their own words; 3-10 take the plural, 11-99
+     * the singular accusative, 100, 200… the singular. */
+    int r = n % 100;
+    str_id id = n == 1 ? S_ARTICLES_1 : n == 2 ? S_ARTICLES_2 : r >= 3 && r <= 10 ? S_ARTICLES_FEW
+                : r >= 11 ? S_ARTICLES_MANY : S_ARTICLES_HUNDREDS;
+    snprintf(buf, size, tr(id), n);
 }
 
 const char *i18n_code(lang_t lang) { return lang == LANG_AR ? "ar" : "en"; }
