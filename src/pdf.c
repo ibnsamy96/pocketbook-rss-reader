@@ -10,7 +10,6 @@
 #include <zlib.h>
 
 #define MAX_FONTS 16 /* one per text face id: TEXT_MAX_FACES */
-#define MAX_IMAGES 64
 
 typedef struct {
     int used;
@@ -27,13 +26,33 @@ typedef struct {
     char *path;
 } image_rec;
 
+typedef struct {
+    double x, y, w, h; /* PDF coordinates: origin at the bottom left */
+    int dest;          /* page index in the saved document */
+} link_rec;
+
+typedef struct {
+    strbuf s;         /* the content stream while the page is open */
+    unsigned char *z; /* then compressed (Flate); NULL: still in s */
+    size_t zlen;
+    double w, h;
+    link_rec *links;
+    int nlinks;
+} page_rec;
+
+typedef struct {
+    char *title;
+    int dest;
+} outline_rec;
+
 struct pdf {
     font_rec fonts[MAX_FONTS];
-    image_rec images[MAX_IMAGES];
-    int nimages;
-    strbuf *pages; /* content streams */
-    double *pw, *ph;
+    image_rec *images;
+    int nimages, icap;
+    page_rec *pages;
     int npages, pcap;
+    outline_rec *outlines;
+    int noutlines;
     strbuf *cur;
     double cur_h;
     /* text state of the current line */
@@ -58,11 +77,16 @@ void pdf_free(pdf_t *p)
     }
     for (int i = 0; i < p->nimages; i++)
         free(p->images[i].path);
-    for (int i = 0; i < p->npages; i++)
-        sb_free(&p->pages[i]);
+    free(p->images);
+    for (int i = 0; i < p->npages; i++) {
+        sb_free(&p->pages[i].s);
+        free(p->pages[i].z);
+        free(p->pages[i].links);
+    }
     free(p->pages);
-    free(p->pw);
-    free(p->ph);
+    for (int i = 0; i < p->noutlines; i++)
+        free(p->outlines[i].title);
+    free(p->outlines);
     free(p);
 }
 
@@ -76,32 +100,88 @@ void pdf_font(pdf_t *p, int id, const pdf_font_t *f)
 
 void pdf_page_begin(pdf_t *p, double w, double h)
 {
+    p->cur = NULL;
     if (p->npages == p->pcap) {
         int cap = p->pcap ? p->pcap * 2 : 8;
-        strbuf *np = realloc(p->pages, sizeof(strbuf) * (size_t)cap);
-        double *nw = realloc(p->pw, sizeof(double) * (size_t)cap);
-        double *nh = realloc(p->ph, sizeof(double) * (size_t)cap);
-        if (np)
-            p->pages = np;
-        if (nw)
-            p->pw = nw;
-        if (nh)
-            p->ph = nh;
-        if (!np || !nw || !nh)
+        page_rec *np = realloc(p->pages, sizeof(page_rec) * (size_t)cap);
+        if (!np)
             return;
+        p->pages = np;
         p->pcap = cap;
     }
-    sb_init(&p->pages[p->npages]);
-    p->pw[p->npages] = w;
-    p->ph[p->npages] = h;
-    p->cur = &p->pages[p->npages++];
+    page_rec *pg = &p->pages[p->npages++];
+    memset(pg, 0, sizeof(*pg));
+    sb_init(&pg->s);
+    pg->w = w;
+    pg->h = h;
+    p->cur = &pg->s;
     p->cur_h = h;
     p->in_text = 0;
     p->tf_font = -1;
     p->tr_mode = 0;
 }
 
-void pdf_page_end(pdf_t *p) { p->cur = NULL; }
+/* The page is done: its content is compressed now, so a long document
+ * doesn't keep every page's drawing commands in memory. */
+void pdf_page_end(pdf_t *p)
+{
+    if (!p->cur || p->npages == 0)
+        return;
+    page_rec *pg = &p->pages[p->npages - 1];
+    p->cur = NULL;
+    if (!pg->s.len)
+        return;
+    uLongf clen = compressBound((uLong)pg->s.len);
+    unsigned char *c = malloc(clen);
+    if (!c)
+        return;
+    if (compress2(c, &clen, (const Bytef *)pg->s.s, (uLong)pg->s.len, 6) != Z_OK) {
+        free(c);
+        return;
+    }
+    unsigned char *shrunk = realloc(c, clen ? clen : 1);
+    pg->z = shrunk ? shrunk : c;
+    pg->zlen = clen;
+    sb_free(&pg->s);
+}
+
+int pdf_page_count(const pdf_t *p) { return p->npages; }
+
+void pdf_move_pages(pdf_t *p, int at, int n)
+{
+    if (n <= 0 || n > p->npages || at < 0 || at >= p->npages - n + 1 || p->cur)
+        return;
+    page_rec *tmp = malloc(sizeof(page_rec) * (size_t)n);
+    if (!tmp)
+        return;
+    int from = p->npages - n;
+    memcpy(tmp, p->pages + from, sizeof(page_rec) * (size_t)n);
+    memmove(p->pages + at + n, p->pages + at, sizeof(page_rec) * (size_t)(from - at));
+    memcpy(p->pages + at, tmp, sizeof(page_rec) * (size_t)n);
+    free(tmp);
+}
+
+void pdf_link(pdf_t *p, double x, double y, double w, double h, int dest)
+{
+    if (!p->cur || p->npages == 0 || w <= 0 || h <= 0)
+        return;
+    page_rec *pg = &p->pages[p->npages - 1];
+    link_rec *n = realloc(pg->links, sizeof(link_rec) * (size_t)(pg->nlinks + 1));
+    if (!n)
+        return;
+    pg->links = n;
+    pg->links[pg->nlinks++] = (link_rec){x, p->cur_h - y - h, w, h, dest};
+}
+
+void pdf_outline(pdf_t *p, const char *title, int dest)
+{
+    outline_rec *n = realloc(p->outlines, sizeof(outline_rec) * (size_t)(p->noutlines + 1));
+    if (!n)
+        return;
+    p->outlines = n;
+    p->outlines[p->noutlines].title = xstrdup(title ? title : "");
+    p->outlines[p->noutlines++].dest = dest;
+}
 
 static void out(pdf_t *p, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 static void out(pdf_t *p, const char *fmt, ...)
@@ -127,6 +207,33 @@ void pdf_rect(pdf_t *p, double x, double y, double w, double h)
 {
     out(p, "%.2f %.2f %.2f %.2f re f\n", x, p->cur_h - y - h, w, h);
 }
+
+void pdf_frame(pdf_t *p, double x, double y, double w, double h, double width)
+{
+    out(p, "%.2f w %.2f %.2f %.2f %.2f re S\n", width, x + width / 2, p->cur_h - y - h + width / 2, w - width,
+        h - width);
+}
+
+void pdf_line(pdf_t *p, double x0, double y0, double x1, double y1, double width)
+{
+    out(p, "%.2f w %.2f %.2f m %.2f %.2f l S\n", width, x0, p->cur_h - y0, x1, p->cur_h - y1);
+}
+
+void pdf_polygon(pdf_t *p, const double *xy, int n)
+{
+    if (n < 3)
+        return;
+    for (int i = 0; i < n; i++)
+        out(p, "%.2f %.2f %s\n", xy[2 * i], p->cur_h - xy[2 * i + 1], i ? "l" : "m");
+    out(p, "h f\n");
+}
+
+void pdf_clip_begin(pdf_t *p, double x, double y, double w, double h)
+{
+    out(p, "q %.2f %.2f %.2f %.2f re W n\n", x, p->cur_h - y - h, w, h);
+}
+
+void pdf_clip_end(pdf_t *p) { out(p, "Q\n"); }
 
 static int jpeg_info_mem(const unsigned char *d, size_t len, int *w, int *h, int *comps)
 {
@@ -182,8 +289,14 @@ void pdf_jpeg(pdf_t *p, const char *path, double x, double y, double w, double h
         if (strcmp(p->images[i].path, path) == 0)
             idx = i;
     if (idx < 0) {
-        if (p->nimages == MAX_IMAGES)
-            return;
+        if (p->nimages == p->icap) {
+            int cap = p->icap ? p->icap * 2 : 16;
+            image_rec *n = realloc(p->images, sizeof(image_rec) * (size_t)cap);
+            if (!n)
+                return;
+            p->images = n;
+            p->icap = cap;
+        }
         idx = p->nimages++;
         p->images[idx].path = xstrdup(path);
     }
@@ -472,6 +585,26 @@ static int write_font(writer_t *w, int idx, const font_rec *r)
     return type0;
 }
 
+/* "FEFF…": text as a UTF-16BE hex string (titles, bookmarks). */
+static void utf16_text(strbuf *t, const char *s)
+{
+    sb_puts(t, "FEFF");
+    uint32_t cps[512];
+    int n = 0;
+    for (const unsigned char *u = (const unsigned char *)(s ? s : ""); *u && n < 512;) {
+        uint32_t c;
+        int l = utf8_next((const char *)u, &c);
+        if (l <= 0)
+            break;
+        /* bookmarks and titles leave out the invisible bidi controls */
+        if (!(c == 0x200E || c == 0x200F || c == 0x061C || (c >= 0x202A && c <= 0x202E) ||
+              (c >= 0x2066 && c <= 0x2069)))
+            cps[n++] = c;
+        u += l;
+    }
+    put_utf16(t, cps, n);
+}
+
 int pdf_save(pdf_t *p, const char *path, const char *title)
 {
     writer_t w;
@@ -487,8 +620,10 @@ int pdf_save(pdf_t *p, const char *path, const char *title)
         if (p->fonts[i].used && p->fonts[i].n > 0)
             font_obj[i] = write_font(&w, i, &p->fonts[i]);
 
-    int img_obj[MAX_IMAGES] = {0};
-    for (int i = 0; i < p->nimages; i++) {
+    int *img_obj = calloc((size_t)(p->nimages ? p->nimages : 1), sizeof(int));
+    if (!img_obj)
+        w.err = 1;
+    for (int i = 0; img_obj && i < p->nimages; i++) {
         size_t len;
         char *d = file_read(p->images[i].path, &len);
         int iw, ih, nc;
@@ -513,46 +648,92 @@ int pdf_save(pdf_t *p, const char *path, const char *title)
         if (font_obj[i])
             fprintf(w.f, " /F%d %d 0 R", i, font_obj[i]);
     fprintf(w.f, " >> /XObject <<");
-    for (int i = 0; i < p->nimages; i++)
+    for (int i = 0; img_obj && i < p->nimages; i++)
         if (img_obj[i])
             fprintf(w.f, " /Im%d %d 0 R", i, img_obj[i]);
     fprintf(w.f, " >> >>\nendobj\n");
+    free(img_obj);
 
+    /* Every page's object number first: links and bookmarks point to them. */
     int *page_obj = malloc(sizeof(int) * (size_t)(p->npages ? p->npages : 1));
-    for (int i = 0; page_obj && i < p->npages; i++) {
-        int content = new_obj(&w);
-        write_stream(&w, content, p->pages[i].s ? p->pages[i].s : "", p->pages[i].len, NULL, NULL);
+    if (!page_obj)
+        w.err = 1;
+    for (int i = 0; page_obj && i < p->npages; i++)
         page_obj[i] = new_obj(&w);
+    for (int i = 0; page_obj && i < p->npages; i++) {
+        const page_rec *pg = &p->pages[i];
+        int content = new_obj(&w);
+        if (pg->z)
+            write_stream(&w, content, pg->z, pg->zlen, "", "FlateDecode");
+        else
+            write_stream(&w, content, pg->s.s ? pg->s.s : "", pg->s.len, NULL, NULL);
+        int first_annot = 0;
+        for (int k = 0; k < pg->nlinks; k++) {
+            const link_rec *l = &pg->links[k];
+            int a = new_obj(&w);
+            if (!k)
+                first_annot = a;
+            int dest = l->dest >= 0 && l->dest < p->npages ? page_obj[l->dest] : page_obj[0];
+            begin_obj(&w, a);
+            fprintf(w.f, "<< /Type /Annot /Subtype /Link /Rect [%.2f %.2f %.2f %.2f] /Border [0 0 0] "
+                         "/Dest [%d 0 R /Fit] >>\nendobj\n",
+                    l->x, l->y, l->x + l->w, l->y + l->h, dest);
+        }
         begin_obj(&w, page_obj[i]);
-        fprintf(w.f, "<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %.2f %.2f] /Resources %d 0 R /Contents %d 0 R >>\n"
-                     "endobj\n",
-                pages, p->pw[i], p->ph[i], res, content);
+        fprintf(w.f, "<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %.2f %.2f] /Resources %d 0 R /Contents %d 0 R",
+                pages, pg->w, pg->h, res, content);
+        if (pg->nlinks) {
+            fprintf(w.f, " /Annots [");
+            for (int k = 0; k < pg->nlinks; k++) /* written one after another just above */
+                fprintf(w.f, " %d 0 R", first_annot + k);
+            fprintf(w.f, " ]");
+        }
+        fprintf(w.f, " >>\nendobj\n");
     }
     begin_obj(&w, pages);
     fprintf(w.f, "<< /Type /Pages /Count %d /Kids [", p->npages);
     for (int i = 0; page_obj && i < p->npages; i++)
         fprintf(w.f, " %d 0 R", page_obj[i]);
     fprintf(w.f, " ] >>\nendobj\n");
+
+    /* Bookmarks: one level, in order (the reader's Contents). */
+    int outlines = 0;
+    if (p->noutlines && page_obj) {
+        outlines = new_obj(&w);
+        int first = w.nobj + 1;
+        for (int i = 0; i < p->noutlines; i++)
+            new_obj(&w);
+        for (int i = 0; i < p->noutlines; i++) {
+            const outline_rec *o = &p->outlines[i];
+            int dest = o->dest >= 0 && o->dest < p->npages ? page_obj[o->dest] : page_obj[0];
+            strbuf ot;
+            sb_init(&ot);
+            utf16_text(&ot, o->title);
+            begin_obj(&w, first + i);
+            fprintf(w.f, "<< /Title <%s> /Parent %d 0 R", ot.s ? ot.s : "FEFF", outlines);
+            if (i > 0)
+                fprintf(w.f, " /Prev %d 0 R", first + i - 1);
+            if (i < p->noutlines - 1)
+                fprintf(w.f, " /Next %d 0 R", first + i + 1);
+            fprintf(w.f, " /Dest [%d 0 R /Fit] >>\nendobj\n", dest);
+            sb_free(&ot);
+        }
+        begin_obj(&w, outlines);
+        fprintf(w.f, "<< /Type /Outlines /First %d 0 R /Last %d 0 R /Count %d >>\nendobj\n", first,
+                first + p->noutlines - 1, p->noutlines);
+    }
     free(page_obj);
 
     begin_obj(&w, catalog);
-    fprintf(w.f, "<< /Type /Catalog /Pages %d 0 R /MarkInfo << /Marked true >> >>\nendobj\n", pages);
+    fprintf(w.f, "<< /Type /Catalog /Pages %d 0 R /MarkInfo << /Marked true >>", pages);
+    if (outlines)
+        fprintf(w.f, " /Outlines %d 0 R", outlines);
+    fprintf(w.f, " >>\nendobj\n");
 
     /* Title as UTF-16BE. */
     strbuf t;
     sb_init(&t);
-    sb_puts(&t, "FEFF");
-    uint32_t cps[512];
-    int n = 0;
-    for (const unsigned char *s = (const unsigned char *)(title ? title : ""); *s && n < 512;) {
-        uint32_t c;
-        int l = utf8_next((const char *)s, &c);
-        if (l <= 0)
-            break;
-        cps[n++] = c;
-        s += l;
-    }
-    put_utf16(&t, cps, n);
+    utf16_text(&t, title);
     begin_obj(&w, info);
     fprintf(w.f, "<< /Title <%s> /Producer (Al-Saheefa for PocketBook) >>\nendobj\n", t.s);
     sb_free(&t);
