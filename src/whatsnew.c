@@ -9,6 +9,19 @@
  * short lines written for the reader's owner). scripts/release.sh checks
  * that the version being released is here. */
 const whatsnew_t whatsnew_table[] = {
+    {"2.3.0",
+     "• Make a book: tick articles in Select (up to 100) and tap Book at the top. They become one PDF, "
+     "saved in the Articles folder.\n"
+     "• Give the book a name, or tap a suggestion, and choose one of six covers: Front page, Frame, Block, "
+     "Minimal, Pattern or Picture. Article pages has the same choices as Export PDF.\n"
+     "• The book has its cover, then Contents, where tapping a title opens its article. Each article starts "
+     "on a new page, and the reader's own Contents list has every article.",
+     "• إنشاء كتاب: اختر مقالات من «اختيار» (حتى 100 مقال) ثم اضغط «كتاب» في الأعلى، فتصير ملف PDF واحدًا "
+     "يُحفظ في مجلد Articles.\n"
+     "• سمِّ الكتاب أو اضغط اسمًا مقترحًا، واختر غلافًا من ستة: صفحة أولى، أو إطار، أو كتلة، أو بسيط، أو "
+     "زخرفة، أو صورة. وفي «صفحات المقالات» الخيارات نفسها التي في «تصدير PDF».\n"
+     "• يبدأ الكتاب بغلافه ثم «المحتويات»، والضغط على عنوان فيها يفتح مقاله. يبدأ كل مقال في صفحة جديدة، "
+     "وتضم قائمة المحتويات في القارئ نفسه كل المقالات."},
     {"2.2.0",
      "• Article PDFs can have a header and a footer. In Export PDF → Header, footer and highlights, "
      "choose what they show: the title, the source and the date at the top from page 2; the page number, "

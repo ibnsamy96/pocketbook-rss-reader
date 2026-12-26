@@ -844,7 +844,7 @@ static void test_library(const char *dir)
 /* "What's new": which versions are listed. */
 static void test_whatsnew(void)
 {
-    char out[4096];
+    static char out[1 << 16]; /* every entry: the app shows only the newest (the card has 22 lines) */
     CHECK(whatsnew_count >= 1);
     for (int i = 0; i < whatsnew_count; i++) {
         CHECK(version_valid(whatsnew_table[i].version));
