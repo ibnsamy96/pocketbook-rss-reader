@@ -113,6 +113,10 @@ Settings → About & help → **What is Al-Saheefa?**
 | --- | --- | --- | --- |
 | <img src="screenshots/add-source-en.png" width="200"> | <img src="screenshots/add-sources-en.png" width="200"> | <img src="screenshots/add-sources-ar.png" width="200"> | <img src="screenshots/file-imported-en.png" width="200"> |
 
+| Use the folders as tags? | المجلدات وسومًا؟ | Export: OPML or JSON | صيغة التصدير |
+| --- | --- | --- | --- |
+| <img src="screenshots/opml-folders-en.png" width="200"> | <img src="screenshots/opml-folders-ar.png" width="200"> | <img src="screenshots/export-format-en.png" width="200"> | <img src="screenshots/export-format-ar.png" width="200"> |
+
 | Read articles | Select | اختيار المقالات | Pictures in the text |
 | --- | --- | --- | --- |
 | <img src="screenshots/list-read-en.png" width="200"> | <img src="screenshots/select-en.png" width="200"> | <img src="screenshots/select-ar.png" width="200"> | <img src="screenshots/article-pictures-ar.png" width="200"> |
