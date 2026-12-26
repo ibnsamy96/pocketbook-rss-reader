@@ -42,6 +42,7 @@ typedef enum {
     SCR_LICENSES,     /* About > Licenses: the list */
     SCR_LICENSE,      /* one license text, in pages */
     SCR_STORY,        /* About > What is Al-Saheefa?, in pages */
+    SCR_PDF_PAGE,     /* PDF export: header, footer and highlights */
     SCR_COUNT
 } screen_id;
 
@@ -172,6 +173,10 @@ typedef enum {
     ACT_PDF_THEME,       /* param: theme */
     ACT_PDF_FONT,
     ACT_PDF_EXPORT,
+    ACT_PDF_PAGE,        /* opens Header, footer and highlights */
+    ACT_PDF_HEAD,        /* param: a PDF_HEAD_* bit, turned on or off */
+    ACT_PDF_FOOT,        /* param: a PDF_FOOT_* bit */
+    ACT_PDF_HL,          /* param: PDF_HL_* */
     ACT_TAGS,         /* opens the Tags page */
     ACT_TAG_OPEN,     /* param: tag id */
     ACT_TAG_EDIT,     /* param: tag id */
@@ -251,6 +256,9 @@ void draw_centered_text(const char *text, int y, int h, int size, uint8_t color)
 /* A row that opens something: an icon (icon_t, -1 none), a title, a gray
  * summary under it and a chevron at the end side; full width at y. */
 void draw_nav_row(int y, int h, int icon, const char *title, const char *summary, action_t action, int param);
+/* A row of n buttons across the screen, names[cur] filled; tapping one sends
+ * act with its number. Returns its height. */
+int draw_segmented(int y, const str_id *names, int n, int cur, action_t act);
 /* A labelled checkbox row (logical margins m); returns its height. */
 int draw_check_row(int y, const char *label, int checked, action_t action, int param);
 /* Square checkbox at physical x, y with side s. */
@@ -336,7 +344,7 @@ extern const screen_t screen_section, screen_display, screen_reading, screen_sta
 void stats_open(void);
 extern const screen_t screen_list, screen_article, screen_sources, screen_settings, screen_edit, screen_add_sources,
     screen_files, screen_fonts, screen_font_help, screen_search, screen_share, screen_export, screen_report, screen_keywords, screen_headlines;
-extern const screen_t screen_licenses, screen_license, screen_story;
+extern const screen_t screen_licenses, screen_license, screen_story, screen_pdf_page;
 /* Licenses: how many there are, and the pages of the one shown (0 when its file is missing). */
 int licenses_count(void);
 int license_pages(void);
@@ -425,6 +433,9 @@ void search_start(void);
 void share_open(int article_index);
 /* Opens the PDF export screen of an article. */
 void export_open(int article_index);
+/* What the PDF's header and footer show and its highlights, in three lines
+ * (the export screen's tile). */
+void pdf_page_summary(char *buf, size_t n);
 /* Opens the font list: for the app (0) or for PDF files (1). */
 void fonts_open(int for_pdf);
 /* Update dialogs (ui_settings.c), also used by the screenshot tool.

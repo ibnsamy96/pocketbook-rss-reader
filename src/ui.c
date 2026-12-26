@@ -489,6 +489,17 @@ void draw_nav_row(int y, int h, int icon, const char *title, const char *summary
     hit_add(0, y, ui_W, h, action, param);
 }
 
+int draw_segmented(int y, const str_id *names, int n, int cur, action_t act)
+{
+    const int m = px(40), w = ui_W - 2 * m, bh = px(84);
+    int q = w / n;
+    for (int k = 0; k < n; k++) {
+        int lx = m + k * q - (k ? px(3) : 0), bw = (k == n - 1 ? w - k * q : q) + (k ? px(3) : 0);
+        draw_button(lx, y, bw, bh, tr(names[k]), cur == k ? BTN_FILLED : BTN_OUTLINE, act, k);
+    }
+    return bh;
+}
+
 int draw_check_row(int y, const char *label, int checked, action_t action, int param)
 {
     const int m = px(48), box = px(56), w = ui_W - 2 * m, tw = w - box - px(28);
@@ -727,7 +738,7 @@ static const screen_t *screens[SCR_COUNT] = {&screen_list, &screen_article, &scr
                                              &screen_display, &screen_reading, &screen_stats, &screen_qr,
                                              &screen_note, &screen_notes, &screen_notes_export,
                                              &screen_tags, &screen_tag_articles, &screen_tag_edit, &screen_tag_pick,
-                                             &screen_licenses, &screen_license, &screen_story};
+                                             &screen_licenses, &screen_license, &screen_story, &screen_pdf_page};
 static screen_id stack[16];
 static int depth = 1; /* stack[0] = SCR_LIST */
 

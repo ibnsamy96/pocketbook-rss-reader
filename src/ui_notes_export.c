@@ -32,17 +32,6 @@ static int label(const char *s, int y)
     return text_draw_simple(s, FS.label, TFONT_BOLD, mx(m, w), y, w, 1, align_start(), GFX_DARK) + px(12);
 }
 
-static int segment(int y, const str_id *names, int n, int cur, action_t act)
-{
-    const int m = px(40), w = ui_W - 2 * m, bh = px(84);
-    int q = w / n;
-    for (int k = 0; k < n; k++) {
-        int lx = m + k * q - (k ? px(3) : 0), bw = (k == n - 1 ? w - k * q : q) + (k ? px(3) : 0);
-        draw_button(lx, y, bw, bh, tr(names[k]), cur == k ? BTN_FILLED : BTN_OUTLINE, act, k);
-    }
-    return bh;
-}
-
 static const char *pdf_font_name(void)
 {
     const char *r = store_pdf_font_regular();
@@ -69,11 +58,11 @@ static void draw(void)
     static const str_id groups[] = {S_NV_BY_ARTICLE, S_NX_BY_DATE, S_NX_NONE};
     static const str_id orders[] = {S_NX_NEWEST, S_NX_OLDEST};
     y += label(tr(S_NX_FORMAT), y);
-    y += segment(y, formats, 3, e->format, ACT_NX_FORMAT) + px(26);
+    y += draw_segmented(y, formats, 3, e->format, ACT_NX_FORMAT) + px(26);
     y += label(tr(S_NX_GROUP), y);
-    y += segment(y, groups, 3, e->group, ACT_NX_GROUP) + px(26);
+    y += draw_segmented(y, groups, 3, e->group, ACT_NX_GROUP) + px(26);
     y += label(tr(S_NX_ORDER), y);
-    y += segment(y, orders, 2, e->newest ? 0 : 1, ACT_NX_ORDER) + px(26);
+    y += draw_segmented(y, orders, 2, e->newest ? 0 : 1, ACT_NX_ORDER) + px(26);
 
     /* What to include: two checkboxes a row. */
     y += label(tr(S_NX_INCLUDE), y);
@@ -97,9 +86,9 @@ static void draw(void)
         static const str_id tpls[EXP_TEMPLATE_COUNT] = {S_TPL_EREADER, S_TPL_A4, S_TPL_LARGE, S_TPL_TEXT};
         static const str_id themes[THEME_COUNT] = {S_THEME_CLASSIC, S_THEME_SEPIA, S_THEME_NIGHT, S_THEME_BLUE};
         y += label(tr(S_PDF_TEMPLATE), y);
-        y += segment(y, tpls, EXP_TEMPLATE_COUNT, store_pdf_template(), ACT_NX_TEMPLATE) + px(22);
+        y += draw_segmented(y, tpls, EXP_TEMPLATE_COUNT, store_pdf_template(), ACT_NX_TEMPLATE) + px(22);
         y += label(tr(S_PDF_THEME), y);
-        y += segment(y, themes, THEME_COUNT, store_pdf_theme(), ACT_NX_THEME) + px(22);
+        y += draw_segmented(y, themes, THEME_COUNT, store_pdf_theme(), ACT_NX_THEME) + px(22);
         int fh = px(92);
         gfx_frame(mx(m, w), y, w, fh, px(2), GFX_BLACK);
         int lh = text_line_height(FS.button), lw = text_width(tr(S_PDF_FONT), FS.button, TFONT_BOLD);
