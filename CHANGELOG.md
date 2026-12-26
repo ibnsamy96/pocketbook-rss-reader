@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0 - 2026-12-26
+
+- RSS Reader is now Al-Saheefa (الصحيفة), Arabic for "the newspaper". Its name heads the home page, in its own fonts.
+- About & help opens like a newspaper's masthead. What is Al-Saheefa? tells what the name means and the story of the Arabic newspapers it remembers, from 1828 to 1962.
+- After the reader restarts, the Applications screen calls the app Al-Saheefa (الصحيفة when the reader is in Arabic).
+- Licenses also shows the licenses of the name's two fonts.
+
 ## 1.8.0 - 2026-12-26
 
 - The license files no longer show up in the reader's Library.
