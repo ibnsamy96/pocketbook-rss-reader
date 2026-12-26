@@ -533,6 +533,10 @@ static const char *const strings_en[S_COUNT] = {
     [S_BRAND_SAID] = "Arabic for “the newspaper”, said as-sa-HEE-fa",
     [S_ABOUT_DATELINE] = "Free and open source · For PocketBook",
     [S_STORY_TITLE] = "What is Al-Saheefa?",
+    [S_GUIDE_WELCOME_TO] = "Welcome to",
+    [S_GUIDE_WELCOME] = "Al-Saheefa means “the newspaper”. It gathers the articles of the sources you choose "
+                        "and keeps them on your PocketBook, to read even without Wi-Fi.\nHere is a short tour of "
+                        "its buttons.",
     [S_STORY_TEXT] =
         "Al-Saheefa (الصحيفة, said as-sa-HEE-fa) is Arabic for “the newspaper”. A sahifa was "
         "first any written sheet or page, and its plural, suhuf, is the word the Quran uses for the "
@@ -1119,6 +1123,9 @@ static const char *const strings_ar[S_COUNT] = {
     [S_BRAND_SAID] = "كلمة عربية تعني الجريدة، وتُكتب بالحروف اللاتينية Al-Saheefa",
     [S_ABOUT_DATELINE] = "مجاني ومفتوح المصدر · لأجهزة PocketBook",
     [S_STORY_TITLE] = "ما الصحيفة؟",
+    [S_GUIDE_WELCOME_TO] = "مرحبًا بك في",
+    [S_GUIDE_WELCOME] = "تجمع الصحيفة مقالات المصادر التي تختارها، وتحفظها على جهاز PocketBook لتقرأها "
+                        "حتى دون اتصال بالإنترنت.\nإليك جولة قصيرة على أزرارها.",
     [S_STORY_TEXT] =
         "الصحيفة كلمة عربية قديمة، كانت تعني الورقة "
         "المكتوبة، وجمعها صُحُف، كما في القرآن الكريم: "

@@ -4,6 +4,7 @@
  *
  * Callouts point at the tap areas the screen registers while drawing
  * (hit_rect), so they follow the real layout in both directions. */
+#include "brand.h"
 #include "store.h"
 #include "ui_internal.h"
 #include "update.h"
@@ -35,7 +36,7 @@ typedef struct {
     callout_t c[MAX_CALLOUTS];
     int nc;
     int ctrl_pct;     /* center of the step's control box, % of the screen height */
-    int card;         /* a centered card with body text instead of callouts */
+    int card;         /* a centered card with body text instead of callouts (2: with the app's name) */
     str_id body;      /* the card's text (cards only) */
 } step_t;
 
@@ -68,9 +69,11 @@ static const step_t step_pages = {SCR_ARTICLE, S_GUIDE_T_PAGES,
                                    {ACT_PAGE_NEXT, ACT_NONE, BAND_INSIDE, S_GUIDE_ZONE_NEXT}},
                                   3, 84, 0, S_GUIDE_ROW};
 static const step_t step_no_articles = {SCR_LIST, S_GUIDE_T_ARTICLE, {{0}}, 0, 50, 1, S_GUIDE_NO_ARTICLES};
+/* First start only: the app's name, what it does, then the tour. */
+static const step_t step_welcome = {SCR_LIST, S_GUIDE_WELCOME_TO, {{0}}, 0, 50, 2, S_GUIDE_WELCOME};
 
 static int active;
-static const step_t *steps[8];
+static const step_t *steps[9];
 static int nsteps, cur;
 static int article_built; /* the article screen was set up for the guide */
 /* What's new: one card with text made at start. */
@@ -82,9 +85,11 @@ int guide_active(void) { return active; }
 
 int guide_steps(void) { return active ? nsteps : 0; }
 
-void guide_start_tour(void)
+static void start_tour(int welcome)
 {
     nsteps = 0;
+    if (welcome)
+        steps[nsteps++] = &step_welcome;
     if (store_article_count() > 0) {
         steps[nsteps++] = &step_list;
         steps[nsteps++] = &step_tools;
@@ -101,6 +106,8 @@ void guide_start_tour(void)
     article_built = 0;
     active = 1;
 }
+
+void guide_start_tour(void) { start_tour(0); }
 
 int guide_start_whatsnew(const char *since, const char *current)
 {
@@ -131,7 +138,7 @@ void guide_on_start(void)
     store_set_last_version(APP_VERSION);
     store_save_settings();
     if (fresh)
-        guide_start_tour();
+        start_tour(1);
     else if (older)
         guide_start_whatsnew(since, APP_VERSION);
 }
@@ -361,11 +368,26 @@ static void draw_control_box(const step_t *st)
     draw_controls(ty, m + pad, w - 2 * pad, 1);
 }
 
-static void draw_card(const char *title, const char *body)
+/* The welcome card's top: "Welcome to", then the name in the interface
+ * language and in the other one. Returns its height (draws when draw). */
+static int welcome_head(int x, int y, int w, int draw)
+{
+    brand_name_t first = i18n_lang() == LANG_AR ? BRAND_NAME_AR : BRAND_NAME_EN;
+    brand_name_t second = first == BRAND_NAME_AR ? BRAND_NAME_EN : BRAND_NAME_AR;
+    int h = text_line_height(FS.button) + px(6), h1 = brand_height(first, px(84)), h2 = brand_height(second, px(44));
+    if (draw) {
+        text_draw_simple(tr(S_GUIDE_WELCOME_TO), FS.button, TFONT_REGULAR, x, y, w, 1, TALIGN_CENTER, GFX_DARK);
+        brand_draw(first, px(84), x, y + h, w, TALIGN_CENTER, GFX_BLACK);
+        brand_draw(second, px(44), x, y + h + h1, w, TALIGN_CENTER, GFX_BLACK);
+    }
+    return h + h1 + h2;
+}
+
+static void draw_card(const char *title, const char *body, int with_name)
 {
     gfx_fade_except(NULL, 0, FADE_KEEP);
     const int m = px(64), pad = px(40), w = ui_W - 2 * m;
-    int title_h = text_line_height(FS.header);
+    int title_h = with_name ? welcome_head(0, 0, w - 2 * pad, 0) : text_line_height(FS.header);
     text_layout_t *l = text_layout(body, FS.button, TFONT_REGULAR, w - 2 * pad, 22, TDIR_AUTO, 118);
     int body_h = l ? text_layout_height(l, 0, text_layout_lines(l)) : 0;
     if (l)
@@ -378,7 +400,10 @@ static void draw_card(const char *title, const char *body)
     gfx_fill(m - px(10), y - px(10), w + px(20), h + px(20), GFX_WHITE);
     gfx_frame(m, y, w, h, px(5), GFX_BLACK);
     int ty = y + pad;
-    text_draw_simple(title, FS.header, TFONT_BOLD, m + pad, ty, w - 2 * pad, 2, TALIGN_CENTER, GFX_BLACK);
+    if (with_name)
+        welcome_head(m + pad, ty, w - 2 * pad, 1);
+    else
+        text_draw_simple(title, FS.header, TFONT_BOLD, m + pad, ty, w - 2 * pad, 2, TALIGN_CENTER, GFX_BLACK);
     ty += title_h + px(14);
     gfx_hline(m + pad, ty, w - 2 * pad, px(3), GFX_BLACK);
     ty += px(14);
@@ -386,7 +411,7 @@ static void draw_card(const char *title, const char *body)
         text_draw(l, 0, text_layout_lines(l), m + pad, ty, w - 2 * pad, align_start(), GFX_BLACK);
         text_layout_free(l);
     }
-    draw_controls(y + h - pad - controls_height(), m + pad, w - 2 * pad, 0);
+    draw_controls(y + h - pad - controls_height(), m + pad, w - 2 * pad, with_name); /* welcome: Skip too */
 }
 
 void guide_draw(void)
@@ -399,9 +424,9 @@ void guide_draw(void)
     hits_clear();
     hit_add(0, 0, ui_W, ui_H, ACT_GUIDE_NEXT, 0);
     if (whatsnew)
-        draw_card(wn_title, wn_body);
+        draw_card(wn_title, wn_body, 0);
     else if (st->card)
-        draw_card(tr(st->title), tr(st->body));
+        draw_card(tr(st->title), tr(st->body), st->card == 2);
     else
         draw_control_box(st);
 }

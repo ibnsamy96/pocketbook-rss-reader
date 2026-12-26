@@ -9,6 +9,20 @@
  * short lines written for the reader's owner). scripts/release.sh checks
  * that the version being released is here. */
 const whatsnew_t whatsnew_table[] = {
+    {"2.0.0",
+     "• RSS Reader is now Al-Saheefa (الصحيفة), Arabic for “the newspaper”. Its name heads the home "
+     "page, in its own fonts.\n"
+     "• About & help opens like a newspaper's masthead. What is Al-Saheefa? tells what the name means "
+     "and the story of the Arabic newspapers it remembers, from 1828 to 1962.\n"
+     "• After the reader restarts, the Applications screen calls the app Al-Saheefa (الصحيفة when the "
+     "reader is in Arabic).\n"
+     "• Licenses also shows the licenses of the name's two fonts.",
+     "• أصبح اسم «قارئ RSS» «الصحيفة». ويتصدّر اسمها الصفحة الرئيسية بخطّه الخاص.\n"
+     "• تُفتح صفحة «حول التطبيق والمساعدة» مثل ترويسة جريدة، وفيها «ما الصحيفة؟»: معنى الاسم "
+     "وحكاية الصحف العربية التي يستحضرها، من 1828 إلى 1962.\n"
+     "• بعد إعادة تشغيل الجهاز، تُظهر شاشة التطبيقات اسم «الصحيفة» (أو Al-Saheefa إن كانت لغة "
+     "الجهاز غير العربية).\n"
+     "• تعرض «الرخص» أيضًا رخصتي خطّي الاسم."},
     {"1.8.0",
      "• The license files no longer show up in the reader's Library. Read them in the app: "
      "Settings → About & help → Licenses.",

@@ -527,6 +527,8 @@ typedef enum {
     S_ABOUT_DATELINE,
     S_STORY_TITLE,
     S_STORY_TEXT,
+    S_GUIDE_WELCOME_TO,
+    S_GUIDE_WELCOME,
     S_COUNT
 } str_id;
 

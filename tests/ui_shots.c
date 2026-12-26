@@ -835,12 +835,12 @@ static void run(lang_t lang)
     if (guide_active() || ui_current() != SCR_SETTINGS)
         fprintf(stderr, "guide-check: FAIL tour did not end in Settings\n");
     ui_refresh_screen(1);
-    if (guide_start_whatsnew("1.5.1", "1.6.0")) {
+    if (guide_start_whatsnew("1.8.0", "2.0.0")) {
         ui_refresh_screen(1);
         shot("whatsnew");
         ui_key(UIK_BACK);
     } else {
-        fprintf(stderr, "guide-check: FAIL no What's new for 1.6.0\n");
+        fprintf(stderr, "guide-check: FAIL no What's new for 2.0.0\n");
     }
     if (guide_active())
         fprintf(stderr, "guide-check: FAIL Back did not close What's new\n");
@@ -1685,9 +1685,11 @@ int main(int argc, char **argv)
         /* First start with no data: the short tour (buttons, then a card). */
         store_set_last_version("");
         guide_on_start();
-        if (guide_steps() != 3)
+        if (guide_steps() != 4)
             fprintf(stderr, "guide-check: FAIL fresh start gave %d steps\n", guide_steps());
         ui_refresh_screen(1);
+        shot("guide_welcome");
+        ui_key(l == LANG_AR ? UIK_PREV : UIK_NEXT);
         shot("guide_empty_1");
         ui_key(l == LANG_AR ? UIK_PREV : UIK_NEXT);
         shot("guide_empty_2");
