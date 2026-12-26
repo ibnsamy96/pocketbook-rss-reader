@@ -1,6 +1,6 @@
 ---
 name: Problem report
-about: Something doesn't work in RSS Reader on your PocketBook
+about: Something doesn't work in Al-Saheefa on your PocketBook
 title: ""
 labels: bug
 ---
@@ -12,7 +12,8 @@ What you did, what you expected, and what you saw instead.
 Your PocketBook model, and the version in Settings → About & help.
 
 **Debug report**
-Open **rssreader-debug** from the Applications menu, repeat the problem, and close the
+Open **Al-Saheefa debug** (called **rssreader-debug** until the reader restarts once)
+from the Applications menu, repeat the problem, and close the
 app. It then shows where it saved `Al-Saheefa-debug-report_<date>_<time>.txt` (the main
 folder of the reader's internal memory). Connect the reader to a computer and drag that
 file here.
