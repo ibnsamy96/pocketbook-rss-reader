@@ -88,6 +88,49 @@ static void shot(const char *name)
         printf("%s\n", path);
 }
 
+/* Highlights the first sentence of the k-th paragraph (from 0, pictures not
+ * counted) of an article's text, with a note or none. Returns the note's
+ * index, or -1. */
+static int highlight_paragraph(const char *id, int k, const char *note)
+{
+    char *body = store_load_body(id);
+    if (!body)
+        return -1;
+    int rc = -1, cp = 0;
+    for (const char *p = body; *p;) {
+        const char *e = strchr(p, '\n');
+        size_t len = e ? (size_t)(e - p) : strlen(p);
+        if (len > 20 && *p != '\x1E' && k-- == 0) {
+            /* to the first sentence's end, or a space near 110 bytes */
+            size_t end = len;
+            for (size_t i = 30; i + 1 < len; i++)
+                if (strchr(".!?", p[i]) || !strncmp(p + i, "\xD8\x9F", 2)) { /* ؟ */
+                    end = i + (p[i] == '\xD8' ? 2 : 1);
+                    break;
+                }
+            if (end > 110) {
+                end = 110;
+                while (end > 40 && p[end] != ' ')
+                    end--;
+            }
+            while (end < len && (p[end] & 0xC0) == 0x80)
+                end++;
+            char q[400];
+            snprintf(q, sizeof(q), "%.*s", (int)end, p);
+            int s = cp, n = 0;
+            for (size_t i = 0; i < end; i++)
+                n += (p[i] & 0xC0) != 0x80;
+            rc = notes_add(id, s, s + n, q, note);
+            break;
+        }
+        for (size_t i = 0; i < len + (e != NULL); i++)
+            cp += (p[i] & 0xC0) != 0x80;
+        p += len + (e != NULL);
+    }
+    free(body);
+    return rc;
+}
+
 static int find_article(int want_rtl)
 {
     for (int i = 0; i < store_article_count(); i++) {
@@ -446,6 +489,53 @@ static void run(lang_t lang)
     }
     screen_export.action(ACT_PDF_TEMPLATE, 0);
     screen_export.action(ACT_PDF_THEME, 0);
+    /* Header, footer and highlights: the page, every row tapped, then the
+     * preview with two highlights (one with a note) and its second page. */
+    {
+        const article_t *ea = store_article(find_article(1));
+        char eid[17];
+        snprintf(eid, sizeof(eid), "%s", ea ? ea->id : "");
+        int ar = lang == LANG_AR;
+        int h1 = highlight_paragraph(eid, 0, ar ? "\xD8\xA3\xD9\x88\xD9\x84 \xD9\x85\xD8\xA7 \xD8\xA3\xD9\x82\xD8\xB1\xD8\xA3" /* أول ما أقرأ */ : "Read this first");
+        int h2 = highlight_paragraph(eid, 2, NULL);
+        int h3 = highlight_paragraph(eid, 3, ar ? "\xD9\x84\xD9\x84\xD9\x85\xD8\xB1\xD8\xA7\xD8\xAC\xD8\xB9\xD8\xA9" /* للمراجعة */ : "Check this later");
+        if (h1 < 0 || h2 < 0 || h3 < 0)
+            fprintf(stderr, "pdf-page-check: FAIL could not highlight the article (%d %d %d)\n", h1, h2, h3);
+        screen_export.action(ACT_PDF_PAGE, 0);
+        if (ui_current() != SCR_PDF_PAGE)
+            fprintf(stderr, "pdf-page-check: FAIL the tile did not open the page\n");
+        shot("pdf_page");
+        screen_pdf_page.action(ACT_PDF_HEAD, PDF_HEAD_DATE);
+        screen_pdf_page.action(ACT_PDF_FOOT, PDF_FOOT_SITE);
+        screen_pdf_page.action(ACT_PDF_FOOT, PDF_FOOT_APP);
+        screen_pdf_page.action(ACT_PDF_HL, PDF_HL_NOTES);
+        shot("pdf_page_notes");
+        if (store_pdf_header() != PDF_HEAD_ALL || store_pdf_footer() != (PDF_FOOT_PAGE | PDF_FOOT_SITE) ||
+            store_pdf_highlights() != PDF_HL_NOTES)
+            fprintf(stderr, "pdf-page-check: FAIL header %d footer %d highlights %d\n", store_pdf_header(),
+                    store_pdf_footer(), store_pdf_highlights());
+        ui_go_back();
+        shot("export_highlights");
+        screen_export.page(1);
+        shot("export_page2");
+        screen_export.page(1);
+        screen_export.page(-1);
+        int scans = library_scans;
+        screen_export.action(ACT_PDF_EXPORT, 0);
+        if (library_scans != scans + 1)
+            fprintf(stderr, "pdf-page-check: FAIL the export with highlights did not finish\n");
+        ui_key(UIK_BACK); /* closes the message */
+        screen_export.action(ACT_PDF_PAGE, 0);
+        screen_pdf_page.action(ACT_PDF_HL, PDF_HL_SHOW);
+        shot("pdf_page_show");
+        store_set_pdf_page(PDF_HEAD_TITLE | PDF_HEAD_SOURCE, PDF_FOOT_PAGE | PDF_FOOT_APP, PDF_HL_OFF);
+        store_save_settings();
+        ui_go_back();
+        for (int i = notes_count() - 1; i >= 0; i--)
+            if (!strcmp(notes_get(i)->article_id, eid))
+                notes_remove(i);
+        notes_save();
+    }
     screen_export.action(ACT_PDF_FONT, 0);
     shot("export_fonts");
     ui_go_back();
