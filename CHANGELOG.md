@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0 - 2026-12-26
+
+- The license files no longer show up in the reader's Library.
+- Read them in the app: Settings → About & help → Licenses.
+
 ## 1.7.0 - 2026-12-25
 
 - Cancel an update while it downloads or installs (Cancel or Back on the progress box). Nothing is changed.
