@@ -1184,9 +1184,44 @@ static void run(lang_t lang)
         store_save_sources();
     }
 
-    ui_do_export();
-    shot("exported");
-    ui_key(UIK_BACK);
+    /* Export: OPML or JSON. */
+    {
+        char date[16], jp[1100], op[1100];
+        time_t now = time(NULL);
+        struct tm tmv;
+        localtime_r(&now, &tmv);
+        strftime(date, sizeof(date), "%Y-%m-%d", &tmv);
+        snprintf(jp, sizeof(jp), "%s/Al-Saheefa-sources-%s.json", storage_root, date);
+        snprintf(op, sizeof(op), "%s/Al-Saheefa-sources-%s.opml", storage_root, date);
+        int ox, oy, ow, oh;
+        ui_do_export();
+        shot("export_format");
+        ui_key(UIK_BACK); /* Cancel */
+        if (ui_dialog_active() || file_exists(jp) || file_exists(op))
+            fprintf(stderr, "export-check: FAIL Cancel saved a file\n");
+        ui_do_export();
+        if (hit_rect(ACT_DIALOG_ALT, &ox, &oy, &ow, &oh) == 0)
+            ui_tap(ox + ow / 2, oy + oh / 2); /* OPML */
+        shot("exported_opml");
+        ui_key(UIK_BACK);
+        ui_do_export();
+        if (hit_rect(ACT_DIALOG_OK, &ox, &oy, &ow, &oh) == 0)
+            ui_tap(ox + ow / 2, oy + oh / 2); /* JSON */
+        shot("exported");
+        ui_key(UIK_BACK);
+        for (int k = 0; k < 2; k++) {
+            size_t len;
+            char *txt = file_read(k ? op : jp, &len);
+            srcfile_t f;
+            int n = !txt ? -1 : k ? srcfile_read_opml(txt, len, &f) : srcfile_read_json(txt, len, &f);
+            if (n != store_source_count())
+                fprintf(stderr, "export-check: FAIL %s has %d of %d sources\n", k ? "OPML" : "JSON", n,
+                        store_source_count());
+            if (n >= 0)
+                srcfile_free(&f);
+            free(txt);
+        }
+    }
     ui_go_back();
 
     ui_open_screen(SCR_LIST);

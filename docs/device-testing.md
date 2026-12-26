@@ -21,7 +21,9 @@
    are not offered again.
 9. **Manage sources**: tick two sources, delete them, and check their articles are gone.
    Open a source, rename it, and check the list shows the new name.
-10. **Export**, then check `Al-Saheefa-sources-<date>.json` in the main folder over USB.
+10. **Export**: Cancel saves nothing. Export as OPML, then as JSON, and check
+    `Al-Saheefa-sources-<date>.opml` and `.json` in the main folder over USB. Each tag
+    is a folder in the OPML file.
 11. **Add → Import a JSON file → sources-sample.json**: new sources are added and
     duplicates are skipped. Then **Import an OPML file** with a file exported from
     another feed reader, with folders: Cancel adds nothing, Yes adds the feeds with

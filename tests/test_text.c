@@ -162,7 +162,8 @@ static void conversions(const char *s, char *out, size_t n)
  * missing or wrong argument. */
 static void test_i18n(void)
 {
-    static const str_id same[] = {S_LANG_NAME_EN, S_LANG_NAME_AR, S_PAGE_OF, S_NO_ARABIC_FONT, S_NX_PDF, S_NX_MD};
+    static const str_id same[] = {S_LANG_NAME_EN, S_LANG_NAME_AR, S_PAGE_OF, S_NO_ARABIC_FONT,
+                                  S_NX_PDF,       S_NX_MD,        S_FMT_OPML, S_FMT_JSON};
     for (int i = 0; i < S_COUNT; i++) {
         i18n_set_lang(LANG_EN);
         const char *en = tr((str_id)i);

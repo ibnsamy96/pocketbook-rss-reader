@@ -116,7 +116,8 @@ Stored in `applications/rssreader/` (the folder next to the binary, found throug
 - Every source is the user's own: typed with Add source, or added once from a file
   (Choose file: `srcfile_read_json`, then `store_import_sources`, which skips links
   already there).
-- Export writes every source to `/mnt/ext1/Al-Saheefa-sources-<date>.json`.
+- Export asks OPML or JSON (`ui_do_export`), then writes every source to
+  `/mnt/ext1/Al-Saheefa-sources-<date>.opml` or `.json` (`store_export_sources`).
 - Up to 2.0.0 sources files could also be synced: `sync_files` and `ignored` in
   `settings.json` (`import_url` before that), `sync` (or `"imported":true`) on the
   sources. They are no longer read: when a file still has them, `store_init` saves both

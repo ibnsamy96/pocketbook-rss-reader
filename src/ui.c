@@ -1123,20 +1123,33 @@ void ui_do_refresh(void)
     refresh_overlay_start();
 }
 
-void ui_do_export(void)
+/* Saves every source to Al-Saheefa-sources-<date>.json or .opml in the main
+ * folder (-2, -3… when the day already has one), and says where. */
+static void export_sources(sources_format_t format)
 {
+    const char *ext = format == SOURCES_OPML ? "opml" : "json";
     char date[16], path[1024];
     time_t now = time(NULL);
     struct tm tmv;
     localtime_r(&now, &tmv);
     strftime(date, sizeof(date), "%Y-%m-%d", &tmv);
-    snprintf(path, sizeof(path), "%s/Al-Saheefa-sources-%s.json", platform_storage_root(), date);
+    snprintf(path, sizeof(path), "%s/Al-Saheefa-sources-%s.%s", platform_storage_root(), date, ext);
     for (int k = 2; file_exists(path) && k < 100; k++)
-        snprintf(path, sizeof(path), "%s/Al-Saheefa-sources-%s-%d.json", platform_storage_root(), date, k);
+        snprintf(path, sizeof(path), "%s/Al-Saheefa-sources-%s-%d.%s", platform_storage_root(), date, k, ext);
     char msg[1200];
-    if (store_export_sources(path, SOURCES_JSON) == 0)
+    if (store_export_sources(path, format) == 0)
         snprintf(msg, sizeof(msg), tr(S_EXPORTED), store_source_count(), path);
     else
         snprintf(msg, sizeof(msg), "%s", tr(S_EXPORT_FAILED));
     ui_message(msg);
 }
+
+/* 2: JSON, 1: OPML, 0: Cancel. */
+static void on_export_format(int answer, void *ud)
+{
+    (void)ud;
+    if (answer)
+        export_sources(answer == 2 ? SOURCES_JSON : SOURCES_OPML);
+}
+
+void ui_do_export(void) { ui_choice3(tr(S_EXPORT_FORMAT_Q), tr(S_FMT_OPML), tr(S_FMT_JSON), on_export_format, NULL); }

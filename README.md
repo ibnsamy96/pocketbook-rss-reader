@@ -475,9 +475,15 @@ Open it from **Settings → Manage sources**.
 
   Both ask first. **Back** (or the Back key) leaves without deleting. After deleting
   you are back on the sources page.
-- **Export**: saves all your sources to a file named
-  `Al-Saheefa-sources-<date>.json` in the reader's main folder, the folder you see
-  first over USB. Keep it as a backup, or use it on another reader.
+- **Export**: asks which format, then saves all your sources to a file in the reader's
+  main folder, the folder you see first over USB:
+  - **OPML** (`Al-Saheefa-sources-<date>.opml`): to use them in another feed reader.
+    Each tag becomes a folder.
+  - **JSON** (`Al-Saheefa-sources-<date>.json`): a full backup for this app, with each
+    source's tag, maximum and on/off. Add it back with **Import a JSON file**, on this
+    reader or on another one.
+
+  **Cancel** saves nothing.
 
 ## Sources files
 

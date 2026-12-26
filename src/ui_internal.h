@@ -314,8 +314,8 @@ void ui_progress_box(const char *title, const char *line, const char *note, int 
 
 /* ---- actions shared between screens */
 void ui_do_refresh(void);
-/* Downloads and applies an import URL; shows the outcome. */
-/* Saves all sources to a JSON file in the reader's main folder; shows where. */
+/* Asks OPML or JSON, then saves all sources to a file in the reader's main
+ * folder and shows where. */
 void ui_do_export(void);
 
 /* ---- screens */
