@@ -387,6 +387,19 @@ void text_preview_end(void)
     role_free(ROLE_PREVIEW);
 }
 
+static int paused_role = -1;
+
+void text_temp_font_pause(int pause)
+{
+    if (pause && paused_role < 0) {
+        paused_role = primary_role;
+        primary_role = saved_primary_role;
+    } else if (!pause && paused_role >= 0) {
+        primary_role = paused_role;
+        paused_role = -1;
+    }
+}
+
 static char *brand_latin, *brand_arabic;
 static int brand_open, brand_saved_primary, brand_saved_fallback;
 

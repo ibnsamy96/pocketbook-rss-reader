@@ -52,6 +52,9 @@ int text_preview_begin(const char *regular);
 /* Same, with an optional bold file (PDF export). Ended by text_preview_end. */
 int text_temp_font_begin(const char *regular, const char *bold);
 void text_preview_end(void);
+/* While paused (1), new layouts use the app's font again, though the
+ * temporary one stays loaded (a PDF being made still needs it); 0 resumes. */
+void text_temp_font_pause(int pause);
 /* 1 once a fallback font is loaded. */
 int text_ready(void);
 
