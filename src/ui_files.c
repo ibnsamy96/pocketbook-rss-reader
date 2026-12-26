@@ -24,7 +24,7 @@
 typedef struct {
     char *path;
     char *name;
-    char *folder;
+    str_id where; /* the folder, by its name: Main folder, Download folder… */
     int64_t mtime;
 } file_entry_t;
 
@@ -39,7 +39,6 @@ static void free_files(void)
     for (int i = 0; i < nfiles; i++) {
         free(files[i].path);
         free(files[i].name);
-        free(files[i].folder);
     }
     nfiles = 0;
 }
@@ -64,7 +63,7 @@ static int is_own_file(const char *dir, const char *name)
     return data_file_name(name);
 }
 
-static void scan_dir(const char *dir)
+static void scan_dir(const char *dir, str_id where)
 {
     DIR *d = opendir(dir);
     if (!d)
@@ -82,7 +81,7 @@ static void scan_dir(const char *dir)
             continue;
         files[nfiles].path = xstrdup(path);
         files[nfiles].name = xstrdup(e->d_name);
-        files[nfiles].folder = xstrdup(dir);
+        files[nfiles].where = where;
         files[nfiles].mtime = (int64_t)st.st_mtime;
         nfiles++;
     }
@@ -99,6 +98,7 @@ static void enter(void)
 {
     free_files();
     page = 0;
+    static const str_id where[4] = {S_WHERE_MAIN, S_WHERE_DOWNLOAD, S_WHERE_APP, S_WHERE_SD};
     char dirs[4][PATH_MAX], seen[4][PATH_MAX];
     int nd = 0, ns = 0;
     snprintf(dirs[nd++], PATH_MAX, "%s", platform_storage_root());
@@ -115,7 +115,7 @@ static void enter(void)
         if (dup)
             continue;
         snprintf(seen[ns++], PATH_MAX, "%s", real);
-        scan_dir(dirs[i]);
+        scan_dir(dirs[i], where[i]);
     }
     qsort(files, (size_t)nfiles, sizeof(files[0]), by_mtime_desc);
 }
@@ -147,12 +147,10 @@ static void draw(void)
         int cy = y + px(26);
         cy += text_draw_simple(files[i].name, FS.title_list, TFONT_BOLD, mx(m, tw), cy, tw, 1, align_start(),
                                GFX_BLACK);
-        char date[64], line[PATH_MAX + 80];
+        char date[64], line[200];
         format_date(files[i].mtime, date, sizeof(date));
-        /* Folder path stays left-to-right; the date is embedded in the interface direction. */
-        snprintf(line, sizeof(line), "%s\xE2\x80\x8E  \xC2\xB7  %s%s\xE2\x80\xAC", files[i].folder,
-                 i18n_rtl() ? "\xE2\x80\xAB" : "\xE2\x80\xAA", date);
-        text_draw_dir(line, FS.small, TFONT_REGULAR, mx(m, tw), cy + px(6), tw, 1, align_start(), GFX_DARK, TDIR_LTR);
+        snprintf(line, sizeof(line), "%s  \xC2\xB7  %s", tr(files[i].where), date);
+        text_draw_simple(line, FS.small, TFONT_REGULAR, mx(m, tw), cy + px(6), tw, 1, align_start(), GFX_DARK);
         if (k < per_page - 1 && i + 1 < nfiles)
             gfx_hline(m, y + row_h - 1, ui_W - 2 * m, px(2), GFX_LIGHT);
     }
